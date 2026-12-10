@@ -1,6 +1,6 @@
-# Repostium Media — Video Berita Vertikal 9:16 Otomatis (`@repostium.id`)
+# Repostium Media — Interactive Video Berita 9:16 Studio (`@repostium.id`)
 
-Pipeline produksi video berita pendek vertikal (`1080×1920`, `30 fps`, maksimal `< 1 menit`) untuk **Repostium Media** yang dirancang agar **original, cepat diproduksi di lokal bersama AI assistant maupun CLI, otomatis bersih setelah selesai, serta aman dari pelanggaran kebijakan Meta (Facebook/Instagram Reels) & YouTube Shorts**.
+Pipeline & studio **interaktif** untuk produksi video berita pendek vertikal (`1080×1920`, `30 fps`, maksimal `< 1 menit`) bagi **Repostium Media** — original, otomatis bersih setelah selesai, dan aman dari pelanggaran kebijakan Meta (Facebook/Instagram Reels) & YouTube Shorts.
 
 ## Konsep Folder Utama
 - **`bahan/`** — Tempat menaruh video/foto/audio mentah. **Otomatis dihapus isinya** setelah video selesai dibuat agar tidak menumpuk.
@@ -11,14 +11,45 @@ Pipeline produksi video berita pendek vertikal (`1080×1920`, `30 fps`, maksimal
 
 ---
 
+## 3 Mode Interaktif (Pilih Paling Nyaman)
+
+### Mode 1 — Interactive Visual Web Studio (Paling Mudah & Visual)
+```bash
+python3 studio_web.py
+```
+Otomatis membuka studio lokal di browser (`http://127.0.0.1:8765`) dengan fitur:
+- Upload atau pilih video/foto/audio langsung dari `bahan/`.
+- **Scrub frame & gambar kotak blur sensor pakai mouse** langsung di atas pratinjau `9:16`.
+- **Live Meta-Safe Word Scanner** + tombol **Perhalus Kata Sensitif Otomatis** + meteran estimasi durasi `< 60 detik`.
+- Pratinjau langsung **Banner Judul Ornamen** & **Footer Ringkas Kuning** Repostium.
+- Tombol **Render ke `hasil/`** dengan live log, pemutar video final, pratinjau **QC Contact Sheet**, dan tombol 1-klik **Bersihkan `bahan/` & `tmp/`**.
+
+### Mode 2 — Interactive Terminal Studio (CLI Wizard)
+```bash
+python3 studio.py
+```
+Wizard langkah demi langkah di terminal: otomatis scan `bahan/` ke `tmp/inspect/`, panduan susun judul & narasi (4 bagian Hook/Lokasi/Kronologi/CTA) + cek kata sensitif Meta otomatis, preset sensor visual, render ke `hasil/`, dan konfirmasi bersih otomatis setelah cek QC.
+
+### Mode 3 — Interactive AI Assistant di Lokal (`AGENTS.md` + Skill)
+1. Masukkan video/foto/audio mentah ke folder `bahan/`.
+2. Buka folder `repostium` di **Antigravity / Cursor / Claude Code**.
+3. Kirim perintah singkat (cukup keterangan terbatas atau judul awal), contoh:
+   > *"Di folder bahan/ ada video mentah. Keterangan singkat: [tulis lokasi/kejadian atau judul awal]. Buatkan 1 video Repostium maksimal 1 menit yang original dan aman Meta."*
+4. AI lokal akan memeriksa contact sheet `bahan/` di `tmp/inspect/`, menawarkan ringkasan judul/naskah/rencana sensor (atau langsung eksekusi bila diminta), merender ke `hasil/`, memeriksa QC di `tmp/`, lalu otomatis membersihkan `bahan/` dan `tmp/` setelah selesai.
+
+---
+
 ## Struktur Folder
 ```text
 repostium/
-├── AGENTS.md                        # Instruksi otomatis untuk AI lokal
+├── studio_web.py                    # Interactive Visual Web Studio (gambar kotak sensor pakai mouse!)
+├── studio.py                        # Interactive Terminal Studio (CLI wizard)
+├── AGENTS.md                        # Instruksi interaktif untuk AI lokal
 ├── .agent/skills/repostium-shorts/  # Workspace skill Antigravity
 ├── assets/                          # Banner judul generator, footer kuning resmi & template
 ├── scripts/
 │   ├── inspect_bahan.py             # Cek info media & bikin contact sheet ber-grid ke tmp/inspect/
+│   ├── meta_checker.py              # Scanner kata sensitif Meta & estimasi durasi narasi
 │   ├── generate_voice.py            # Voiceover bariton Bahasa Indonesia + word timings
 │   ├── generate_bgm.py              # BGM piano minor original + sidechain audio mix
 │   ├── build_subtitles.py           # Subtitle ASS sorot kuning (#FED815) bebas overlap
@@ -59,37 +90,3 @@ pip install -r requirements.txt
 # Jika belum ada Google Chrome di komputer, jalankan juga:
 playwright install chromium
 ```
-
----
-
-## Cara Pakai
-
-### Cara 1 — Pakai Asisten AI di Lokal (Paling Praktis)
-1. Masukkan video/foto/audio mentah ke folder `bahan/`.
-2. Buka folder `repostium` di Antigravity / Cursor / Claude Code.
-3. Kirim perintah singkat, contoh:
-   > *"Di folder bahan/ ada video mentah. Keterangan singkat: [tulis lokasi/kejadian atau judul awal]. Buatkan 1 video Repostium maksimal 1 menit yang original dan aman Meta."*
-4. Asisten AI akan:
-   - Memeriksa contact sheet bahan di `tmp/inspect/`
-   - Mengembangkan naskah aman Meta, judul banner, dan kotak sensor di `projects/<slug>/project.json`
-   - Merender hasil akhir ke `hasil/` lalu memeriksa QC visual di `tmp/<slug>/qc_contact_sheet.jpg`
-   - **Membersihkan seluruh isi `bahan/` dan `tmp/` secara otomatis** setelah video lulus QC!
-
-### Cara 2 — Manual via Terminal (CLI)
-1. Inspeksi bahan mentah (contact sheet tersimpan sementara di `tmp/inspect/`):
-   ```bash
-   python3 scripts/inspect_bahan.py bahan/
-   ```
-2. Salin contoh blueprint lalu sesuaikan naskah, klip, dan kotak sensor:
-   ```bash
-   mkdir -p projects/berita_baru
-   cp projects/example_karanglewas/project.json projects/berita_baru/project.json
-   ```
-3. Render keseluruhan video ke `hasil/` (**otomatis hapus isi `bahan/` dan `tmp/` setelah selesai**):
-   ```bash
-   python3 scripts/make_video.py --config projects/berita_baru/project.json
-   ```
-   *(Ingin cek `tmp/<slug>/qc_contact_sheet.jpg` dulu sebelum dibersihkan? Tambahkan `--keep-tmp`, lalu jalankan `python3 scripts/cleanup.py` setelah selesai QC.)*
-4. Ambil hasil akhir bersih di folder `hasil/`:
-   - `hasil/repostium_berita_baru_final.mp4`
-   - `hasil/repostium_berita_baru_metadata.md`
