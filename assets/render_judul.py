@@ -19,7 +19,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_OUT_DIR = REPO_ROOT / "output"
+DEFAULT_OUT_DIR = REPO_ROOT / "tmp"
 
 MAX_LINES = 5
 BOX_W, BOX_H = 1000, 440

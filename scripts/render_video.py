@@ -190,15 +190,19 @@ def render_project_video(
     footer_png: Path,
     subs_ass: Path,
     audio_m4a: Path,
-    out_dir: Path,
+    tmp_dir: Path,
+    hasil_dir: Path,
     out_name: str,
     banner_duration: float = 5.10,
     target_duration: float = None,
-) -> Path:
-    out_dir = Path(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    base_mp4 = out_dir / "video_base.mp4"
-    final_mp4 = out_dir / out_name
+) -> tuple[Path, Path]:
+    tmp_dir = Path(tmp_dir)
+    hasil_dir = Path(hasil_dir)
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    hasil_dir.mkdir(parents=True, exist_ok=True)
+    base_mp4 = tmp_dir / "video_base.mp4"
+    qc_jpg = tmp_dir / "qc_contact_sheet.jpg"
+    final_mp4 = hasil_dir / out_name
 
     # Auto-fit clip durations cleanly to target audio duration if provided
     plan = [dict(c) for c in clips]
@@ -295,9 +299,9 @@ def render_project_video(
         str(final_mp4),
     ], check=True)
 
-    build_qc_sheet(final_mp4, out_dir / "qc_contact_sheet.jpg")
+    build_qc_sheet(final_mp4, qc_jpg)
     print(f"SUCCESS: {final_mp4}", flush=True)
-    return final_mp4
+    return final_mp4, qc_jpg
 
 
 if __name__ == "__main__":
@@ -307,7 +311,8 @@ if __name__ == "__main__":
     ap.add_argument("--footer-png", required=True)
     ap.add_argument("--subs-ass", required=True)
     ap.add_argument("--audio", required=True)
-    ap.add_argument("--out-dir", required=True)
+    ap.add_argument("--tmp-dir", default="tmp")
+    ap.add_argument("--hasil-dir", default="hasil")
     args = ap.parse_args()
 
     cfg = json.loads(Path(args.config).read_text(encoding="utf-8"))
@@ -323,8 +328,9 @@ if __name__ == "__main__":
         footer_png=Path(args.footer_png),
         subs_ass=Path(args.subs_ass),
         audio_m4a=Path(args.audio),
-        out_dir=Path(args.out_dir),
-        out_name=f"{cfg.get('slug', 'repostium_video')}_final.mp4",
+        tmp_dir=Path(args.tmp_dir),
+        hasil_dir=Path(args.hasil_dir),
+        out_name=f"repostium_{cfg.get('slug', 'video')}_final.mp4",
         banner_duration=float(cfg.get("banner_duration", 5.10)),
         target_duration=audio_dur,
     )

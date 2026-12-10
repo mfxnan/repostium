@@ -6,13 +6,15 @@ __pycache__/
 venv/
 .pytest_cache/
 
-# Raw source footage & rendered outputs (keep repo lightweight & protect privacy)
+# Raw materials, final rendered videos, and temporary files (keep .gitkeep)
 bahan/*
 !bahan/.gitkeep
-output/*
-!output/.gitkeep
+hasil/*
+!hasil/.gitkeep
+tmp/*
+!tmp/.gitkeep
 
-# Temporary build files
+# Stray media files
 *.wav
 *.mp3
 *.m4a
@@ -20,7 +22,5 @@ output/*
 *.mov
 *.mkv
 *.avi
-.tmp/
-tmp/
 .DS_Store
 Thumbs.db

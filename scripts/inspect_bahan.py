@@ -69,8 +69,8 @@ def make_contact_sheet(video_path: Path, out_jpg: Path, max_frames: int = 36):
 
 def main():
     ap = argparse.ArgumentParser(description="Inspect raw media folder and build contact sheets.")
-    ap.add_argument("bahan_dir", help="Folder containing raw video/audio files")
-    ap.add_argument("--out", default="output/inspect", help="Output folder for contact sheets")
+    ap.add_argument("bahan_dir", nargs="?", default="bahan", help="Folder containing raw video/audio files (default: bahan)")
+    ap.add_argument("--out", default="tmp/inspect", help="Output folder for temporary contact sheets (default: tmp/inspect)")
     args = ap.parse_args()
 
     bahan = Path(args.bahan_dir)
