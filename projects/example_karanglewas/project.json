@@ -1,0 +1,205 @@
+{
+  "slug": "karanglewas_kutasari",
+  "label": "PURBALINGGA",
+  "title_banner": "PENGENDARA MOTOR DIDUGA TERSEREMPET PIKAP DI KARANGLEWAS, PENGEMUDI TINGGALKAN LOKASI",
+  "banner_duration": 5.1,
+  "footer_asset": "repostium_footer_ringkas_kuning.png",
+  "censor_notice": "Sebagian visual & identitas disensor demi privasi dan kenyamanan",
+  "bgm_volume": 0.22,
+  "voice": {
+    "name": "id-ID-ArdiNeural",
+    "rate": "-5%",
+    "pitch": "-6Hz",
+    "lead_delay_ms": 350,
+    "tail_pad_s": 1.2
+  },
+  "narration": "Malam yang tenang di jalur Karanglewas mendadak ramai, setelah sebuah insiden lalu lintas terjadi dan memicu keprihatinan warga. Peristiwa ini terjadi di Desa Karanglewas, Kecamatan Kutasari, Kabupaten Purbalingga, tepatnya di depan kawasan Perumahan Gemuruh Estate. Menurut informasi warga di lokasi, seorang pengendara sepeda motor diduga terserempet sebuah mobil pikap. Namun sangat disayangkan, kendaraan yang diduga menyenggol tersebut disebut langsung meninggalkan lokasi tanpa berhenti untuk bertanggung jawab. Melihat kondisi itu, warga sekitar segera mengatur arus lalu lintas dan membantu proses evakuasi bersama tim ambulans Puskesmas Kutasari. Insiden ini kembali jadi pengingat keras soal etika dan tanggung jawab di jalan raya. Kalau menurut kamu, bagaimana seharusnya penegakan aturan bagi pengemudi yang enggan bertanggung jawab di jalan? Tulis pendapatmu di kolom komentar.",
+  "clips": [
+    {
+      "name": "01_hook_road",
+      "src": "bahan/vid2.mp4",
+      "t0": 0.0,
+      "t1": 3.4,
+      "dur": 5.3,
+      "zoom": [1.0, 1.05],
+      "censors": [
+        {
+          "boxes": [[0.0, [0.52, 0.42, 1.0, 0.62]], [1.0, [0.48, 0.42, 1.0, 0.64]]],
+          "strong": true,
+          "block": 28
+        }
+      ]
+    },
+    {
+      "name": "02_night_street",
+      "src": "bahan/vid2.mp4",
+      "t0": 12.6,
+      "t1": 14.6,
+      "dur": 3.3,
+      "zoom": [1.02, 1.06],
+      "censors": [
+        {
+          "boxes": [[0.0, [0.42, 0.38, 0.88, 0.6]], [1.0, [0.45, 0.38, 0.88, 0.6]]],
+          "strong": true,
+          "block": 24
+        }
+      ]
+    },
+    {
+      "name": "03_location_traffic",
+      "src": "bahan/vid1.mp4",
+      "t0": 5.5,
+      "t1": 6.7,
+      "dur": 4.8,
+      "zoom": [1.0, 1.06],
+      "censors": [
+        {
+          "boxes": [[0.0, [0.0, 0.58, 0.54, 1.0]], [1.0, [0.0, 0.58, 0.54, 1.0]]],
+          "strong": true,
+          "block": 30
+        }
+      ]
+    },
+    {
+      "name": "04_citizens_scene",
+      "src": "bahan/vid3.mp4",
+      "t0": 23.4,
+      "t1": 25.6,
+      "dur": 4.9,
+      "zoom": [1.0, 1.04],
+      "censors": [
+        {
+          "boxes": [[0.0, [0.58, 0.16, 1.0, 0.46]], [1.0, [0.55, 0.16, 1.0, 0.46]]],
+          "strong": false,
+          "block": 18
+        }
+      ]
+    },
+    {
+      "name": "05_motorbike_roadside",
+      "src": "bahan/vid2.mp4",
+      "t0": 7.5,
+      "t1": 10.6,
+      "dur": 6.9,
+      "zoom": [1.0, 1.04],
+      "censors": [
+        {
+          "boxes": [[0.0, [0.16, 0.5, 0.7, 0.82]], [1.0, [0.05, 0.52, 0.58, 0.84]]],
+          "strong": true,
+          "block": 24
+        },
+        {
+          "boxes": [[0.0, [0.62, 0.24, 1.0, 0.54]], [1.0, [0.55, 0.24, 0.98, 0.54]]],
+          "strong": false,
+          "block": 20
+        }
+      ]
+    },
+    {
+      "name": "06_plate_censored",
+      "src": "bahan/vid1.mp4",
+      "t0": 8.0,
+      "t1": 9.05,
+      "dur": 4.6,
+      "zoom": [1.0, 1.06],
+      "censors": [
+        {
+          "boxes": [[0.0, [0.08, 0.3, 0.96, 0.58]], [1.0, [0.08, 0.3, 0.96, 0.58]]],
+          "strong": true,
+          "block": 30
+        }
+      ]
+    },
+    {
+      "name": "07_coord_evac",
+      "src": "bahan/vid3.mp4",
+      "t0": 33.5,
+      "t1": 36.2,
+      "dur": 3.9,
+      "zoom": [1.0, 1.04],
+      "censors": [
+        {
+          "boxes": [[0.0, [0.0, 0.46, 0.6, 0.94]], [1.0, [0.0, 0.46, 0.56, 0.94]]],
+          "strong": true,
+          "block": 28
+        }
+      ]
+    },
+    {
+      "name": "08_evac_ambulance",
+      "src": "bahan/vid3.mp4",
+      "t0": 44.0,
+      "t1": 50.5,
+      "dur": 7.9,
+      "zoom": [1.0, 1.03],
+      "censors": [
+        {
+          "boxes": [
+            [0.0, [0.0, 0.42, 0.84, 0.78]],
+            [0.35, [0.0, 0.36, 0.96, 0.7]],
+            [0.7, [0.02, 0.34, 0.98, 0.66]],
+            [1.0, [0.08, 0.35, 0.98, 0.66]]
+          ],
+          "strong": true,
+          "block": 32
+        }
+      ]
+    },
+    {
+      "name": "09a_ambulance_side",
+      "src": "bahan/vid3.mp4",
+      "t0": 55.6,
+      "t1": 57.4,
+      "dur": 2.6,
+      "zoom": [1.0, 1.04],
+      "censors": []
+    },
+    {
+      "name": "09b_ambulance_lights",
+      "src": "bahan/vid3.mp4",
+      "t0": 63.0,
+      "t1": 66.2,
+      "dur": 4.0,
+      "zoom": [1.0, 1.04],
+      "censors": [
+        {
+          "boxes": [[0.0, [0.58, 0.62, 1.0, 0.9]], [1.0, [0.58, 0.62, 1.0, 0.9]]],
+          "active": [0.6, 1.0],
+          "strong": true,
+          "block": 24
+        }
+      ]
+    },
+    {
+      "name": "10_ambulance_depart",
+      "src": "bahan/vid3.mp4",
+      "t0": 70.5,
+      "t1": 74.2,
+      "dur": 4.2,
+      "zoom": [1.0, 1.04],
+      "censors": []
+    },
+    {
+      "name": "11_closing_traffic",
+      "src": "bahan/vid3.mp4",
+      "t0": 81.2,
+      "t1": 88.0,
+      "dur": 6.7,
+      "zoom": [1.0, 1.05],
+      "censors": [
+        {
+          "boxes": [[0.0, [0.08, 0.38, 0.72, 0.78]], [1.0, [0.04, 0.38, 0.68, 0.78]]],
+          "active": [0.28, 0.62],
+          "strong": false,
+          "block": 20
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "youtube_title": "Insiden Lalu Lintas di Karanglewas Kutasari, Pengemudi Tinggalkan Lokasi",
+    "facebook_caption": "Malam yang tenang di jalur Karanglewas, Kutasari, Purbalingga mendadak ramai usai terjadi insiden lalu lintas di depan kawasan Perumahan Gemuruh Estate.\n\nMenurut informasi warga di lokasi, seorang pengendara sepeda motor diduga terserempet mobil pikap yang kemudian disebut langsung meninggalkan lokasi tanpa berhenti. Warga sekitar bersama tim ambulans UPTD Puskesmas Kutasari langsung sigap membantu proses evakuasi dan mengatur arus lalu lintas.\n\n⚠️ Sebagian visual dan identitas kendaraan sengaja disensor demi menjaga privasi serta kenyamanan bersama.\n\nMenurut kamu, bagaimana seharusnya penegakan aturan bagi pengemudi yang enggan bertanggung jawab di jalan raya? Tulis pendapatmu di kolom komentar 👇",
+    "hashtags": "#Repostium #RepostiumMedia #Purbalingga #Kutasari #Karanglewas #InfoPurbalingga #KabarDaerah #BeritaTerkini #KeselamatanBerkendara #EtikaBerlaluLintas",
+    "pinned_comment": "Kalau menurut kamu, apa langkah paling efektif biar tidak ada lagi pengemudi yang langsung pergi saat terjadi insiden di jalan raya? Yuk diskusi sehat di bawah 👇"
+  }
+}
