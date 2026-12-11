@@ -1,11 +1,24 @@
 #!/usr/bin/env python3
-"""Synthesize original royalty-free emotional minor-key piano BGM and sidechain-mix with voiceover."""
+"""Synthesize original royalty-free emotional minor-key piano BGM and sidechain-mix with voiceover.
+
+Zero SciPy dependency (uses Python stdlib wave + NumPy + FFmpeg 2nd-order Butterworth lowpass)
+so it installs and runs natively on Termux/Android as well as desktop OSes.
+"""
 import argparse
 import subprocess
+import wave
 from pathlib import Path
 import numpy as np
-from scipy.io import wavfile
-from scipy.signal import butter, lfilter
+
+
+def _write_wav_stereo_16bit(path: Path, sr: int, stereo_float: np.ndarray):
+    pcm = np.clip(stereo_float * 32767.0, -32768, 32767).astype("<i2")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), "wb") as wf:
+        wf.setnchannels(2)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(pcm.tobytes())
 
 
 def synthesize_bgm(out_wav: Path, duration: float, sr: int = 48000):
@@ -71,10 +84,6 @@ def synthesize_bgm(out_wav: Path, duration: float, sr: int = 48000):
             left[pos:end] += pn[:end - pos] * np.sqrt(0.5 * (1 - pan))
             right[pos:end] += pn[:end - pos] * np.sqrt(0.5 * (1 + pan))
 
-    b_lp, a_lp = butter(2, 2400 / (0.5 * sr), btype="low")
-    left = lfilter(b_lp, a_lp, left)
-    right = lfilter(b_lp, a_lp, right)
-
     for d_ms, g in [(95, 0.28), (185, 0.18), (310, 0.11)]:
         d = int(sr * d_ms / 1000)
         if d < N:
@@ -92,18 +101,18 @@ def synthesize_bgm(out_wav: Path, duration: float, sr: int = 48000):
     peak = np.max(np.abs(stereo))
     if peak > 0:
         stereo = stereo / peak * 0.45
-    out_wav.parent.mkdir(parents=True, exist_ok=True)
-    wavfile.write(str(out_wav), sr, (stereo * 32767).astype(np.int16))
+    _write_wav_stereo_16bit(out_wav, sr, stereo)
 
 
 def mix_voice_and_bgm(voice_wav: Path, bgm_wav: Path, out_m4a: Path, bgm_volume: float = 0.22) -> float:
+    """Warm 2400Hz lowpass + sidechain ducking + broadcast loudnorm (-14 LUFS) via FFmpeg."""
     subprocess.run([
         "ffmpeg", "-y",
         "-i", str(voice_wav),
         "-i", str(bgm_wav),
         "-filter_complex",
         f"[0:a]asplit=2[vo][vo_sc];"
-        f"[1:a]volume={bgm_volume}[bgm_lvl];"
+        f"[1:a]lowpass=f=2400:p=2,volume={bgm_volume}[bgm_lvl];"
         "[bgm_lvl][vo_sc]sidechaincompress=threshold=0.02:ratio=4:attack=40:release=450[bgm_duck];"
         "[vo][bgm_duck]amix=inputs=2:duration=first:dropout_transition=2,loudnorm=I=-14:TP=-1.2:LRA=8[aout]",
         "-map", "[aout]",

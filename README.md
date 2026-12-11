@@ -46,12 +46,16 @@ repostium/
 ├── studio.py                        # Interactive Terminal Studio (CLI wizard)
 ├── AGENTS.md                        # Instruksi interaktif untuk AI lokal
 ├── .agent/skills/repostium-shorts/  # Workspace skill Antigravity
-├── assets/                          # Banner judul generator, footer kuning resmi & template
+├── setup_termux.sh                  # Installer 1-perintah untuk Termux (Android native, tanpa proot!)
+├── requirements.txt                 # Dependensi desktop (Windows/macOS/Linux)
+├── requirements-termux.txt          # Dependensi ringan Termux (tanpa compile OpenCV/SciPy/Playwright)
+├── assets/                          # Banner judul generator (Playwright + Pillow native), footer kuning & font resmi
 ├── scripts/
+│   ├── media_backend.py             # Backend frame/sensor lintas-OS (OpenCV atau FFmpeg+Pillow native Termux)
 │   ├── inspect_bahan.py             # Cek info media & bikin contact sheet ber-grid ke tmp/inspect/
 │   ├── meta_checker.py              # Scanner kata sensitif Meta & estimasi durasi narasi
 │   ├── generate_voice.py            # Voiceover bariton Bahasa Indonesia + word timings
-│   ├── generate_bgm.py              # BGM piano minor original + sidechain audio mix
+│   ├── generate_bgm.py              # BGM piano minor original (bebas SciPy) + sidechain audio mix
 │   ├── build_subtitles.py           # Subtitle ASS sorot kuning (#FED815) bebas overlap
 │   ├── render_video.py              # Renderer 1080x1920 + keyframed censor + overlay + QC sheet
 │   ├── cleanup.py                   # Pembersih otomatis isi bahan/ dan tmp/ (tetap jaga .gitkeep)
@@ -66,7 +70,35 @@ repostium/
 
 ---
 
-## Instalasi Lokal (Windows / macOS / Linux)
+## Instalasi di Termux (Android — 100% Native, Tanpa `proot-distro`)
+Semua fitur berjalan penuh di Termux dengan **kualitas visual & audio identik** (banner judul dirender native dengan Pillow + font bundel `PlusJakartaSans-ExtraBold.ttf`, subtitle pakai bundel `NotoSans-Bold.ttf`, video & sensor blur berjalan via FFmpeg + Pillow + NumPy tanpa perlu Playwright/Chrome/OpenCV/SciPy):
+
+```bash
+pkg update && pkg install -y git
+git clone https://github.com/mfxnan/repostium.git
+cd repostium
+bash setup_termux.sh
+```
+
+Jika ingin memindahkan video dari penyimpanan HP (`/sdcard/Download`, `/sdcard/DCIM`, dll.):
+```bash
+termux-setup-storage
+cp ~/storage/downloads/video_mentah.mp4 bahan/
+```
+
+Lalu jalankan studio interaktif (mendukung geser jari di Chrome HP untuk gambar kotak blur!):
+```bash
+python studio_web.py
+# Buka http://127.0.0.1:8765 di Chrome Android
+```
+Atau mode terminal cepat:
+```bash
+python studio.py
+```
+
+---
+
+## Instalasi di Desktop (Windows / macOS / Linux)
 
 ### 1. Prasyarat
 - **Python 3.10+**
@@ -87,6 +119,6 @@ source .venv/bin/activate
 # .venv\Scripts\Activate.ps1
 
 pip install -r requirements.txt
-# Jika belum ada Google Chrome di komputer, jalankan juga:
+# Opsional (kalau tidak ada Chrome, banner otomatis pakai Pillow native dengan hasil identik):
 playwright install chromium
 ```

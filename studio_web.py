@@ -16,8 +16,10 @@ Fitur interaktif:
 import argparse
 from email.parser import BytesParser
 from email.policy import default as email_default_policy
+import io
 import json
 import mimetypes
+import shutil
 import subprocess
 import sys
 import threading
@@ -26,13 +28,13 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
-
-import cv2
+from PIL import Image
 
 REPO_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 from inspect_bahan import VIDEO_EXTS, AUDIO_EXTS, ffprobe_info
+from media_backend import extract_single_frame_pil, is_termux, probe_video_meta
 from meta_checker import check_meta_safety, auto_soften_text, estimate_duration_s
 from cleanup import cleanup_workspace
 
@@ -73,12 +75,8 @@ def list_bahan_items() -> list[dict]:
         ext = p.suffix.lower()
         size_mb = round(p.stat().st_size / (1024 * 1024), 2)
         if ext in VIDEO_EXTS:
-            info = ffprobe_info(p)
-            dur = round(float(info.get("format", {}).get("duration", 0)), 2)
-            vs = [s for s in info.get("streams", []) if s.get("codec_type") == "video"]
-            w = vs[0].get("width", 0) if vs else 0
-            h = vs[0].get("height", 0) if vs else 0
-            items.append({"name": p.name, "src": f"bahan/{p.name}", "type": "video", "dur": dur, "width": w, "height": h, "size_mb": size_mb})
+            w, h, dur = probe_video_meta(p)
+            items.append({"name": p.name, "src": f"bahan/{p.name}", "type": "video", "dur": round(dur, 2), "width": w, "height": h, "size_mb": size_mb})
         elif ext in {".jpg", ".jpeg", ".png", ".webp"}:
             items.append({"name": p.name, "src": f"bahan/{p.name}", "type": "image", "dur": 5.0, "width": 0, "height": 0, "size_mb": size_mb})
         elif ext in AUDIO_EXTS:
@@ -89,24 +87,10 @@ def list_bahan_items() -> list[dict]:
 
 
 def extract_frame_jpeg(path: Path, t: float) -> bytes | None:
-    if path.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}:
-        fr = cv2.imread(str(path))
-    else:
-        cap = cv2.VideoCapture(str(path))
-        if not cap.isOpened():
-            return None
-        fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
-        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-        idx = min(max(0, int(t * fps)), max(0, total - 1))
-        cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
-        ok, fr = cap.read()
-        cap.release()
-        if not ok:
-            return None
-    if fr is None:
+    im = extract_single_frame_pil(path, t)
+    if im is None:
         return None
-    # Aspect-fill crop to 9:16 (360x640 preview) matching render_video.py exact framing
-    fh, fw = fr.shape[:2]
+    fw, fh = im.size
     target_ar = 9.0 / 16.0
     if (fw / fh) > target_ar:
         ch = fh
@@ -116,9 +100,10 @@ def extract_frame_jpeg(path: Path, t: float) -> bytes | None:
         ch = int(round(cw / target_ar))
     x0 = max(0, (fw - cw) // 2)
     y0 = max(0, (fh - ch) // 2)
-    cropped = cv2.resize(fr[y0:y0 + ch, x0:x0 + cw], (360, 640), interpolation=cv2.INTER_AREA)
-    ok, buf = cv2.imencode(".jpg", cropped, [cv2.IMWRITE_JPEG_QUALITY, 82])
-    return buf.tobytes() if ok else None
+    cropped = im.crop((x0, y0, x0 + cw, y0 + ch)).resize((360, 640), Image.Resampling.BILINEAR)
+    buf = io.BytesIO()
+    cropped.save(buf, format="JPEG", quality=82)
+    return buf.getvalue()
 
 
 def run_render_thread(cfg: dict, auto_cleanup: bool):
@@ -462,17 +447,28 @@ function redrawCanvas() {
   document.getElementById('boxesInfo').textContent = `Kotak sensor: ${drawnBoxes.length} (klik & seret pada gambar untuk menggambar blur)`;
 }
 
-canvas.addEventListener('mousedown', e => {
+function getCanvasPos(e) {
   const r = canvas.getBoundingClientRect();
-  sx = cx = e.clientX - r.left; sy = cy = e.clientY - r.top; dragging = true;
-});
-canvas.addEventListener('mousemove', e => {
+  const pt = e.touches && e.touches.length ? e.touches[0] : (e.changedTouches && e.changedTouches.length ? e.changedTouches[0] : e);
+  return {
+    x: (pt.clientX - r.left) * (canvas.width / r.width),
+    y: (pt.clientY - r.top) * (canvas.height / r.height),
+  };
+}
+function startDrag(e) {
+  if (e.cancelable) e.preventDefault();
+  const p = getCanvasPos(e);
+  sx = cx = p.x; sy = cy = p.y; dragging = true;
+}
+function moveDrag(e) {
   if (!dragging) return;
-  const r = canvas.getBoundingClientRect();
-  cx = e.clientX - r.left; cy = e.clientY - r.top; redrawCanvas();
-});
-canvas.addEventListener('mouseup', () => {
+  if (e.cancelable) e.preventDefault();
+  const p = getCanvasPos(e);
+  cx = p.x; cy = p.y; redrawCanvas();
+}
+function endDrag(e) {
   if (!dragging) return;
+  if (e && e.cancelable) e.preventDefault();
   dragging = false;
   const x1 = Math.max(0, Math.min(sx, cx) / canvas.width);
   const y1 = Math.max(0, Math.min(sy, cy) / canvas.height);
@@ -482,7 +478,14 @@ canvas.addEventListener('mouseup', () => {
     drawnBoxes.push([+x1.toFixed(3), +y1.toFixed(3), +x2.toFixed(3), +y2.toFixed(3)]);
   }
   redrawCanvas();
-});
+}
+canvas.style.touchAction = 'none';
+canvas.addEventListener('mousedown', startDrag);
+canvas.addEventListener('mousemove', moveDrag);
+window.addEventListener('mouseup', endDrag);
+canvas.addEventListener('touchstart', startDrag, { passive: false });
+canvas.addEventListener('touchmove', moveDrag, { passive: false });
+canvas.addEventListener('touchend', endDrag, { passive: false });
 
 function addCurrentClip() {
   if (!activeMedia) return alert('Pilih media di bahan/ dulu.');
@@ -807,8 +810,20 @@ def main():
     url = f"http://{args.host}:{args.port}"
     srv = ThreadingHTTPServer((args.host, args.port), StudioHandler)
     print(f"Repostium Interactive Web Studio berjalan di {url} (Tekan Ctrl+C untuk berhenti)")
+    if is_termux():
+        print(f"Tip Termux: Buka {url} di Chrome/browser Android kamu.")
     if not args.no_browser:
-        threading.Timer(0.6, lambda: webbrowser.open(url)).start()
+        def _open():
+            if is_termux():
+                opener = shutil.which("termux-open-url")
+                if opener:
+                    subprocess.Popen([opener, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return
+            try:
+                webbrowser.open(url)
+            except Exception:
+                pass
+        threading.Timer(0.6, _open).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
