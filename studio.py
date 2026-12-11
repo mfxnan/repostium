@@ -33,6 +33,7 @@ CENSOR_PRESETS = {
     "4": ("Area kiri-bawah", [0.00, 0.58, 0.54, 1.00], True, 30),
     "5": ("Wajah/bystander kanan atas", [0.58, 0.18, 1.00, 0.52], False, 20),
     "6": ("Plat/motor kiri-bawah", [0.10, 0.50, 0.68, 0.84], True, 24),
+    "7": ("Teks/watermark bawaan di bagian atas video", [0.05, 0.02, 0.95, 0.24], True, 24),
 }
 
 
@@ -121,33 +122,60 @@ def ask_censors() -> list[dict]:
     return censors
 
 
-def build_clips_interactive(videos: list[dict]) -> list[dict]:
-    print("\n=== [3/5] SUSUN KLIP VIDEO (AUDIO ASLI UTUH 1.0x) & SENSOR ===")
+def build_clips_interactive(videos: list[dict], target_dur: float = 59.5) -> list[dict]:
+    target_dur = min(59.5, max(5.0, float(target_dur)))
+    print(f"\n=== [3/5] SUSUN KLIP VIDEO (TARGET {target_dur:.1f}s, AUDIO ASLI UTUH 1.0x) & SENSOR ===")
     print("Mode penyusunan klip:")
-    print("  1. Otomatis dari semua video di bahan/ (maks total 56 detik, audio asli 1.0x)")
-    print("  2. Manual per klip (pilih file, t0..t1, sensor blur, & opsi mute bila perlu)")
+    print(f"  1. Otomatis cerdas — isi penuh ~{target_dur:.1f}s (untuk video panjang > 75s diambil 6 highlight tersebar)")
+    print(f"  2. 1 Klip Utuh dari detik 00 s/d {target_dur:.1f}s (cocok untuk 1 video langsung)")
+    print("  3. Manual per klip (pilih file, t0..t1, sensor blur, & opsi mute bila perlu)")
     mode = ask("Pilih mode klip", "1")
 
     clips = []
-    if mode == "1":
-        remaining = 56.0
-        for idx, v in enumerate(videos):
-            if remaining < 1.5:
-                break
-            span = min(v["dur"], max(2.0, min(15.0, remaining)))
-            c = {
-                "name": f"{idx+1:02d}_{Path(v['name']).stem[:18]}",
-                "src": v["path"],
-                "t0": 0.0,
-                "t1": round(span, 2),
-                "dur": round(span, 2),
-                "zoom": [1.0, 1.03],
-                "censors": [],
-            }
-            if ask_yes_no(f"  Tambah sensor blur/mosaic pada klip '{v['name']}'?", default=False):
-                c["censors"] = ask_censors()
-            clips.append(c)
-            remaining -= (span - 0.3)
+    if mode in ("1", "2"):
+        global_censors = []
+        if ask_yes_no("  Ada area yang perlu disensor di semua klip (misal teks bawaan di atas/plat nomor)?", default=False):
+            global_censors = ask_censors()
+
+        if len(videos) == 1:
+            v = videos[0]
+            if mode == "1" and v["dur"] > target_dur + 15.0:
+                # 6 evenly distributed highlight segments across the full long video totaling target_dur!
+                n_seg = 6
+                seg_dur = round((target_dur + 0.3 * (n_seg - 1)) / n_seg, 2)
+                max_start = max(0.0, v["dur"] - seg_dur)
+                for i in range(n_seg):
+                    t0 = round((max_start * i) / max(1, n_seg - 1), 2)
+                    t1 = round(min(v["dur"], t0 + seg_dur), 2)
+                    clips.append({
+                        "name": f"{i+1:02d}_hl_{int(t0)}s",
+                        "src": v["path"], "t0": t0, "t1": t1, "dur": round(t1 - t0, 2),
+                        "zoom": [1.0, 1.03], "censors": list(global_censors),
+                    })
+            else:
+                span = round(min(v["dur"], target_dur), 2)
+                clips.append({
+                    "name": f"01_{Path(v['name']).stem[:18]}",
+                    "src": v["path"], "t0": 0.0, "t1": span, "dur": span,
+                    "zoom": [1.0, 1.03], "censors": list(global_censors),
+                })
+        else:
+            # Distribute target_dur proportionally across all available videos in bahan/
+            total_avail = sum(v["dur"] for v in videos)
+            need_sum = target_dur + 0.3 * max(0, len(videos) - 1)
+            for idx, v in enumerate(videos):
+                share = v["dur"] if total_avail <= need_sum else min(v["dur"], max(2.5, need_sum * (v["dur"] / total_avail)))
+                span = round(share, 2)
+                c_list = list(global_censors)
+                if not global_censors and ask_yes_no(f"  Tambah sensor blur/mosaic khusus pada '{v['name']}'?", default=False):
+                    c_list = ask_censors()
+                clips.append({
+                    "name": f"{idx+1:02d}_{Path(v['name']).stem[:18]}",
+                    "src": v["path"], "t0": 0.0, "t1": span, "dur": span,
+                    "zoom": [1.0, 1.03], "censors": c_list,
+                })
+        tot = sum(c["dur"] for c in clips) - 0.3 * max(0, len(clips) - 1)
+        print(f"  -> Tersusun {len(clips)} klip, total durasi: {tot:.1f} detik.")
         return clips
 
     idx = 1
@@ -163,7 +191,7 @@ def build_clips_interactive(videos: list[dict]) -> list[dict]:
             break
         v = videos[int(pick) - 1]
         t0 = float(ask("  Mulai detik (t0)", "0.0"))
-        t1 = float(ask(f"  Sampai detik (t1, maks {v['dur']:.1f})", f"{min(v['dur'], t0 + 6.0):.1f}"))
+        t1 = float(ask(f"  Sampai detik (t1, maks {v['dur']:.1f})", f"{min(v['dur'], t0 + 10.0):.1f}"))
         dur = round(max(1.0, t1 - t0), 2)
         censors = ask_censors() if ask_yes_no("  Tambah sensor visual di klip ini?", default=False) else []
         mute = ask_yes_no("  Bisukan audio khusus klip ini? (default: tidak, audio asli tetap utuh)", default=False)
@@ -239,7 +267,8 @@ def main():
             cards.append({"text": txt, "dur": dur})
             idx += 1
 
-    clips = build_clips_interactive(videos)
+    script_target = min(59.5, sum(c["dur"] for c in cards)) if cards else 59.5
+    clips = build_clips_interactive(videos, target_dur=script_target)
 
     print("\n=== [4/5] METADATA UPLOAD (YOUTUBE SHORTS & REELS) ===")
     yt_title = ask("Judul YouTube Shorts (maks 70 karakter)", title.title()[:70])

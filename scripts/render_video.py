@@ -97,11 +97,15 @@ def build_original_audio(plan: list[dict], base_dir: Path, tmp_dir: Path, out_m4
             ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         clip_wavs.append(wav)
 
-    # Chain acrossfade=d=XFADE across all clips so audio matches video transitions cleanly
+    # Chain acrossfade=d=XFADE across all clips + clean fade-in & fade-out so audio never cuts abruptly
+    total_audio_est = max(1.0, sum(float(c["dur"]) for c in plan) - XFADE * max(0, len(plan) - 1))
+    a_fade_out_st = max(0.2, total_audio_est - 0.45)
+    tail_af = f"highpass=f=60,loudnorm=I=-15:TP=-1.5:LRA=9,afade=t=in:st=0:d=0.20,afade=t=out:st={a_fade_out_st:.2f}:d=0.45"
+
     if len(clip_wavs) == 1:
         subprocess.run([
             "ffmpeg", "-y", "-i", str(clip_wavs[0]),
-            "-af", "highpass=f=60,loudnorm=I=-15:TP=-1.5:LRA=9,afade=t=in:st=0:d=0.20",
+            "-af", tail_af,
             "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", str(out_m4a),
         ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     else:
@@ -115,7 +119,7 @@ def build_original_audio(plan: list[dict], base_dir: Path, tmp_dir: Path, out_m4
             out_lbl = f"[a{i}]"
             filters.append(f"{cur}{nxt}acrossfade=d={XFADE:.2f}:c1=tri:c2=tri{out_lbl}")
             cur = out_lbl
-        filters.append(f"{cur}highpass=f=60,loudnorm=I=-15:TP=-1.5:LRA=9,afade=t=in:st=0:d=0.20[aout]")
+        filters.append(f"{cur}{tail_af}[aout]")
         subprocess.run([
             "ffmpeg", "-y", *inputs,
             "-filter_complex", ";".join(filters),
@@ -304,9 +308,13 @@ def render_project_video(
 
     ftr_rgb, ftr_alpha = _rgba_to_precomp(Image.open(footer_png))
     notice_ov = _make_notice_overlay(censor_notice)
+    # Blank textbox with same yellow background (used during crisp 0.14s fade-out -> 0.14s fade-in so two texts NEVER ghost/overlap!)
+    tpl_blank_path = REPO_ROOT / "assets" / "repostium_judul_ornamen_template_kosong.png"
+    blank_rgb, blank_alpha = _rgba_to_precomp(Image.open(tpl_blank_path)) if tpl_blank_path.exists() else (card_schedule[0]["rgb"], card_schedule[0]["alpha"])
 
     # Pre-sliced vertical ROIs for ultra-fast NumPy compositing
     BOX_SLICE = slice(1270, 1800)   # Yellow ornament textbox + drop shadow
+    TEXT_SLICE = slice(1392, 1730)  # Inner text region only (keeps dark SUMBER tab & 3 slashes 100% rock-steady!)
     FTR_SLICE = slice(1720, 1920)   # Slim yellow footer + drop shadow
     TOP_SLICE = slice(120, 210)     # Subtle top censor notice
 
@@ -335,10 +343,10 @@ def render_project_video(
     fi = int(0.25 * FPS)
     fo = int(0.50 * FPS)
     est_total_frames = int(round(total_dur * FPS))
+    half_xf = 0.10  # 0.10s fade-out old text -> 0.10s fade-in new text (crisp, ZERO ghosting!)
 
     def stamp_overlays(fr: np.ndarray, f_num: int) -> np.ndarray:
         t = f_num / FPS
-        # Global fade-in / fade-out opacity for UI
         ui_op = 1.0
         if f_num < fi:
             ui_op = f_num / max(1, fi)
@@ -349,23 +357,23 @@ def render_project_video(
         if notice_ov is not None and 0.4 <= t <= max(1.0, total_dur - 0.6):
             _composite_overlay(fr, notice_ov[0], notice_ov[1], opacity=ui_op, y_slice=TOP_SLICE)
 
-        # 2. Static yellow ornament textbox with smooth 0.25s crossfade between caption cards
+        # 2. Static yellow ornament textbox: box & SUMBER tab stay 100% solid; text fades out cleanly then fades in!
         active_idx = len(card_schedule) - 1
         for ci, c in enumerate(card_schedule):
             if c["start"] <= t < c["end"]:
                 active_idx = ci
                 break
         cur_c = card_schedule[active_idx]
-        if active_idx + 1 < len(card_schedule) and (cur_c["end"] - t) < CARD_XFADE:
-            nxt_c = card_schedule[active_idx + 1]
-            mix = 1.0 - (cur_c["end"] - t) / CARD_XFADE
-            # Blend card RGBA directly -> yellow box stays 100% solid rock-steady, only text smoothly morphs!
-            blended_rgb = cur_c["rgb"][BOX_SLICE] * (1.0 - mix) + nxt_c["rgb"][BOX_SLICE] * mix
-            blended_a = (cur_c["alpha"][BOX_SLICE] * (1.0 - mix) + nxt_c["alpha"][BOX_SLICE] * mix) * ui_op
-            sub = fr[BOX_SLICE].astype(np.float32)
-            fr[BOX_SLICE] = (sub * (1.0 - blended_a) + blended_rgb * blended_a).astype(np.uint8)
-        else:
-            _composite_overlay(fr, cur_c["rgb"], cur_c["alpha"], opacity=ui_op, y_slice=BOX_SLICE)
+        _composite_overlay(fr, cur_c["rgb"], cur_c["alpha"], opacity=ui_op, y_slice=BOX_SLICE)
+
+        # Crisp dip-to-yellow-background ONLY on TEXT_SLICE at card boundaries (zero double-text overlap!)
+        fade_to_blank = 0.0
+        if active_idx + 1 < len(card_schedule) and (cur_c["end"] - t) < half_xf:
+            fade_to_blank = 1.0 - (cur_c["end"] - t) / half_xf
+        elif active_idx > 0 and (t - cur_c["start"]) < half_xf:
+            fade_to_blank = 1.0 - (t - cur_c["start"]) / half_xf
+        if fade_to_blank > 0.01:
+            _composite_overlay(fr, blank_rgb, blank_alpha, opacity=fade_to_blank * ui_op, y_slice=TEXT_SLICE)
 
         # 3. Slim yellow footer (@repostium.id)
         _composite_overlay(fr, ftr_rgb, ftr_alpha, opacity=ui_op, y_slice=FTR_SLICE)

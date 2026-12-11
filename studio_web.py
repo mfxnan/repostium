@@ -233,9 +233,11 @@ HTML_UI = r"""<!DOCTYPE html>
     <div class="card">
       <h2>2. Timeline Klip (Audio Asli Utuh) <span id="totalClipDur" class="pill">0.0s</span></h2>
       <div id="clipsList" style="max-height:310px;overflow:auto"></div>
-      <div class="row" style="margin-top:8px">
-        <button class="btn btn-ghost btn-sm" style="flex:1" onclick="autoFillClips()">⚡ Isi Otomatis (≤ 56s)</button>
-        <button class="btn btn-red btn-sm" onclick="clips=[];renderClipsList()">Kosongkan</button>
+      <div class="row" style="margin-top:8px;flex-wrap:wrap">
+        <button class="btn btn-yellow btn-sm" style="flex:1" onclick="autoFillClips('highlights')">⚡ Highlight ~60s</button>
+        <button class="btn btn-ghost btn-sm" onclick="autoFillClips('continuous')">▶ 1 Klip Utuh</button>
+        <button class="btn btn-ghost btn-sm" onclick="blurTopTextAll()">🕶 Blur Teks Atas</button>
+        <button class="btn btn-red btn-sm" onclick="clips=[];renderClipsList()">✕</button>
       </div>
     </div>
   </div>
@@ -578,16 +580,49 @@ function addCurrentClip() {
   drawnBoxes = []; redrawCanvas(); renderClipsList();
 }
 
-function autoFillClips() {
+function getTargetScriptDur() {
+  const sum = cards.reduce((s, c) => s + (parseFloat(c.dur) || 5), 0);
+  return Math.min(59.5, Math.max(10.0, sum || 59.5));
+}
+
+function blurTopTextAll() {
+  if (!clips.length) autoFillClips('highlights');
+  const topBox = { boxes: [[0.0, [0.05, 0.02, 0.95, 0.24]], [1.0, [0.05, 0.02, 0.95, 0.24]]], strong: true, block: 24 };
+  clips.forEach(c => { c.censors = c.censors || []; c.censors.push(topBox); });
+  renderClipsList();
+  alert('Blur teks/watermark bawaan di bagian atas ditambahkan ke semua klip!');
+}
+
+function autoFillClips(mode = 'highlights') {
   const visuals = bahan.filter(b => b.type !== 'audio');
   if (!visuals.length) return alert('Belum ada video/foto di bahan/.');
-  let rem = 56.0;
+  const target = getTargetScriptDur();
   clips = [];
-  for (let i = 0; i < visuals.length && rem >= 1.5; i++) {
-    const v = visuals[i];
-    const span = +Math.min(v.dur, Math.max(2.0, Math.min(15.0, rem))).toFixed(2);
-    clips.push({ name: `${String(i+1).padStart(2,'0')}_${v.name.slice(0,16)}`, src: v.src, t0: 0, t1: span, dur: span, zoom: [1.0, 1.03], censors: [] });
-    rem -= (span - 0.3);
+  if (visuals.length === 1) {
+    const v = visuals[0];
+    if (mode === 'highlights' && v.dur > target + 15.0) {
+      // Spread 6 highlights evenly across a long raw video (e.g. 9 minutes -> 6 x ~10.17s = 59.5s!)
+      const nSeg = 6;
+      const segDur = +((target + 0.3 * (nSeg - 1)) / nSeg).toFixed(2);
+      const maxStart = Math.max(0, v.dur - segDur);
+      for (let i = 0; i < nSeg; i++) {
+        const t0 = +((maxStart * i) / Math.max(1, nSeg - 1)).toFixed(2);
+        const t1 = +Math.min(v.dur, t0 + segDur).toFixed(2);
+        clips.push({ name: `${String(i+1).padStart(2,'0')}_hl_${Math.round(t0)}s`, src: v.src, t0, t1, dur: +(t1 - t0).toFixed(2), zoom: [1.0, 1.03], censors: [] });
+      }
+    } else {
+      const span = +Math.min(v.dur, target).toFixed(2);
+      clips.push({ name: `01_${v.name.slice(0,16)}`, src: v.src, t0: 0, t1: span, dur: span, zoom: [1.0, 1.03], censors: [] });
+    }
+  } else {
+    const totalAvail = visuals.reduce((s, v) => s + v.dur, 0);
+    const needSum = target + 0.3 * Math.max(0, visuals.length - 1);
+    for (let i = 0; i < visuals.length; i++) {
+      const v = visuals[i];
+      const share = totalAvail <= needSum ? v.dur : Math.min(v.dur, Math.max(2.5, needSum * (v.dur / totalAvail)));
+      const span = +share.toFixed(2);
+      clips.push({ name: `${String(i+1).padStart(2,'0')}_${v.name.slice(0,16)}`, src: v.src, t0: 0, t1: span, dur: span, zoom: [1.0, 1.03], censors: [] });
+    }
   }
   renderClipsList();
 }
@@ -595,14 +630,16 @@ function autoFillClips() {
 function renderClipsList() {
   const el = document.getElementById('clipsList');
   const total = Math.max(0, clips.reduce((s, c) => s + c.dur, 0) - 0.3 * Math.max(0, clips.length - 1));
+  const target = getTargetScriptDur();
   const pill = document.getElementById('totalClipDur');
-  pill.textContent = `${clips.length} klip • ~${total.toFixed(1)}s`;
-  pill.style.color = total > 58.5 ? '#ff8a8e' : '#65e69b';
+  pill.textContent = `${clips.length} klip • ${total.toFixed(1)}s / ${target.toFixed(0)}s`;
+  pill.style.color = (total > 59.8 || (clips.length && total < target * 0.75)) ? '#ff8a8e' : '#65e69b';
   if (!clips.length) {
     el.innerHTML = '<div class="pill">Belum ada klip. Tambah dari Editor Sensor atau klik Isi Otomatis.</div>';
     return;
   }
-  el.innerHTML = clips.map((c, i) => `
+  const warn = (total < target * 0.75) ? `<div class="meta-box meta-warn" style="margin-bottom:8px">⚠ Total klip (${total.toFixed(1)}s) jauh lebih pendek dari durasi naskah (${target.toFixed(0)}s). Kartu keterangan akan berganti terlalu cepat — klik <b>⚡ Highlight ~60s</b> agar pas!</div>` : '';
+  el.innerHTML = warn + clips.map((c, i) => `
     <div class="clip-row">
       <div class="row" style="justify-content:space-between">
         <b>#${i+1} ${c.src.replace('bahan/','')}</b>
@@ -614,10 +651,15 @@ function renderClipsList() {
 }
 
 async function startRender(autoCleanup) {
-  const validCards = cards.filter(c => c.text.trim()).map(c => ({ text: c.text.trim().toUpperCase(), dur: parseFloat(c.dur) || 6.0 }));
+  const validCards = cards.filter(c => c.text.trim()).map(c => ({ text: c.text.trim().toUpperCase(), dur: parseFloat(c.dur) || 5.0 }));
   if (!validCards.length) return alert('Isi minimal 1 kartu teks.');
-  if (!clips.length) autoFillClips();
+  if (!clips.length) autoFillClips('highlights');
   if (!clips.length) return alert('Tambahkan minimal 1 klip video/foto dari bahan/.');
+  const totalClip = Math.max(0, clips.reduce((s, c) => s + c.dur, 0) - 0.3 * Math.max(0, clips.length - 1));
+  const scriptDur = Math.min(59.5, validCards.reduce((s, c) => s + c.dur, 0));
+  if (totalClip < scriptDur * 0.65) {
+    if (!confirm(`Total klip (${totalClip.toFixed(1)}s) jauh lebih pendek dari naskah (${scriptDur.toFixed(0)}s), sehingga teks akan berganti cepat. Tetap lanjut render?`)) return;
+  }
 
   const slug = document.getElementById('slugIn').value.trim() || 'berita_repostium';
   const hasCensor = clips.some(c => c.censors && c.censors.length > 0);
