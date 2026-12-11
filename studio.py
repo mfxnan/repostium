@@ -244,7 +244,7 @@ def main():
                 buf.append(ln)
             raw_script = "\n".join(buf)
         parsed = parse_timestamped_script(raw_script)
-        source = ask("Label sumber di tab gelap kotak kuning (menggantikan HEADLINE)", parsed["source"]).upper()
+        source = ask("Label sumber di tab gelap kotak kuning (contoh: SC/srirahmaw)", parsed["source"]).strip()
         title = parsed["title"]
         slug = ask("Slug/nama project", parsed["slug"])
         print(f"  -> Terdeteksi {len(parsed['cards'])} kartu (Kartu #1 = 5 detik judul, Kartu #2..N = keterangan).")
@@ -252,7 +252,7 @@ def main():
             clean_txt = check_and_confirm_text(f"Kartu #{i}", c["text"]).upper()
             cards.append({"text": clean_txt, "dur": c["dur"]})
     else:
-        source = ask("Label sumber di tab gelap kotak kuning (menggantikan HEADLINE)", "SUMBER: WARGA").upper()
+        source = ask("Label sumber di tab gelap kotak kuning (contoh: SC/srirahmaw)", "SC/warga").strip()
         title = ask("Kartu #1 — JUDUL UTAMA (0-5 detik, ALL-CAPS)")
         title = check_and_confirm_text("Kartu #1 (Judul)", title).upper()
         cards.append({"text": title, "dur": float(ask("  Durasi tampil Kartu #1 (detik)", "5.0"))})
@@ -284,7 +284,7 @@ def main():
     cfg = {
         "slug": slug,
         "source": source,
-        "footer_asset": "repostium_footer_ringkas_kuning.png",
+        "textbox_template": "repostium_textbox.png",
         "censor_notice": notice,
         "cards": cards,
         "clips": clips,

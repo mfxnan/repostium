@@ -3,14 +3,13 @@
 Pipeline & studio **interaktif** untuk produksi video berita vertikal (`1080×1920`, `30 fps`, maksimal `< 1 menit`) bagi **Repostium Media** — **TANPA voiceover**, mempertahankan **audio asli video bawaan utuh**, memakai **kotak kuning ornamen statis dengan label SUMBER** yang teks keterangannya berganti-ganti di atas footer kuning, otomatis bersih setelah selesai, **100% native Termux (offline-ready)**, dan aman dari pelanggaran kebijakan Meta & YouTube Shorts.
 
 ## Format Visual & Audio Resmi
-- **Template Asli Tanpa Buat Ulang:**
-  - **Footer:** Memakai langsung file PNG resmi `assets/repostium_footer_ringkas_kuning.png` apa adanya.
-  - **Textbox / Banner:** Memakai langsung template PNG resmi `assets/repostium_judul_ornamen_template_kosong.png` lalu hanya diisi teks sumber & keterangannya via `assets/render_judul.py` (tanpa menggambar ulang kotak/banner dari HTML/Playwright).
-- **Audio Asli Video Bawaan Utuh:** Tidak menggunakan voiceover/TTS — suara lapangan asli dari klip video dipertahankan natural (`1.0x`, disambung halus dengan `acrossfade` & `loudnorm`).
-- **Teks Berganti-Ganti & Input Format Timestamp (`00–05 DETIK`):**
-  - **Tab label gelap di kiri atas** (menggantikan tulisan `HEADLINE`) menampilkan **SUMBER** (otomatis terdeteksi dari naskah via `scripts/parse_script.py`, contoh: `SUMBER: IG @KOSMETIKFANNY88`, `SUMBER: WARGA`).
+- **1 Template Gabungan Asli Tanpa Buat Ulang:**
+  - Memakai langsung file PNG gabungan resmi **`assets/repostium_textbox.png`** (textbox kuning ornamen + tab sumber gelap kosong + footer `@repostium.id` sudah jadi 1 file; acuan visual di `assets/contoh_penggunaan.png`), lalu hanya diisi teks sumber & keterangannya via `assets/render_judul.py`.
+- **Audio Asli Video Bawaan Utuh:** Tidak menggunakan voiceover/TTS — suara lapangan asli dari klip video dipertahankan natural (`1.0x`, disambung halus dengan `acrossfade`, `loudnorm`, dan `afade`).
+- **Teks Rata Tengah Berganti-Ganti & Input Timestamp (`00–05 DETIK`):**
+  - **Tab label gelap di kiri atas** menampilkan sumber format **`SC/<akun>`** (otomatis terdeteksi dari naskah via `scripts/parse_script.py`, contoh: `SC/srirahmaw`, `SC/kosmetikfanny88`, `SC/warga`).
   - **5 detik pertama (`00–05 DETIK`):** Judul berita utama (terkunci 5 detik).
-  - **Selanjutnya (`05–10 DETIK`, `10–15 DETIK`, dst.):** Teks keterangan berganti-ganti halus di kotak kuning statis, otomatis menyesuaikan durasi sisa video (`≤ 1 menit`).
+  - **Selanjutnya (`05–10 DETIK`, `10–15 DETIK`, dst.):** Teks keterangan ALL-CAPS rata tengah berganti halus tanpa tumpukan/bayangan, otomatis menyesuaikan durasi sisa video (`≤ 1 menit`).
 - **Sensor Aman Meta:** Potong cuplikan grafis, sensor blur/mosaic keyframed untuk sosok sensitif/plat nomor/wajah dekat, dan pengecekan otomatis kata sensitif Meta.
 
 ## Konsep Folder Utama

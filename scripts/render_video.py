@@ -241,13 +241,13 @@ def render_project_video(
     clips: list[dict],
     card_pngs: list[tuple[Path, float]],
     base_dir: Path,
-    footer_png: Path,
     censor_notice: str,
     tmp_dir: Path,
     hasil_dir: Path,
     out_name: str,
+    template_png: Path | None = None,
 ) -> tuple[Path, Path]:
-    """Single-pass render preserving original clip audio + static cycling textbox + footer."""
+    """Single-pass render preserving original clip audio + unified static textbox/footer template."""
     tmp_dir = Path(tmp_dir)
     hasil_dir = Path(hasil_dir)
     tmp_dir.mkdir(parents=True, exist_ok=True)
@@ -306,22 +306,21 @@ def render_project_video(
             card_schedule.append({"start": st, "end": en, "rgb": rgb, "alpha": alpha})
             t_cur = en
 
-    ftr_rgb, ftr_alpha = _rgba_to_precomp(Image.open(footer_png))
     notice_ov = _make_notice_overlay(censor_notice)
-    # Blank textbox with same yellow background (used during crisp 0.14s fade-out -> 0.14s fade-in so two texts NEVER ghost/overlap!)
-    tpl_blank_path = REPO_ROOT / "assets" / "repostium_judul_ornamen_template_kosong.png"
-    blank_rgb, blank_alpha = _rgba_to_precomp(Image.open(tpl_blank_path)) if tpl_blank_path.exists() else (card_schedule[0]["rgb"], card_schedule[0]["alpha"])
+    tpl_blank_path = Path(template_png) if template_png else (REPO_ROOT / "assets" / "repostium_textbox.png")
+    blank_im = Image.open(tpl_blank_path).convert("RGBA")
+    if blank_im.size != (W, H):
+        blank_im = blank_im.resize((W, H), Image.Resampling.LANCZOS)
+    blank_rgb, blank_alpha = _rgba_to_precomp(blank_im)
 
-    # Pre-sliced vertical ROIs for ultra-fast NumPy compositing
-    BOX_SLICE = slice(1270, 1800)   # Yellow ornament textbox + drop shadow
-    TEXT_SLICE = slice(1392, 1730)  # Inner text region only (keeps dark SUMBER tab & 3 slashes 100% rock-steady!)
-    FTR_SLICE = slice(1720, 1920)   # Slim yellow footer + drop shadow
+    # Pre-sliced vertical ROIs for the unified repostium_textbox.png (card + footer merged in 1 file!)
+    BOX_SLICE = slice(1400, 1920)   # Entire unified textbox + integrated footer + drop shadow
+    TEXT_SLICE = slice(1510, 1752)  # Inner text body ONLY (keeps SC/ tab, 3 slashes & footer 100% solid!)
     TOP_SLICE = slice(120, 210)     # Subtle top censor notice
 
     x264_preset = "veryfast" if is_termux() else "fast"
     xfade_frames = int(round(XFADE * FPS))
 
-    # Single-pass FFmpeg: pipes raw RGB video frames + mixes original_audio.m4a directly into final MP4!
     cmd_final = [
         "ffmpeg", "-y",
         "-f", "rawvideo", "-vcodec", "rawvideo",
@@ -357,7 +356,7 @@ def render_project_video(
         if notice_ov is not None and 0.4 <= t <= max(1.0, total_dur - 0.6):
             _composite_overlay(fr, notice_ov[0], notice_ov[1], opacity=ui_op, y_slice=TOP_SLICE)
 
-        # 2. Static yellow ornament textbox: box & SUMBER tab stay 100% solid; text fades out cleanly then fades in!
+        # 2. Unified static textbox + integrated footer (100% rock-steady; only inner text dips smoothly!)
         active_idx = len(card_schedule) - 1
         for ci, c in enumerate(card_schedule):
             if c["start"] <= t < c["end"]:
@@ -366,7 +365,6 @@ def render_project_video(
         cur_c = card_schedule[active_idx]
         _composite_overlay(fr, cur_c["rgb"], cur_c["alpha"], opacity=ui_op, y_slice=BOX_SLICE)
 
-        # Crisp dip-to-yellow-background ONLY on TEXT_SLICE at card boundaries (zero double-text overlap!)
         fade_to_blank = 0.0
         if active_idx + 1 < len(card_schedule) and (cur_c["end"] - t) < half_xf:
             fade_to_blank = 1.0 - (cur_c["end"] - t) / half_xf
@@ -375,8 +373,6 @@ def render_project_video(
         if fade_to_blank > 0.01:
             _composite_overlay(fr, blank_rgb, blank_alpha, opacity=fade_to_blank * ui_op, y_slice=TEXT_SLICE)
 
-        # 3. Slim yellow footer (@repostium.id)
-        _composite_overlay(fr, ftr_rgb, ftr_alpha, opacity=ui_op, y_slice=FTR_SLICE)
         return fr
 
     for idx, item in enumerate(plan):
@@ -428,24 +424,24 @@ def render_project_video(
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description="Render no-voiceover Repostium video with original audio and cycling textbox cards.")
+    ap = argparse.ArgumentParser(description="Render no-voiceover Repostium video with original audio and unified template cards.")
     ap.add_argument("--config", required=True)
     ap.add_argument("--cards-dir", required=True)
-    ap.add_argument("--footer-png", required=True)
+    ap.add_argument("--template-png", default=str(REPO_ROOT / "assets" / "repostium_textbox.png"))
     ap.add_argument("--tmp-dir", default="tmp")
     ap.add_argument("--hasil-dir", default="hasil")
     args = ap.parse_args()
 
     cfg = json.loads(Path(args.config).read_text(encoding="utf-8"))
     cdir = Path(args.cards_dir)
-    card_pngs = [(cdir / f"card_{i+1:02d}.png", float(c.get("dur", 6.0))) for i, c in enumerate(cfg["cards"])]
+    card_pngs = [(cdir / f"card_{i+1:02d}.png", float(c.get("dur", 5.0))) for i, c in enumerate(cfg["cards"])]
     render_project_video(
         clips=cfg["clips"],
         card_pngs=card_pngs,
         base_dir=Path.cwd(),
-        footer_png=Path(args.footer_png),
         censor_notice=cfg.get("censor_notice", ""),
         tmp_dir=Path(args.tmp_dir),
         hasil_dir=Path(args.hasil_dir),
         out_name=f"repostium_{cfg.get('slug', 'video')}_final.mp4",
+        template_png=Path(args.template_png),
     )

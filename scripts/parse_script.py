@@ -57,38 +57,36 @@ def _strip_any_leading_ts(text: str) -> str:
 
 
 def detect_source_from_text(raw_text: str) -> str:
-    """Heuristically extract source attribution for the dark tab label (e.g. SUMBER: IG @AKUN)."""
+    """Extract concise source attribution matching Contoh.PNG style (e.g. SC/kosmetikfanny88, SC/warga)."""
     cleaned = _clean_text(raw_text)
-    # 1. Explicit "Sumber: ..." line
+    # 1. Explicit "SC/..." mention
+    m_sc = re.search(r"\b(SC/[A-Za-z0-9._-]+)", cleaned, re.IGNORECASE)
+    if m_sc:
+        val = m_sc.group(1).rstrip(".,;:!?)")
+        return "SC/" + val.split("/", 1)[1]
+
+    # 2. Explicit "Sumber: ..." line
     m_exp = re.search(r"(?:^|\n)\s*sumber\s*:\s*([^\n]+)", cleaned, re.IGNORECASE)
     if m_exp:
-        val = m_exp.group(1).strip().rstrip(".,;:!?)").upper()
-        return val if val.startswith("SUMBER") else f"SUMBER: {val}"
+        val = m_exp.group(1).strip().rstrip(".,;:!?)").lstrip("@")
+        return val if val.upper().startswith("SC/") else f"SC/{val}"
 
-    # 2. Platform + @handle mention (Instagram/TikTok/YouTube/Facebook/X)
+    # 3. Platform + @handle mention (Instagram/TikTok/YouTube/Facebook/X)
     m_plat = re.search(
-        r"(instagram|ig|tiktok|tt|youtube|yt|facebook|fb|twitter|x)\s*(?:akun\s*)?(@[A-Za-z0-9._]+)",
+        r"(instagram|ig|tiktok|tt|youtube|yt|facebook|fb|twitter|x)\s*(?:akun\s*)?@([A-Za-z0-9._]+)",
         cleaned,
         re.IGNORECASE,
     )
     if m_plat:
-        plat = m_plat.group(1).lower()
-        handle = m_plat.group(2).rstrip(".,;:!?)").upper()
-        short = {
-            "instagram": "IG", "ig": "IG",
-            "tiktok": "TT", "tt": "TT",
-            "youtube": "YT", "yt": "YT",
-            "facebook": "FB", "fb": "FB",
-            "twitter": "X", "x": "X",
-        }.get(plat, plat.upper())
-        return f"SUMBER: {short} {handle}"
+        handle = m_plat.group(2).rstrip(".,;:!?)")
+        return f"SC/{handle}"
 
-    # 3. Bare @handle mention
-    m_at = re.search(r"(@[A-Za-z0-9._]{3,})", cleaned)
+    # 4. Bare @handle mention
+    m_at = re.search(r"@([A-Za-z0-9._]{3,})", cleaned)
     if m_at:
-        return f"SUMBER: {m_at.group(1).rstrip('.,;:!?)').upper()}"
+        return f"SC/{m_at.group(1).rstrip('.,;:!?)')}"
 
-    return "SUMBER: WARGA"
+    return "SC/warga"
 
 
 def slugify(text: str) -> str:

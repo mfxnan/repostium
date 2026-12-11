@@ -257,8 +257,8 @@ HTML_UI = r"""<!DOCTYPE html>
       <h2>3. Sumber &amp; Kartu Teks Kotak Kuning <span id="cardCountPill" class="pill">2 kartu</span></h2>
       <div class="row">
         <div style="flex:1">
-          <label>Label Sumber (menggantikan tulisan HEADLINE)</label>
-          <input id="sourceIn" value="SUMBER: WARGA" oninput="updateLivePreview()">
+          <label>Label Sumber di Tab Gelap (contoh: SC/srirahmaw)</label>
+          <input id="sourceIn" value="SC/warga" oninput="updateLivePreview()">
         </div>
         <div style="flex:1">
           <label>Slug Project</label>
@@ -429,7 +429,7 @@ function onCardEdit(i, val) {
 }
 
 function updateLivePreview() {
-  document.getElementById('prevSource').textContent = (document.getElementById('sourceIn').value || 'SUMBER: WARGA').toUpperCase();
+  document.getElementById('prevSource').textContent = document.getElementById('sourceIn').value.trim() || 'SC/warga';
   const cur = cards[selectedCardIdx] || cards[0] || { text: '' };
   document.getElementById('prevTitle').textContent = (cur.text || 'TEKS KETERANGAN REPOSTIUM').toUpperCase();
 }
@@ -674,8 +674,8 @@ async function startRender(autoCleanup) {
   const hasCensor = clips.some(c => c.censors && c.censors.length > 0);
   const cfg = {
     slug,
-    source: (document.getElementById('sourceIn').value.trim() || 'SUMBER: WARGA').toUpperCase(),
-    footer_asset: 'repostium_footer_ringkas_kuning.png',
+    source: document.getElementById('sourceIn').value.trim() || 'SC/warga',
+    textbox_template: 'repostium_textbox.png',
     censor_notice: hasCensor ? 'Sebagian visual & identitas disensor demi privasi dan kenyamanan' : '',
     cards: validCards,
     clips,

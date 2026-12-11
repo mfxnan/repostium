@@ -76,7 +76,7 @@ def main():
     cfg_path = Path(args.config).resolve()
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
     slug = cfg.get("slug", cfg_path.parent.name)
-    source_label = cfg.get("source", cfg.get("label", "SUMBER: WARGA")).strip().upper()
+    source_label = cfg.get("source", cfg.get("label", "SC/warga")).strip()
     cards = cfg.get("cards", [])
     if not cards:
         raise SystemExit("Error: project.json harus memiliki daftar 'cards' (minimal 1 kartu judul/keterangan).")
@@ -86,12 +86,12 @@ def main():
     tmp_dir.mkdir(parents=True, exist_ok=True)
     hasil_dir.mkdir(parents=True, exist_ok=True)
 
-    print(f"=== Repostium Media Pipeline (Original Audio + Template Textbox): {slug} ===", flush=True)
+    print(f"=== Repostium Media Pipeline (Original Audio + Unified Textbox/Footer): {slug} ===", flush=True)
     print(f"    Label Sumber: {source_label} | Kartu Teks: {len(cards)}", flush=True)
 
-    # 1. Fill text & source label onto existing template PNG (repostium_judul_ornamen_template_kosong.png)
-    print("[1/2] Filling text onto official yellow textbox template PNG...", flush=True)
-    tpl_path = REPO_ROOT / "assets" / cfg.get("textbox_template", "repostium_judul_ornamen_template_kosong.png")
+    # 1. Fill source & centered text directly onto unified template PNG (assets/repostium_textbox.png)
+    print("[1/2] Filling text onto unified Repostium template PNG...", flush=True)
+    tpl_path = REPO_ROOT / "assets" / cfg.get("textbox_template", "repostium_textbox.png")
     card_pngs = []
     for i, card in enumerate(cards, 1):
         out_png = tmp_dir / f"card_{i:02d}.png"
@@ -105,18 +105,17 @@ def main():
         print(f"  -> Card {i:02d} ({dur:.1f}s): {info}", flush=True)
         card_pngs.append((out_png, dur))
 
-    # 2. Single-pass render: original clip audio + censored clips + cycling static textbox + footer + QC
+    # 2. Single-pass render: original clip audio + censored clips + unified static textbox/footer + QC
     print("[2/2] Rendering censored 1080x1920 video with original audio into hasil/...", flush=True)
-    footer_png = REPO_ROOT / "assets" / cfg.get("footer_asset", "repostium_footer_ringkas_kuning.png")
     final_mp4, qc_jpg = render_project_video(
         clips=cfg["clips"],
         card_pngs=card_pngs,
         base_dir=REPO_ROOT,
-        footer_png=footer_png,
         censor_notice=cfg.get("censor_notice", ""),
         tmp_dir=tmp_dir,
         hasil_dir=hasil_dir,
         out_name=f"repostium_{slug}_final.mp4",
+        template_png=tpl_path,
     )
 
     # Verify with ffprobe

@@ -1,7 +1,7 @@
 {
   "slug": "karanglewas_kutasari",
-  "source": "SUMBER: WARGA",
-  "footer_asset": "repostium_footer_ringkas_kuning.png",
+  "source": "SC/warga",
+  "textbox_template": "repostium_textbox.png",
   "censor_notice": "Sebagian visual & identitas disensor demi privasi dan kenyamanan",
   "cards": [
     {
