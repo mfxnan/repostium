@@ -14,6 +14,7 @@ Saat pengguna menaruh **video/foto/audio mentah di folder `bahan/`** beserta **k
    - **Teks utama ALL-CAPS rata tengah (*center-aligned*):**
      - **Kartu #1 (`cards[0]`, terkunci 5 detik pertama `00–05 detik`):** Judul berita / hook utama.
      - **Kartu #2..N (`cards[1..]`):** Teks keterangan berganti-ganti halus (transisi fade-out → fade-in tanpa bayangan/tumpukan teks, otomatis menyesuaikan durasi sisa video hingga `≤ 59,8 detik`).
+   - **WAJIB Isi Naskah Bernilai Konteks & Edukasi (Pedoman Konten Asli Meta):** Tanpa merombak tampilan kartu teks, isi kartu #2..N **TIDAK BOLEH** hanya mendeskripsikan apa yang sudah terlihat di video. Gunakan formula [`docs/hook-formulas.md`](docs/hook-formulas.md): `05–15 detik` fakta inti & lokasi (maks 2 kartu), `15–35 detik` konteks baru/penyebab/fakta pendukung, `35–50 detik` edukasi/tips aman/analisis editorial, dan `50–60 detik` refleksi/CTA diskusi. Jangan mengarang fakta spesifik peristiwa; konteks umum & edukasi keselamatan yang akurat dianjurkan.
    - Mendukung input langsung format timestamp (`00–05 DETIK`, `05–10 DETIK`, dst.) lewat `scripts/parse_script.py` — pastikan angka detikan **tidak pernah** terbawa ke teks.
    - Tidak perlu subtitle ASS melayang tambahan.
 3. **Konsep Folder Project:**
@@ -25,16 +26,16 @@ Saat pengguna menaruh **video/foto/audio mentah di folder `bahan/`** beserta **k
 
 1. **Inspeksi Bahan Mentah (`bahan/` → `tmp/inspect/`):**
    - Jalankan `python3 scripts/inspect_bahan.py bahan/ --out tmp/inspect`.
-   - Periksa seluruh contact sheet ber-grid (`tmp/inspect/sheet_*.jpg`) dan dengarkan/baca keterangan dari pengguna. **Jangan mengarang fakta di luar bahan.**
-   - Petakan klip terbaik (`t0..t1`, durasi natural `1.0x`), bagian grafis yang harus dipotong total, dan koordinat `[x1, y1, x2, y2]` area sensor (korban/tandu, plat nomor, wajah dekat).
+   - Periksa seluruh contact sheet ber-grid (`tmp/inspect/sheet_*.jpg`) dan dengarkan/baca keterangan dari pengguna. **Jangan mengarang fakta spesifik di luar bahan.**
+   - Petakan beberapa segmen klip terbaik (multi-cut highlight, durasi natural `1.0x`), bagian grafis yang harus dipotong total, dan koordinat `[x1, y1, x2, y2]` area sensor (watermark/teks aplikasi pihak ketiga, korban/tandu, plat nomor, wajah dekat).
 
 2. **Tawarkan Draf & Konfirmasi Singkat (Mode Interaktif):**
-   - Susun usulan **Label Sumber** (`SUMBER: ...`), **Daftar Kartu Teks Keterangan (`cards`)** yang aman Meta (cek dengan `scripts/meta_checker.py`), dan **Rencana Klip + Sensor Visual**.
+   - Susun usulan **Label Sumber** (`SC/<akun>`), **Daftar Kartu Teks (`cards`)** berpola **Konteks + Edukasi + Analisis** yang aman Meta (cek dengan `scripts/meta_checker.py`), dan **Rencana Klip + Sensor Visual**.
    - Jika keterangan awal pengguna masih sangat terbatas dan pengguna belum meminta *"langsung render tanpa tanya"*, tampilkan ringkasan singkat usulan sumber, kartu teks, dan titik sensor terlebih dahulu agar bisa disetujui/direvisi cepat.
 
 3. **Tulis Blueprint `projects/<slug>/project.json`:**
    - Ikuti skema pada `projects/example_karanglewas/project.json` (`source`, `cards`, `clips`, `metadata`).
-   - Baca `docs/brand-repostium.md` dan `docs/meta-compliance.md`.
+   - Baca `docs/brand-repostium.md`, `docs/meta-compliance.md`, dan `docs/hook-formulas.md`.
 
 4. **Render ke `hasil/` + QC Visual di `tmp/`:**
    ```bash
@@ -42,8 +43,8 @@ Saat pengguna menaruh **video/foto/audio mentah di folder `bahan/`** beserta **k
    ```
    - Buka dan periksa `tmp/<slug>/qc_contact_sheet.jpg` secara visual:
      - Resolusi `1080×1920`, `30 fps`, durasi `< 60 detik`, track audio asli ada.
-     - Label **SUMBER** tampil rapi di tab gelap kotak kuning, seluruh kartu teks terbaca jelas, footer kuning rapi.
-     - **Tidak ada satu pun plat nomor, objek grafis/darah, atau sosok sensitif yang bocor tanpa sensor.**
+     - Label **`SC/<akun>`** tampil rapi di tab gelap kotak kuning, seluruh kartu teks rata tengah terbaca jelas tanpa ghosting, footer `@repostium.id` rapi.
+     - **Tidak ada satu pun watermark pihak ketiga, plat nomor, objek grafis/darah, atau sosok sensitif yang bocor tanpa sensor.**
 
 5. **Bersihkan `bahan/` dan `tmp/` Setelah Lulus QC:**
    ```bash

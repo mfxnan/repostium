@@ -1,6 +1,6 @@
 ---
 name: repostium-shorts
-description: Membuat video berita vertikal 9:16 (1080x1920, maks 1 menit) berbranding Repostium Media (@repostium.id) TANPA voiceover — mempertahankan audio asli video bawaan utuh, menggunakan kotak kuning ornamen statis dengan label SUMBER di tab HEADLINE yang teks keterangannya berganti-ganti di atas footer kuning, sensor gambar & kata aman Meta, menyimpan hasil ke hasil/, memakai tmp/ untuk sementara, lalu membersihkan bahan/ & tmp/ otomatis setelah QC.
+description: Membuat video berita vertikal 9:16 (1080x1920, maks 1 menit) berbranding Repostium Media (@repostium.id) TANPA voiceover — mempertahankan audio asli video bawaan utuh, memakai 1 template gabungan resmi (assets/repostium_textbox.png) dengan label SC/<akun> dan kartu teks rata tengah berpola Konteks + Edukasi + Analisis (aman Pedoman Konten Asli Meta), sensor gambar & kata aman Meta, menyimpan hasil ke hasil/, memakai tmp/ untuk sementara, lalu membersihkan bahan/ & tmp/ otomatis setelah QC.
 ---
 # Repostium Shorts Creator (Workspace Skill — Audio Asli + Textbox Statis)
 
@@ -11,6 +11,7 @@ Ikuti seluruh aturan dan alur kerja pada `AGENTS.md`, `docs/brand-repostium.md`,
   - WAJIB gunakan langsung **`assets/repostium_textbox.png`** (textbox kuning + tab sumber kosong + footer `@repostium.id` sudah jadi 1 file; acuan visual di `assets/contoh_penggunaan.png`), lalu hanya isi teks sumber & keterangannya via `assets/render_judul.py`.
 - **Audio:** TANPA voiceover; audio asli video bawaan utuh (`1.0x`, `acrossfade`, `loudnorm`, `afade`).
 - **Teks Rata Tengah & Input Timestamp (`00–05 DETIK`):** Tab gelap kosong diisi sumber singkat format **`SC/<akun>`** (`SC/srirahmaw`, `SC/warga`); **Kartu #1 (`00–05 detik`)** terkunci untuk Judul, **Kartu #2..N** berganti halus tanpa bayangan untuk keterangan (otomatis di-parse via `scripts/parse_script.py`).
+- **Naskah Konteks + Edukasi + Analisis (Pedoman Konten Asli Meta):** Tanpa merombak template kartu, isi Kartu #2..N **wajib memberi nilai tambah** (`05–15s` fakta inti maks 2 kartu → `15–35s` konteks baru/penyebab/fakta pendukung → `35–50s` edukasi/tips aman/analisis → `50–60s` refleksi/CTA), **bukan** sekadar mendeskripsikan apa yang terlihat di layar. Potong multi-klip dan bersihkan 100% watermark pihak ketiga.
 - **`bahan/`** → bahan mentah (otomatis dibersihkan setelah lulus QC)
 - **`hasil/`** → khusus hasil akhir (`repostium_<slug>_final.mp4` & `repostium_<slug>_metadata.md`)
 - **`tmp/`** → khusus file sementara/QC (otomatis dibersihkan setelah lulus QC)

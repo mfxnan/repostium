@@ -5,5 +5,6 @@ Follow all production standards in `AGENTS.md`, `docs/brand-repostium.md`, and `
 - Never add TTS/voiceover; preserve original clip audio (`1.0x`, `acrossfade`, `loudnorm`, `afade`).
 - Place concise source attribution (`SC/<handle>`, e.g. `SC/srirahmaw`, `SC/warga`) inside the existing dark tab, and center-align ALL-CAPS captions inside the yellow area.
 - Keep Card #1 locked to the first 5 seconds (`00–05 DETIK`) as the title, and cycle Cards #2..N for captions (max `< 60s`).
+- Follow Meta Original Content Guidelines (`docs/meta-compliance.md` & `docs/hook-formulas.md`): without changing the card template, write Cards #2..N to add **new context, supporting facts/causes, practical safety/educational tips, and discussion CTA** rather than purely describing what is already visible on screen; blur 100% of third-party watermarks and use multi-clip highlights.
 - Keep raw materials in `bahan/`, temporary/QC files in `tmp/`, final outputs in `hasil/`, and clean `bahan/` + `tmp/` via `scripts/cleanup.py` after visual QC passes.
 - Ensure all code remains cross-platform across Windows, Linux, macOS, and native Termux (Python + FFmpeg + NumPy + Pillow only, no Playwright/SciPy required).
