@@ -37,6 +37,7 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 from inspect_bahan import VIDEO_EXTS, AUDIO_EXTS, ffprobe_info
 from media_backend import extract_single_frame_pil, is_termux, probe_video_meta
 from meta_checker import check_meta_safety, auto_soften_text
+from parse_script import parse_timestamped_script
 from cleanup import cleanup_workspace
 
 BAHAN_DIR = REPO_ROOT / "bahan"
@@ -254,7 +255,13 @@ HTML_UI = r"""<!DOCTYPE html>
         </div>
       </div>
 
-      <label>Daftar Kartu Teks Keterangan (Kartu #1 = Judul, Kartu #2..N = Kronologi &amp; CTA)</label>
+      <label>Tempel Cepat Format Timestamp (00–05 DETIK Judul, 05–10 DETIK Keterangan, ...)</label>
+      <textarea id="rawScriptIn" style="min-height:92px" placeholder="00–05 DETIK&#10;JUDUL BERITA UTAMA&#10;&#10;05–10 DETIK&#10;Keterangan pertama..."></textarea>
+      <div class="row" style="margin-top:6px;margin-bottom:8px">
+        <button class="btn btn-yellow btn-sm" onclick="parseRawScript()">⚡ Parse Otomatis ke Kartu &amp; Deteksi Sumber</button>
+      </div>
+
+      <label>Daftar Kartu Teks Keterangan (Kartu #1 = 5 Detik Judul, Kartu #2..N = Keterangan)</label>
       <div id="cardsEditor"></div>
       <div class="row" style="margin-top:6px">
         <button class="btn btn-ghost btn-sm" onclick="addCard()">+ Tambah Kartu Keterangan</button>
@@ -377,9 +384,27 @@ function renderCardsEditor() {
 }
 
 function addCard() {
-  cards.push({ text: '', dur: 7.0 });
+  cards.push({ text: '', dur: 5.0 });
   selectedCardIdx = cards.length - 1;
   renderCardsEditor();
+}
+
+async function parseRawScript() {
+  const raw = document.getElementById('rawScriptIn').value.trim();
+  if (!raw) return alert('Tempel teks format 00–05 DETIK dulu di kotak atas.');
+  const res = await fetch('/api/parse-script', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ raw_text: raw }),
+  });
+  const d = await res.json();
+  if (!d.cards || !d.cards.length) return alert('Gagal mem-parse kartu teks.');
+  cards = d.cards.map(c => ({ text: c.text, dur: c.dur }));
+  document.getElementById('sourceIn').value = d.source;
+  document.getElementById('slugIn').value = d.slug;
+  document.getElementById('ytTitleIn').value = (d.title || '').slice(0, 70);
+  selectedCardIdx = 0;
+  renderCardsEditor();
+  checkMetaLive();
 }
 
 function onCardEdit(i, val) {
@@ -738,6 +763,11 @@ class StudioHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path
+
+        if path == "/api/parse-script":
+            data = self._read_json()
+            self._send_json(parse_timestamped_script(data.get("raw_text", "")))
+            return
 
         if path == "/api/check-meta":
             data = self._read_json()

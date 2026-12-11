@@ -23,6 +23,7 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 from inspect_bahan import VIDEO_EXTS, AUDIO_EXTS, ffprobe_info, make_contact_sheet
 from media_backend import probe_video_meta
 from meta_checker import check_meta_safety, auto_soften_text
+from parse_script import parse_timestamped_script
 from cleanup import cleanup_workspace
 
 CENSOR_PRESETS = {
@@ -192,25 +193,51 @@ def main():
         return
 
     print("\n=== [2/5] SUMBER & KARTU TEKS KETERANGAN (PENGGANTI VOICEOVER) ===")
-    source = ask("Label sumber di tab gelap kotak kuning (menggantikan HEADLINE)", "SUMBER: WARGA").upper()
+    print("Cara input keterangan:")
+    print("  1. Tempel langsung / baca file .txt format timestamp (00–05 DETIK Judul, 05–10 DETIK Keterangan, ...)")
+    print("  2. Input manual satu per satu per kartu")
+    imode = ask("Pilih cara input", "1")
 
     cards = []
-    title = ask("Kartu #1 — JUDUL UTAMA (0-6 detik, ALL-CAPS)")
-    title = check_and_confirm_text("Kartu #1 (Judul)", title).upper()
-    cards.append({"text": title, "dur": float(ask("  Durasi tampil Kartu #1 (detik)", "6.0"))})
-    slug = ask("Slug/nama project", slugify(title))
+    if imode == "1":
+        path_or_empty = ask("Path file .txt (kosongkan untuk tempel teks langsung di terminal)", "")
+        if path_or_empty:
+            raw_script = Path(path_or_empty).read_text(encoding="utf-8")
+        else:
+            print("Tempel seluruh teks format 00–05 DETIK di bawah ini, lalu ketik 'END' di baris baru untuk selesai:")
+            buf = []
+            while True:
+                ln = input()
+                if ln.strip().upper() == "END":
+                    break
+                buf.append(ln)
+            raw_script = "\n".join(buf)
+        parsed = parse_timestamped_script(raw_script)
+        source = ask("Label sumber di tab gelap kotak kuning (menggantikan HEADLINE)", parsed["source"]).upper()
+        title = parsed["title"]
+        slug = ask("Slug/nama project", parsed["slug"])
+        print(f"  -> Terdeteksi {len(parsed['cards'])} kartu (Kartu #1 = 5 detik judul, Kartu #2..N = keterangan).")
+        for i, c in enumerate(parsed["cards"], 1):
+            clean_txt = check_and_confirm_text(f"Kartu #{i}", c["text"]).upper()
+            cards.append({"text": clean_txt, "dur": c["dur"]})
+    else:
+        source = ask("Label sumber di tab gelap kotak kuning (menggantikan HEADLINE)", "SUMBER: WARGA").upper()
+        title = ask("Kartu #1 — JUDUL UTAMA (0-5 detik, ALL-CAPS)")
+        title = check_and_confirm_text("Kartu #1 (Judul)", title).upper()
+        cards.append({"text": title, "dur": float(ask("  Durasi tampil Kartu #1 (detik)", "5.0"))})
+        slug = ask("Slug/nama project", slugify(title))
 
-    print("\nTambahkan Kartu #2..N (teks keterangan kronologi & CTA yang berganti di kotak kuning statis).")
-    print("Kosongkan teks jika sudah selesai menambah kartu.\n")
-    idx = 2
-    while True:
-        txt = ask(f"Kartu #{idx} — Teks keterangan (kosongkan untuk selesai)", "")
-        if not txt:
-            break
-        txt = check_and_confirm_text(f"Kartu #{idx}", txt).upper()
-        dur = float(ask(f"  Durasi tampil Kartu #{idx} (detik)", "7.0"))
-        cards.append({"text": txt, "dur": dur})
-        idx += 1
+        print("\nTambahkan Kartu #2..N (teks keterangan kronologi & CTA yang berganti di kotak kuning statis).")
+        print("Kosongkan teks jika sudah selesai menambah kartu.\n")
+        idx = 2
+        while True:
+            txt = ask(f"Kartu #{idx} — Teks keterangan (kosongkan untuk selesai)", "")
+            if not txt:
+                break
+            txt = check_and_confirm_text(f"Kartu #{idx}", txt).upper()
+            dur = float(ask(f"  Durasi tampil Kartu #{idx} (detik)", "5.0"))
+            cards.append({"text": txt, "dur": dur})
+            idx += 1
 
     clips = build_clips_interactive(videos)
 

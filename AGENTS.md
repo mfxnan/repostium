@@ -10,9 +10,10 @@ Saat pengguna menaruh **video/foto/audio mentah di folder `bahan/`** beserta **k
    - Hanya gunakan `mute_audio: true` pada klip tertentu jika ada kata kasar/melanggar Meta.
 2. **Kotak Kuning Ornamen Statis Berganti-Ganti Teks (`assets/render_judul.py`):**
    - Kotak kuning ornamen tetap **STATIS** di posisi yang sama di atas footer ringkas kuning (`assets/repostium_footer_ringkas_kuning.png`).
-   - **Tab gelap di pojok kiri atas kotak kuning (yang semula bertuliskan `HEADLINE`) WAJIB diisi SUMBER** (`"source": "SUMBER: WARGA"`, `"SUMBER: @AKUN"`, `"SUMBER: KOMPAS"`, dsb.).
-   - **Kartu #1 (`cards[0]`):** Judul berita / hook utama (`~5–6 detik`).
-   - **Kartu #2..N (`cards[1..]`):** Teks keterangan lokasi, kronologi, penanganan, hingga refleksi/CTA komentar yang berganti-ganti halus di dalam kotak kuning statis (`~6–8 detik` per kartu, maksimal 4–5 baris per kartu agar besar & nyaman dibaca di HP).
+   - **Tab gelap di pojok kiri atas kotak kuning (yang semula bertuliskan `HEADLINE`) WAJIB diisi SUMBER** (`"source": "SUMBER: IG @AKUN"`, `"SUMBER: WARGA"`, `"SUMBER: KOMPAS"`, dsb. — otomatis dideteksi dari naskah via `scripts/parse_script.py` bila pengguna menyebut akun/media sumber).
+   - **Kartu #1 (`cards[0]`, terkunci 5 detik pertama `00–05 detik`):** Judul berita / hook utama.
+   - **Kartu #2..N (`cards[1..]`):** Teks keterangan lokasi, kronologi, hingga penutup yang berganti-ganti halus di kotak kuning statis (otomatis menyesuaikan durasi sisa video oleh `scripts/render_video.py`, maksimal `< 1 menit`).
+   - Mendukung input langsung format timestamp dari pengguna (`00–05 DETIK`, `05–10 DETIK`, dst.) lewat `scripts/parse_script.py`.
    - Tidak perlu subtitle ASS melayang tambahan.
 3. **Konsep Folder Project:**
    - **`bahan/`** — Bahan mentah (otomatis dibersihkan setelah video final lulus QC).

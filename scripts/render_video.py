@@ -264,11 +264,11 @@ def render_project_video(
             item["t1"] = round(t0 + float(item["dur"]), 2)
         plan.append(item)
 
-    # Cap total timeline strictly <= 58.5s (Meta/Shorts < 1 minute safety)
+    # Cap total timeline strictly <= 59.8s (Meta Reels / YouTube Shorts < 1 minute)
     xfade_total = XFADE * max(0, len(plan) - 1)
     total_dur = sum(float(c["dur"]) for c in plan) - xfade_total
-    if total_dur > 58.5:
-        scale = (58.0 + xfade_total) / sum(float(c["dur"]) for c in plan)
+    if total_dur > 59.8:
+        scale = (59.5 + xfade_total) / sum(float(c["dur"]) for c in plan)
         for c in plan:
             c["dur"] = max(1.0, round(float(c["dur"]) * scale, 2))
             c["t1"] = round(float(c["t0"]) + float(c["dur"]), 2)
@@ -277,18 +277,30 @@ def render_project_video(
     print(f"Building original clip audio track ({total_dur:.2f}s)...", flush=True)
     build_original_audio(plan, base_dir, tmp_dir, audio_m4a)
 
-    # Build card schedule stretched cleanly to cover [0.0 .. total_dur]
-    raw_card_sum = sum(max(1.0, float(d)) for _, d in card_pngs)
-    card_scale = total_dur / max(1e-6, raw_card_sum)
+    # Card schedule: keep Card #1 (Judul) locked to its exact first 5 seconds (00-05s)
+    # whenever total_dur > card1_dur + 1.0, and smoothly adapt Cards #2..N across the rest!
     card_schedule = []
-    t_cur = 0.0
-    for idx, (png_path, c_dur) in enumerate(card_pngs):
-        seg_d = max(1.0, float(c_dur)) * card_scale
-        st = t_cur
-        en = total_dur if idx == len(card_pngs) - 1 else (t_cur + seg_d)
-        rgb, alpha = _rgba_to_precomp(Image.open(png_path))
-        card_schedule.append({"start": st, "end": en, "rgb": rgb, "alpha": alpha})
-        t_cur = en
+    if len(card_pngs) == 1:
+        rgb, alpha = _rgba_to_precomp(Image.open(card_pngs[0][0]))
+        card_schedule.append({"start": 0.0, "end": total_dur, "rgb": rgb, "alpha": alpha})
+    else:
+        c1_png, c1_raw_dur = card_pngs[0]
+        c1_dur = min(float(c1_raw_dur), max(2.0, total_dur * 0.45)) if total_dur <= float(c1_raw_dur) + 1.0 else float(c1_raw_dur)
+        rgb0, alpha0 = _rgba_to_precomp(Image.open(c1_png))
+        card_schedule.append({"start": 0.0, "end": c1_dur, "rgb": rgb0, "alpha": alpha0})
+
+        rest = card_pngs[1:]
+        rem_video = max(1.0, total_dur - c1_dur)
+        rest_raw_sum = sum(max(0.5, float(d)) for _, d in rest)
+        rest_scale = rem_video / max(1e-6, rest_raw_sum)
+        t_cur = c1_dur
+        for idx, (png_path, c_dur) in enumerate(rest):
+            seg_d = max(0.5, float(c_dur)) * rest_scale
+            st = t_cur
+            en = total_dur if idx == len(rest) - 1 else (t_cur + seg_d)
+            rgb, alpha = _rgba_to_precomp(Image.open(png_path))
+            card_schedule.append({"start": st, "end": en, "rgb": rgb, "alpha": alpha})
+            t_cur = en
 
     ftr_rgb, ftr_alpha = _rgba_to_precomp(Image.open(footer_png))
     notice_ov = _make_notice_overlay(censor_notice)
