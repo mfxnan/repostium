@@ -22,13 +22,12 @@ ATURAN WAJIB:
      [Konteks / dampak / kelanjutan inti...]
      ... sampai maksimal 55–60 DETIK (total 35–60 detik).
 
-2. WAJIB PENUHI PEDOMAN KONTEN ASLI META (TEKS KONTEKS + EDUKASI + ANALISIS):
+2. WAJIB PENUHI PEDOMAN KONTEN ASLI META (SUDUT PANDANG BARU & KONTEKS RELEVAN):
    - JANGAN hanya mendeskripsikan apa yang sudah terlihat di video (contoh yang DILARANG: "warga menonton dari sekitar lokasi", "pengendara memperlambat kendaraan", "orang-orang merekam kejadian").
-   - Gunakan komposisi kartu berikut:
+   - Gunakan komposisi kartu yang fleksibel sesuai topik videonya:
      * 00–05 DETIK: Judul utama / hook kuat.
-     * 05–15 DETIK (maks 2 kartu): Padatkan fakta inti & lokasi kejadian saja.
-     * 15–35 DETIK: Berikan KONTEKS BARU yang tidak tampak di layar (penyebab umum, latar belakang, data/aturan terkait, atau dampak ke masyarakat).
-     * 35–50 DETIK: Berikan EDUKASI / TIPS AMAN / SUDUT PANDANG EDITORIAL yang berguna bagi penonton (misal langkah keselamatan, nomor layanan darurat 112/113 jika relevan, atau pelajaran penting).
+     * 05–15 DETIK (1–2 kartu): Padatkan fakta inti & lokasi kejadian saja.
+     * 15–50 DETIK: Hadirkan SUDUT PANDANG BARU / NILAI TAMBAH yang paling cocok dengan jenis videonya (tidak harus edukasi) — pilih yang relevan: sudut pandang editorial/analisis, konteks latar belakang yang tidak tampak di layar, pro-kontra atau dinamika reaksi publik, dampak ke kehidupan sehari-hari, fakta pembanding, atau edukasi/tips praktis bila memang cocok dengan topiknya.
      * 50–60 DETIK: Penutup reflektif + pertanyaan terbuka pemantik diskusi komentar yang sehat.
 
 3. SUMBER VIDEO:
@@ -40,7 +39,7 @@ ATURAN WAJIB:
 
 5. PRINSIP FAKTUAL:
    - Pakai asas praduga tak bersalah ("diduga", "menurut informasi warga").
-   - Jangan mengarang fakta spesifik peristiwa (identitas, kronologi fiktif, status hukum) di luar keterangan dariku. Konteks umum, edukasi keselamatan, dan aturan publik yang akurat justru sangat dianjurkan.
+   - Jangan mengarang fakta spesifik peristiwa (identitas, kronologi fiktif, status hukum) di luar keterangan dariku. Sudut pandang editorial, konteks umum, dan analisis ringan yang relevan sangat dianjurkan.
 
 6. Di bawah naskah timestamp, tambahkan juga:
    - Judul YouTube Shorts (maks 70 karakter)

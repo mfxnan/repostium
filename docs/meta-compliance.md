@@ -36,20 +36,19 @@ Algoritma Meta memindai **audio asli video (Speech-to-Text / ASR)** sekaligus **
 ### Prinsip Jurnalistik & Anti-Fitnah
 - Gunakan asas praduga tak bersalah (*"menurut informasi warga"*, *"diduga"*, *"disebut"*).
 - **Jangan mengarang fakta spesifik kejadian** (waktu, identitas, jumlah korban, status hukum) di luar keterangan/bahan asli.
-- Informasi tambahan berupa **konteks umum, edukasi keselamatan, atau aturan publik yang akurat** justru dianjurkan untuk memberi nilai tambah bagi penonton.
+- Menambahkan **sudut pandang editorial, konteks latar belakang, dinamika reaksi publik, atau edukasi bila relevan** justru dianjurkan untuk memberi nilai tambah bagi penonton.
 
 ---
 
 ## 3. Pedoman Konten Asli Meta (*Meaningful Enhancements* / Anti-LOC)
 Mengacu pada **Pedoman Konten Asli Meta** (Facebook & Instagram), video berita tidak boleh sekadar reupload atau teks yang merangkum apa yang sudah terlihat di layar. Tanpa mengubah desain template `assets/repostium_textbox.png`, terapkan aturan isi naskah & penyuntingan berikut:
 
-1. **Ubah Isi Kartu Teks dari "Deskripsi Visual" ke "Konteks Baru + Edukasi + Analisis":**
+1. **Ubah Isi Kartu Teks dari "Deskripsi Visual" ke "Sudut Pandang Baru & Konteks Relevan":**
    - **Hindari (berisiko LOC):** Teks yang hanya menceritakan ulang hal yang sudah jelas tampak di video (*"warga menonton di lokasi"*, *"pengendara memperlambat kendaraan"*, *"orang-orang merekam"*).
-   - **Wajib Terapkan (Meaningful Enhancement):**
-     - `00–05 DETIK` (**Judul / Hook**): Inti berita yang kuat & jelas.
-     - `05–15 DETIK` (**Fakta Inti & Lokasi — MAKS 2 kartu**): Padatkan kronologi inti saja tanpa bertele-tele.
-     - `15–35 DETIK` (**Konteks Baru / Penyebab / Fakta Pendukung**): Jelaskan hal yang *tidak tampak di layar* (latar belakang, penyebab umum, dampak bagi warga, atau aturan terkait).
-     - `35–50 DETIK` (**Edukasi / Tips Aman / Sudut Pandang**): Langkah praktis yang bermanfaat bagi penonton (misal prosedur keselamatan, nomor darurat `112`/`113`, atau pelajaran penting dari peristiwa).
+   - **Wajib Terapkan (Fleksibel Sesuai Topik Video):**
+     - `00–05 DETIK` (**Judul / Hook**): Inti isu/angle paling kuat.
+     - `05–15 DETIK` (**Fakta Inti & Lokasi — 1–2 kartu**): Padatkan inti kejadian tanpa bertele-tele.
+     - `15–50 DETIK` (**Sudut Pandang Baru & Nilai Tambah**): Tidak harus edukasi—pilih angle yang paling cocok dengan jenis videonya, misal **sudut pandang editorial/analisis**, **konteks latar belakang yang tidak tampak di layar**, **pro-kontra/reaksi warganet**, **dampak ke warga/fakta pembanding**, atau **edukasi/tips praktis** *(opsional bila relevan)*.
      - `50–60 DETIK` (**Refleksi / CTA Diskusi**): Pertanyaan terbuka yang mendorong komentar sehat & organik.
 2. **Sunting Multi-Klip (Jangan 1 Klip Utuh Mentah):**
    - Potong video panjang menjadi beberapa segmen/highlight yang dikurasi (`⚡ Highlight ~60s` atau manual multi-cut) dengan transisi crossfade halus `0.30s` dan durasi maksimal `< 60 detik`.

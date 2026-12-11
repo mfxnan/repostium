@@ -14,7 +14,7 @@ Saat pengguna menaruh **video/foto/audio mentah di folder `bahan/`** beserta **k
    - **Teks utama ALL-CAPS rata tengah (*center-aligned*):**
      - **Kartu #1 (`cards[0]`, terkunci 5 detik pertama `00–05 detik`):** Judul berita / hook utama.
      - **Kartu #2..N (`cards[1..]`):** Teks keterangan berganti-ganti halus (transisi fade-out → fade-in tanpa bayangan/tumpukan teks, otomatis menyesuaikan durasi sisa video hingga `≤ 59,8 detik`).
-   - **WAJIB Isi Naskah Bernilai Konteks & Edukasi (Pedoman Konten Asli Meta):** Tanpa merombak tampilan kartu teks, isi kartu #2..N **TIDAK BOLEH** hanya mendeskripsikan apa yang sudah terlihat di video. Gunakan formula [`docs/hook-formulas.md`](docs/hook-formulas.md): `05–15 detik` fakta inti & lokasi (maks 2 kartu), `15–35 detik` konteks baru/penyebab/fakta pendukung, `35–50 detik` edukasi/tips aman/analisis editorial, dan `50–60 detik` refleksi/CTA diskusi. Jangan mengarang fakta spesifik peristiwa; konteks umum & edukasi keselamatan yang akurat dianjurkan.
+   - **WAJIB Isi Naskah Beda Sudut Pandang & Konteks Baru (Pedoman Konten Asli Meta):** Tanpa merombak tampilan kartu teks, isi kartu #2..N **TIDAK BOLEH** hanya mendeskripsikan apa yang sudah terlihat di video. Gunakan formula [`docs/hook-formulas.md`](docs/hook-formulas.md): `05–15 detik` fakta inti & lokasi (1–2 kartu), `15–50 detik` hadirkan **sudut pandang baru/nilai tambah yang pas dengan topiknya** (tidak harus edukasi—bisa analisis/opini editorial, konteks latar belakang, pro-kontra/reaksi publik, dampak sehari-hari, fakta pembanding, atau edukasi bila memang relevan), dan `50–60 detik` refleksi/CTA diskusi. Jangan mengarang fakta spesifik peristiwa di luar bahan.
    - Mendukung input langsung format timestamp (`00–05 DETIK`, `05–10 DETIK`, dst.) lewat `scripts/parse_script.py` — pastikan angka detikan **tidak pernah** terbawa ke teks.
    - Tidak perlu subtitle ASS melayang tambahan.
 3. **Konsep Folder Project:**
@@ -30,7 +30,7 @@ Saat pengguna menaruh **video/foto/audio mentah di folder `bahan/`** beserta **k
    - Petakan beberapa segmen klip terbaik (multi-cut highlight, durasi natural `1.0x`), bagian grafis yang harus dipotong total, dan koordinat `[x1, y1, x2, y2]` area sensor (watermark/teks aplikasi pihak ketiga, korban/tandu, plat nomor, wajah dekat).
 
 2. **Tawarkan Draf & Konfirmasi Singkat (Mode Interaktif):**
-   - Susun usulan **Label Sumber** (`SC/<akun>`), **Daftar Kartu Teks (`cards`)** berpola **Konteks + Edukasi + Analisis** yang aman Meta (cek dengan `scripts/meta_checker.py`), dan **Rencana Klip + Sensor Visual**.
+   - Susun usulan **Label Sumber** (`SC/<akun>`), **Daftar Kartu Teks (`cards`)** dengan **sudut pandang/konteks baru** yang relevan & aman Meta (cek dengan `scripts/meta_checker.py`), dan **Rencana Klip + Sensor Visual**.
    - Jika keterangan awal pengguna masih sangat terbatas dan pengguna belum meminta *"langsung render tanpa tanya"*, tampilkan ringkasan singkat usulan sumber, kartu teks, dan titik sensor terlebih dahulu agar bisa disetujui/direvisi cepat.
 
 3. **Tulis Blueprint `projects/<slug>/project.json`:**
