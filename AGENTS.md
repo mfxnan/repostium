@@ -8,8 +8,9 @@ Saat pengguna menaruh **video/foto/audio mentah di folder `bahan/`** beserta **k
 1. **TANPA Voiceover — Audio Asli Video Bawaan Utuh:**
    - **Jangan** buat TTS/voiceover. Pertahankan suara lapangan asli dari klip video bawaan (`1.0x`, disambung halus dengan `acrossfade` + `loudnorm`).
    - Hanya gunakan `mute_audio: true` pada klip tertentu jika ada kata kasar/melanggar Meta.
-2. **Kotak Kuning Ornamen Statis Berganti-Ganti Teks (`assets/render_judul.py`):**
-   - Kotak kuning ornamen tetap **STATIS** di posisi yang sama di atas footer ringkas kuning (`assets/repostium_footer_ringkas_kuning.png`).
+2. **WAJIB Gunakan Template PNG Asli yang Sudah Tersedia (JANGAN Buat Ulang Footer/Textbox):**
+   - **Footer:** Gunakan langsung file PNG resmi `assets/repostium_footer_ringkas_kuning.png` apa adanya — **jangan membuat ulang footer** dari HTML/CSS/code.
+   - **Kotak Teks / Banner:** Gunakan langsung template PNG resmi `assets/repostium_judul_ornamen_template_kosong.png` lalu **hanya isi teks di atasnya** lewat `assets/render_judul.py` — **jangan membuat ulang kotak kuning/banner dari nol**.
    - **Tab gelap di pojok kiri atas kotak kuning (yang semula bertuliskan `HEADLINE`) WAJIB diisi SUMBER** (`"source": "SUMBER: IG @AKUN"`, `"SUMBER: WARGA"`, `"SUMBER: KOMPAS"`, dsb. — otomatis dideteksi dari naskah via `scripts/parse_script.py` bila pengguna menyebut akun/media sumber).
    - **Kartu #1 (`cards[0]`, terkunci 5 detik pertama `00–05 detik`):** Judul berita / hook utama.
    - **Kartu #2..N (`cards[1..]`):** Teks keterangan lokasi, kronologi, hingga penutup yang berganti-ganti halus di kotak kuning statis (otomatis menyesuaikan durasi sisa video oleh `scripts/render_video.py`, maksimal `< 1 menit`).

@@ -68,7 +68,6 @@ def main():
     ap.add_argument("--config", required=True, help="Path to project.json")
     ap.add_argument("--hasil-dir", default="", help="Override hasil directory (default: hasil/)")
     ap.add_argument("--keep-tmp", action="store_true", help="Tahan pembersihan tmp/ dan bahan/ sementara untuk QC visual dulu")
-    ap.add_argument("--engine", choices=["auto", "pillow", "playwright"], default="pillow", help="Engine render kotak teks (default: pillow — super cepat & identik)")
     args = ap.parse_args()
 
     cfg_path = Path(args.config).resolve()
@@ -84,11 +83,12 @@ def main():
     tmp_dir.mkdir(parents=True, exist_ok=True)
     hasil_dir.mkdir(parents=True, exist_ok=True)
 
-    print(f"=== Repostium Media Pipeline (Original Audio + Static Textbox): {slug} ===", flush=True)
+    print(f"=== Repostium Media Pipeline (Original Audio + Template Textbox): {slug} ===", flush=True)
     print(f"    Label Sumber: {source_label} | Kartu Teks: {len(cards)}", flush=True)
 
-    # 1. Render all caption cards (Card 1 = Judul, Card 2..N = Keterangan) with SOURCE label in dark tab
-    print("[1/2] Rendering static yellow textbox cards...", flush=True)
+    # 1. Fill text & source label onto existing template PNG (repostium_judul_ornamen_template_kosong.png)
+    print("[1/2] Filling text onto official yellow textbox template PNG...", flush=True)
+    tpl_path = REPO_ROOT / "assets" / cfg.get("textbox_template", "repostium_judul_ornamen_template_kosong.png")
     card_pngs = []
     for i, card in enumerate(cards, 1):
         out_png = tmp_dir / f"card_{i:02d}.png"
@@ -96,10 +96,9 @@ def main():
             text=card["text"],
             label=source_label,
             out_path=out_png,
-            footer="ringkas",
-            engine=args.engine,
+            template_path=tpl_path,
         )
-        dur = float(card.get("dur", 6.0))
+        dur = float(card.get("dur", 5.0))
         print(f"  -> Card {i:02d} ({dur:.1f}s): {info}", flush=True)
         card_pngs.append((out_png, dur))
 
