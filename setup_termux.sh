@@ -1,6 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # Installer 1-perintah Repostium Media untuk Termux (Android ARM64)
-# Tanpa proot-distro, tanpa Playwright/Chrome, tanpa compile OpenCV/SciPy!
+# 100% Native & Offline-ready: tanpa proot-distro, tanpa Playwright/Chrome, tanpa OpenCV/SciPy, tanpa edge-tts!
 set -e
 
 echo "=== Repostium Media — Setup Native Termux ==="
@@ -8,12 +8,7 @@ pkg update -y
 pkg install -y python ffmpeg python-numpy python-pillow git
 
 echo ""
-echo "Menginstall edge-tts (voiceover Bahasa Indonesia)..."
-pip install --upgrade pip
-pip install -r requirements-termux.txt
-
-echo ""
-echo "=== Setup Selesai! ==="
+echo "=== Setup Selesai! (Tanpa perlu compile / pip berat!) ==="
 echo "Jika ingin akses file HP (/sdcard/Download, DCIM, dll.), jalankan sekali:"
 echo "  termux-setup-storage"
 echo ""

@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""One-command Repostium Media video production orchestrator.
+"""One-command Repostium Media video production orchestrator (No Voiceover / Original Audio).
 
-Folder concept:
-  - bahan/  : Raw videos/audio/photos (auto-deleted after final video succeeds!)
-  - tmp/    : Temporary/intermediate files (frames, voice, BGM, subtitles, base video, QC sheet; auto-deleted after finish!)
-  - hasil/  : Final video (.mp4) and upload metadata (.md) ONLY.
+Format Resmi Repostium:
+  - TANPA voiceover — audio asli video bawaan tetap utuh (disambung halus dengan acrossfade + loudnorm).
+  - Kotak kuning ornamen STATIS di atas footer kuning:
+      * Tab gelap (posisi HEADLINE) menampilkan SUMBER video/informasi (misal: SUMBER: WARGA).
+      * Kartu 1 = Judul Berita; Kartu 2..N = Teks Keterangan kronologi & CTA yang berganti-ganti halus.
+  - Sensor visual keyframed (blur/mosaic) + diksi aman Meta.
+  - bahan/ & tmp/ otomatis dibersihkan setelah video final selesai ke hasil/.
 
 Usage:
   python3 scripts/make_video.py --config projects/<slug>/project.json
-  python3 scripts/make_video.py --config projects/<slug>/project.json --keep-tmp   # keep tmp/ & bahan/ temporarily for manual QC, then run: python3 scripts/cleanup.py
+  python3 scripts/make_video.py --config projects/<slug>/project.json --keep-tmp
 """
 import argparse
 import json
@@ -21,27 +24,28 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 sys.path.insert(0, str(REPO_ROOT / "assets"))
 
 import render_judul
-from generate_voice import generate_voice
-from generate_bgm import synthesize_bgm, mix_voice_and_bgm
-from build_subtitles import build_subtitles
 from render_video import render_project_video
 from cleanup import cleanup_workspace
 
 
 def write_metadata(cfg: dict, out_md: Path, video_path: Path, duration: float):
     meta = cfg.get("metadata", {})
+    source = cfg.get("source", "SUMBER: WARGA")
+    first_card = cfg["cards"][0]["text"] if cfg.get("cards") else ""
     md = f"""# Paket Upload — Repostium Media (@repostium.id)
 
 ## Spesifikasi Video
 - **File Video:** `{video_path.name}`
-- **Format:** 1080×1920 (9:16 Vertikal), 30 fps, H.264 + AAC 48kHz stereo
+- **Format:** 1080×1920 (9:16 Vertikal), 30 fps, H.264 + Audio Asli Video Bawaan (AAC 48kHz stereo)
 - **Durasi:** `{duration:.2f} detik`
+- **Label Sumber di Textbox:** `{source}`
+- **Jumlah Kartu Keterangan:** `{len(cfg.get("cards", []))} kartu` (tanpa voiceover)
 
 ---
 
 ## Judul YouTube Shorts (≤ 70 karakter)
 ```text
-{meta.get("youtube_title", cfg.get("title_banner", ""))}
+{meta.get("youtube_title", first_card[:70])}
 ```
 
 ## Caption Facebook Reels / Instagram Reels (Meta-Safe)
@@ -60,90 +64,57 @@ def write_metadata(cfg: dict, out_md: Path, video_path: Path, duration: float):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Build Repostium Media vertical video into hasil/ and auto-clean bahan/ & tmp/.")
+    ap = argparse.ArgumentParser(description="Build no-voiceover Repostium video into hasil/ and auto-clean bahan/ & tmp/.")
     ap.add_argument("--config", required=True, help="Path to project.json")
     ap.add_argument("--hasil-dir", default="", help="Override hasil directory (default: hasil/)")
-    ap.add_argument("--keep-tmp", action="store_true", help="Tahan pembersihan tmp/ dan bahan/ sementara (untuk QC visual dulu sebelum jalankan scripts/cleanup.py)")
+    ap.add_argument("--keep-tmp", action="store_true", help="Tahan pembersihan tmp/ dan bahan/ sementara untuk QC visual dulu")
+    ap.add_argument("--engine", choices=["auto", "pillow", "playwright"], default="pillow", help="Engine render kotak teks (default: pillow — super cepat & identik)")
     args = ap.parse_args()
 
     cfg_path = Path(args.config).resolve()
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
     slug = cfg.get("slug", cfg_path.parent.name)
+    source_label = cfg.get("source", cfg.get("label", "SUMBER: WARGA")).strip().upper()
+    cards = cfg.get("cards", [])
+    if not cards:
+        raise SystemExit("Error: project.json harus memiliki daftar 'cards' (minimal 1 kartu judul/keterangan).")
 
     tmp_dir = REPO_ROOT / "tmp" / slug
     hasil_dir = Path(args.hasil_dir) if args.hasil_dir else (REPO_ROOT / "hasil")
     tmp_dir.mkdir(parents=True, exist_ok=True)
     hasil_dir.mkdir(parents=True, exist_ok=True)
 
-    print(f"=== Repostium Media Pipeline: {slug} ===", flush=True)
+    print(f"=== Repostium Media Pipeline (Original Audio + Static Textbox): {slug} ===", flush=True)
+    print(f"    Label Sumber: {source_label} | Kartu Teks: {len(cards)}", flush=True)
 
-    # 1. Render Official Title Banner -> tmp/<slug>/
-    title_png = tmp_dir / "title_banner.png"
-    print("[1/5] Rendering official Repostium Title Banner...", flush=True)
-    info = render_judul.render(
-        text=cfg["title_banner"],
-        label=cfg.get("label", "PERISTIWA"),
-        out_path=title_png,
-        footer="ringkas",
-    )
-    print(f"  -> {title_png} {info}", flush=True)
+    # 1. Render all caption cards (Card 1 = Judul, Card 2..N = Keterangan) with SOURCE label in dark tab
+    print("[1/2] Rendering static yellow textbox cards...", flush=True)
+    card_pngs = []
+    for i, card in enumerate(cards, 1):
+        out_png = tmp_dir / f"card_{i:02d}.png"
+        info = render_judul.render(
+            text=card["text"],
+            label=source_label,
+            out_path=out_png,
+            footer="ringkas",
+            engine=args.engine,
+        )
+        dur = float(card.get("dur", 6.0))
+        print(f"  -> Card {i:02d} ({dur:.1f}s): {info}", flush=True)
+        card_pngs.append((out_png, dur))
 
-    # 2. Generate Baritone Voiceover + Word Timings -> tmp/<slug>/
-    print("[2/5] Generating baritone voiceover + word timings...", flush=True)
-    vcfg = cfg.get("voice", {})
-    vres = generate_voice(
-        text=cfg["narration"],
-        out_dir=tmp_dir,
-        voice=vcfg.get("name", "id-ID-ArdiNeural"),
-        rate=vcfg.get("rate", "-5%"),
-        pitch=vcfg.get("pitch", "-6Hz"),
-        lead_delay_ms=int(vcfg.get("lead_delay_ms", 350)),
-        tail_pad_s=float(vcfg.get("tail_pad_s", 1.2)),
-    )
-    print(f"  -> Voice duration: {vres['duration']:.2f}s ({vres['word_count']} words)", flush=True)
-    if vres["duration"] > 59.5:
-        print(f"  [WARN] Duration {vres['duration']:.2f}s exceeds 60s! Consider trimming narration.", flush=True)
-
-    # 3. Synthesize Original Piano BGM & Sidechain Mix -> tmp/<slug>/
-    print("[3/5] Synthesizing original minor-key piano BGM & mixing audio...", flush=True)
-    bgm_wav = tmp_dir / "bgm.wav"
-    final_audio = tmp_dir / "final_audio.m4a"
-    synthesize_bgm(bgm_wav, vres["duration"] + 0.5)
-    audio_dur = mix_voice_and_bgm(
-        Path(vres["voice_eq"]), bgm_wav, final_audio,
-        bgm_volume=float(cfg.get("bgm_volume", 0.22)),
-    )
-    print(f"  -> Final audio: {final_audio} ({audio_dur:.2f}s)", flush=True)
-
-    # 4. Build Overlap-Free Yellow-Highlighted ASS Subtitles -> tmp/<slug>/
-    print("[4/5] Building yellow-highlighted ASS subtitles...", flush=True)
-    subs_ass = tmp_dir / "subtitles.ass"
-    banner_dur = float(cfg.get("banner_duration", 5.10))
-    n_chunks = build_subtitles(
-        timings_path=Path(vres["word_timings"]),
-        out_ass=subs_ass,
-        audio_offset=vres["lead_delay_s"],
-        start_after=banner_dur + 0.10,
-        total_duration=audio_dur,
-        censor_notice=cfg.get("censor_notice", "Sebagian visual & identitas disensor demi privasi dan kenyamanan"),
-    )
-    print(f"  -> {subs_ass} ({n_chunks} chunks)", flush=True)
-
-    # 5. Render Censored Video -> hasil/ & QC sheet -> tmp/<slug>/
-    print("[5/5] Rendering censored 1080x1920 video into hasil/...", flush=True)
+    # 2. Single-pass render: original clip audio + censored clips + cycling static textbox + footer + QC
+    print("[2/2] Rendering censored 1080x1920 video with original audio into hasil/...", flush=True)
     footer_png = REPO_ROOT / "assets" / cfg.get("footer_asset", "repostium_footer_ringkas_kuning.png")
     final_mp4, qc_jpg = render_project_video(
         clips=cfg["clips"],
+        card_pngs=card_pngs,
         base_dir=REPO_ROOT,
-        title_png=title_png,
         footer_png=footer_png,
-        subs_ass=subs_ass,
-        audio_m4a=final_audio,
+        censor_notice=cfg.get("censor_notice", ""),
         tmp_dir=tmp_dir,
         hasil_dir=hasil_dir,
         out_name=f"repostium_{slug}_final.mp4",
-        banner_duration=banner_dur,
-        target_duration=audio_dur,
     )
 
     # Verify with ffprobe
@@ -157,8 +128,13 @@ def main():
     if not final_mp4.exists() or final_mp4.stat().st_size == 0:
         raise RuntimeError("Final MP4 missing or empty; skipping cleanup.")
 
+    final_dur = float(subprocess.check_output([
+        "ffprobe", "-v", "error", "-show_entries", "format=duration",
+        "-of", "default=noprint_wrappers=1:nokey=1", str(final_mp4),
+    ]).decode().strip())
+
     meta_md = hasil_dir / f"repostium_{slug}_metadata.md"
-    write_metadata(cfg, meta_md, final_mp4, audio_dur)
+    write_metadata(cfg, meta_md, final_mp4, final_dur)
 
     if args.keep_tmp:
         print(

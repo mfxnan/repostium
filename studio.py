@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""Repostium Media — Interactive Terminal Studio.
+"""Repostium Media — Interactive Terminal Studio (No Voiceover / Original Audio).
 
-Panduan interaktif langkah demi langkah untuk membuat video berita 9:16 aman Meta
-dari bahan mentah di folder bahan/, simpan hasil ke hasil/, QC di tmp/, lalu bersihkan otomatis.
+Panduan interaktif untuk membuat video berita vertikal 9:16 aman Meta:
+  - Audio asli video bawaan dipertahankan utuh (tanpa voiceover).
+  - Kotak kuning ornamen STATIS di atas footer kuning:
+      * Tab gelap (posisi HEADLINE) menampilkan SUMBER (misal: SUMBER: WARGA).
+      * Kartu 1 = Judul Berita; Kartu 2..N = Teks Keterangan berganti-ganti.
+  - bahan/ & tmp/ otomatis dibersihkan setelah lulus QC.
 
 Jalankan:
-  python3 studio.py
+  python studio.py
 """
 import json
 import re
@@ -17,7 +21,8 @@ REPO_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 from inspect_bahan import VIDEO_EXTS, AUDIO_EXTS, ffprobe_info, make_contact_sheet
-from meta_checker import check_meta_safety, auto_soften_text, estimate_duration_s
+from media_backend import probe_video_meta
+from meta_checker import check_meta_safety, auto_soften_text
 from cleanup import cleanup_workspace
 
 CENSOR_PRESETS = {
@@ -53,32 +58,27 @@ def scan_bahan():
     bahan_dir = REPO_ROOT / "bahan"
     inspect_dir = REPO_ROOT / "tmp" / "inspect"
     files = sorted(p for p in bahan_dir.iterdir() if p.is_file() and not p.name.startswith("."))
-    videos, audios = [], []
+    videos = []
     print("\n=== [1/5] SCAN FOLDER bahan/ ===")
     if not files:
-        print("Folder bahan/ masih kosong! Taruh video/foto/audio mentah ke bahan/ lalu jalankan ulang.")
-        return [], []
+        print("Folder bahan/ masih kosong! Taruh video/foto mentah ke bahan/ lalu jalankan ulang.")
+        return []
     for p in files:
         ext = p.suffix.lower()
         if ext in VIDEO_EXTS:
-            info = ffprobe_info(p)
-            dur = float(info.get("format", {}).get("duration", 0))
-            vs = [s for s in info.get("streams", []) if s.get("codec_type") == "video"]
-            w = vs[0].get("width", 0) if vs else 0
-            h = vs[0].get("height", 0) if vs else 0
+            w, h, dur = probe_video_meta(p)
             print(f"  [VIDEO {len(videos)+1}] {p.name} ({w}x{h}, {dur:.1f}s)")
             make_contact_sheet(p, inspect_dir / f"sheet_{p.stem}.jpg")
             videos.append({"path": f"bahan/{p.name}", "name": p.name, "dur": dur})
-        elif ext in AUDIO_EXTS:
-            info = ffprobe_info(p)
-            dur = float(info.get("format", {}).get("duration", 0))
-            print(f"  [AUDIO] {p.name} ({dur:.1f}s)")
-            audios.append({"path": f"bahan/{p.name}", "name": p.name, "dur": dur})
         elif ext in {".jpg", ".jpeg", ".png", ".webp"}:
             print(f"  [FOTO  {len(videos)+1}] {p.name}")
             videos.append({"path": f"bahan/{p.name}", "name": p.name, "dur": 5.0})
+        elif ext in AUDIO_EXTS:
+            info = ffprobe_info(p)
+            dur = float(info.get("format", {}).get("duration", 0))
+            print(f"  [AUDIO referensi] {p.name} ({dur:.1f}s)")
     print(f"Contact sheet ber-grid tersimpan sementara di: {inspect_dir}")
-    return videos, audios
+    return videos
 
 
 def check_and_confirm_text(field_name: str, text: str) -> str:
@@ -93,66 +93,11 @@ def check_and_confirm_text(field_name: str, text: str) -> str:
         choice = ask("  Pilih: [1] Perhalus otomatis, [2] Edit manual, [3] Tetap lanjut", "1")
         if choice == "1":
             text = auto_soften_text(text)
-            print(f"  Hasil perhalus:\n  {text}\n")
+            print(f"  Hasil perhalus: {text}")
         elif choice == "2":
             text = ask(f"  Masukkan {field_name} baru", text)
         else:
             return text
-
-
-def build_clips_interactive(videos: list[dict], target_dur: float) -> list[dict]:
-    print("\n=== [3/5] SUSUN KLIP & SENSOR VISUAL ===")
-    print("Mode penyusunan klip:")
-    print("  1. Otomatis rata dari semua file di bahan/ (cepat, tetap bisa tambah sensor)")
-    print("  2. Manual per klip (pilih file, t0..t1, durasi, dan kotak sensor per klip)")
-    mode = ask("Pilih mode klip", "1")
-
-    clips = []
-    if mode == "1":
-        per = max(2.5, round((target_dur + 0.3 * max(0, len(videos) - 1)) / max(1, len(videos)), 2))
-        for idx, v in enumerate(videos):
-            t1 = min(v["dur"], max(2.0, min(8.0, v["dur"])))
-            c = {
-                "name": f"{idx+1:02d}_{Path(v['name']).stem[:18]}",
-                "src": v["path"],
-                "t0": 0.0,
-                "t1": round(t1, 2),
-                "dur": per,
-                "zoom": [1.0, 1.045],
-                "censors": [],
-            }
-            if ask_yes_no(f"  Tambah sensor blur/mosaic pada klip '{v['name']}'?", default=False):
-                c["censors"] = ask_censors()
-            clips.append(c)
-        return clips
-
-    idx = 1
-    while True:
-        print("\nDaftar media di bahan/:")
-        for i, v in enumerate(videos, 1):
-            print(f"  {i}. {v['name']} ({v['dur']:.1f}s)")
-        pick = ask(f"Pilih nomor media untuk Klip #{idx} (kosongkan untuk selesai)", "1" if idx == 1 else "")
-        if not pick:
-            if not clips:
-                print("  Minimal harus ada 1 klip.")
-                continue
-            break
-        v = videos[int(pick) - 1]
-        t0 = float(ask("  Mulai detik (t0)", "0.0"))
-        t1 = float(ask(f"  Sampai detik (t1, maks {v['dur']:.1f})", f"{min(v['dur'], t0 + 4.0):.1f}"))
-        dur = float(ask("  Durasi tampil di video akhir (detik)", "5.0"))
-        censors = ask_censors() if ask_yes_no("  Tambah sensor visual di klip ini?", default=False) else []
-        clips.append({
-            "name": f"{idx:02d}_{Path(v['name']).stem[:18]}",
-            "src": v["path"],
-            "t0": t0,
-            "t1": t1,
-            "dur": dur,
-            "zoom": [1.0, 1.045],
-            "censors": censors,
-        })
-        idx += 1
-    return clips
 
 
 def ask_censors() -> list[dict]:
@@ -175,51 +120,103 @@ def ask_censors() -> list[dict]:
     return censors
 
 
-def main():
-    print("==========================================================")
-    print("   REPOSTIUM MEDIA (@repostium.id) — INTERACTIVE STUDIO   ")
-    print("==========================================================")
-    print("Tip: Untuk editor visual (gambar kotak sensor pakai mouse),")
-    print("     jalankan: python3 studio_web.py\n")
+def build_clips_interactive(videos: list[dict]) -> list[dict]:
+    print("\n=== [3/5] SUSUN KLIP VIDEO (AUDIO ASLI UTUH 1.0x) & SENSOR ===")
+    print("Mode penyusunan klip:")
+    print("  1. Otomatis dari semua video di bahan/ (maks total 56 detik, audio asli 1.0x)")
+    print("  2. Manual per klip (pilih file, t0..t1, sensor blur, & opsi mute bila perlu)")
+    mode = ask("Pilih mode klip", "1")
 
-    videos, _ = scan_bahan()
+    clips = []
+    if mode == "1":
+        remaining = 56.0
+        for idx, v in enumerate(videos):
+            if remaining < 1.5:
+                break
+            span = min(v["dur"], max(2.0, min(15.0, remaining)))
+            c = {
+                "name": f"{idx+1:02d}_{Path(v['name']).stem[:18]}",
+                "src": v["path"],
+                "t0": 0.0,
+                "t1": round(span, 2),
+                "dur": round(span, 2),
+                "zoom": [1.0, 1.03],
+                "censors": [],
+            }
+            if ask_yes_no(f"  Tambah sensor blur/mosaic pada klip '{v['name']}'?", default=False):
+                c["censors"] = ask_censors()
+            clips.append(c)
+            remaining -= (span - 0.3)
+        return clips
+
+    idx = 1
+    while True:
+        print("\nDaftar media di bahan/:")
+        for i, v in enumerate(videos, 1):
+            print(f"  {i}. {v['name']} ({v['dur']:.1f}s)")
+        pick = ask(f"Pilih nomor media untuk Klip #{idx} (kosongkan untuk selesai)", "1" if idx == 1 else "")
+        if not pick:
+            if not clips:
+                print("  Minimal harus ada 1 klip.")
+                continue
+            break
+        v = videos[int(pick) - 1]
+        t0 = float(ask("  Mulai detik (t0)", "0.0"))
+        t1 = float(ask(f"  Sampai detik (t1, maks {v['dur']:.1f})", f"{min(v['dur'], t0 + 6.0):.1f}"))
+        dur = round(max(1.0, t1 - t0), 2)
+        censors = ask_censors() if ask_yes_no("  Tambah sensor visual di klip ini?", default=False) else []
+        mute = ask_yes_no("  Bisukan audio khusus klip ini? (default: tidak, audio asli tetap utuh)", default=False)
+        clips.append({
+            "name": f"{idx:02d}_{Path(v['name']).stem[:18]}",
+            "src": v["path"],
+            "t0": t0,
+            "t1": t1,
+            "dur": dur,
+            "zoom": [1.0, 1.03],
+            "mute_audio": mute,
+            "censors": censors,
+        })
+        idx += 1
+    return clips
+
+
+def main():
+    print("=================================================================")
+    print("  REPOSTIUM MEDIA (@repostium.id) — STUDIO (AUDIO ASLI + TEKS)   ")
+    print("=================================================================")
+    print("Tip: Untuk editor visual (gambar kotak sensor pakai mouse/jari),")
+    print("     jalankan: python studio_web.py\n")
+
+    videos = scan_bahan()
     if not videos:
         return
 
-    print("\n=== [2/5] JUDUL BANNER & NARASI BERITA ===")
-    label = ask("Label tab gelap banner (daerah/kategori, 1-2 kata)", "PERISTIWA").upper()
-    title = ask("Judul di banner kuning (8-14 kata, ALL-CAPS)")
-    title = check_and_confirm_text("Judul Banner", title).upper()
+    print("\n=== [2/5] SUMBER & KARTU TEKS KETERANGAN (PENGGANTI VOICEOVER) ===")
+    source = ask("Label sumber di tab gelap kotak kuning (menggantikan HEADLINE)", "SUMBER: WARGA").upper()
+
+    cards = []
+    title = ask("Kartu #1 — JUDUL UTAMA (0-6 detik, ALL-CAPS)")
+    title = check_and_confirm_text("Kartu #1 (Judul)", title).upper()
+    cards.append({"text": title, "dur": float(ask("  Durasi tampil Kartu #1 (detik)", "6.0"))})
     slug = ask("Slug/nama project", slugify(title))
 
-    print("\nTulis narasi (target 100-120 kata agar durasi ~45-56 detik, maks < 60 detik).")
-    print("Mode narasi: [1] Ketik/tempel 1 paragraf langsung, [2] Panduan 4 bagian (Hook/Lokasi/Kronologi/CTA)")
-    nmode = ask("Pilih mode narasi", "2")
-    if nmode == "1":
-        narration = ask("Tempel naskah narasi lengkap")
-    else:
-        hook = ask("1) Hook pembuka (0-5s, tanpa 'halo guys')")
-        lokasi = ask("2) Lokasi & konteks fakta (di mana & kapan)")
-        kronologi = ask("3) Kronologi kejadian & penanganan (pakai 'diduga' / 'menurut informasi warga')")
-        cta = ask(
-            "4) Refleksi & pertanyaan penutup (CTA komentar)",
-            "Insiden ini jadi pengingat penting soal kepedulian dan tanggung jawab bersama. Menurut kamu bagaimana? Tulis pendapatmu di kolom komentar.",
-        )
-        narration = " ".join(part.strip() for part in (hook, lokasi, kronologi, cta) if part.strip())
+    print("\nTambahkan Kartu #2..N (teks keterangan kronologi & CTA yang berganti di kotak kuning statis).")
+    print("Kosongkan teks jika sudah selesai menambah kartu.\n")
+    idx = 2
+    while True:
+        txt = ask(f"Kartu #{idx} — Teks keterangan (kosongkan untuk selesai)", "")
+        if not txt:
+            break
+        txt = check_and_confirm_text(f"Kartu #{idx}", txt).upper()
+        dur = float(ask(f"  Durasi tampil Kartu #{idx} (detik)", "7.0"))
+        cards.append({"text": txt, "dur": dur})
+        idx += 1
 
-    narration = check_and_confirm_text("Narasi Voiceover", narration)
-    wc, est_s = estimate_duration_s(narration)
-    print(f"  -> Jumlah kata: {wc} kata | Perkiraan durasi: ~{est_s:.1f} detik")
-    if est_s > 58.0:
-        print("  ⚠ Perkiraan durasi mendekati/melebihi 60 detik! Disarankan perpendek narasi.")
-        if ask_yes_no("  Ingin edit narasi sekarang?", default=True):
-            narration = check_and_confirm_text("Narasi Voiceover", ask("  Narasi revisi", narration))
-            wc, est_s = estimate_duration_s(narration)
-
-    clips = build_clips_interactive(videos, est_s)
+    clips = build_clips_interactive(videos)
 
     print("\n=== [4/5] METADATA UPLOAD (YOUTUBE SHORTS & REELS) ===")
     yt_title = ask("Judul YouTube Shorts (maks 70 karakter)", title.title()[:70])
+    caption_default = "\n\n".join(c["text"].capitalize() for c in cards)
     hashtags = ask("Hashtag", "#Repostium #RepostiumMedia #BeritaTerkini #KabarDaerah")
     pinned = ask("Pinned comment pemicu diskusi", "Menurut kamu gimana soal kejadian ini? Tulis pendapatmu di kolom komentar!")
     has_censor = any(c.get("censors") for c in clips)
@@ -227,18 +224,14 @@ def main():
 
     cfg = {
         "slug": slug,
-        "label": label,
-        "title_banner": title,
-        "banner_duration": 5.1,
+        "source": source,
         "footer_asset": "repostium_footer_ringkas_kuning.png",
         "censor_notice": notice,
-        "bgm_volume": 0.22,
-        "voice": {"name": "id-ID-ArdiNeural", "rate": "-5%", "pitch": "-6Hz", "lead_delay_ms": 350, "tail_pad_s": 1.2},
-        "narration": narration,
+        "cards": cards,
         "clips": clips,
         "metadata": {
             "youtube_title": yt_title,
-            "facebook_caption": narration,
+            "facebook_caption": caption_default,
             "hashtags": hashtags,
             "pinned_comment": pinned,
         },
@@ -250,7 +243,7 @@ def main():
     cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"  -> Blueprint tersimpan: {cfg_path}")
 
-    print("\n=== [5/5] RENDER VIDEO KE hasil/ & QC ===")
+    print("\n=== [5/5] RENDER VIDEO KE hasil/ (AUDIO ASLI UTUH) & QC ===")
     subprocess.run([sys.executable, str(REPO_ROOT / "scripts" / "make_video.py"), "--config", str(cfg_path), "--keep-tmp"], check=True)
 
     print(f"\nSilakan cek pratinjau QC di: tmp/{slug}/qc_contact_sheet.jpg")
@@ -259,7 +252,7 @@ def main():
         stats = cleanup_workspace(clean_bahan=True, clean_tmp=True)
         print(f"✓ Selesai! bahan/ & tmp/ dibersihkan ({stats}). Hasil akhir siap di folder hasil/.")
     else:
-        print(f"Oke, tmp/ & bahan/ dipertahankan dulu. Edit {cfg_path} lalu render ulang, atau jalankan: python3 scripts/cleanup.py")
+        print(f"Oke, tmp/ & bahan/ dipertahankan dulu. Edit {cfg_path} lalu render ulang, atau jalankan: python scripts/cleanup.py")
 
 
 if __name__ == "__main__":

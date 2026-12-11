@@ -1,21 +1,22 @@
 ---
 name: repostium-shorts
-description: Membuat video berita vertikal 9:16 (1080x1920, maks 1 menit) berbranding Repostium Media (@repostium.id) dari bahan mentah di bahan/ dan keterangan singkat/judul, menyimpan hasil akhir ke hasil/, memakai tmp/ untuk file sementara, lalu membersihkan bahan/ dan tmp/ otomatis setelah lulus QC.
+description: Membuat video berita vertikal 9:16 (1080x1920, maks 1 menit) berbranding Repostium Media (@repostium.id) TANPA voiceover — mempertahankan audio asli video bawaan utuh, menggunakan kotak kuning ornamen statis dengan label SUMBER di tab HEADLINE yang teks keterangannya berganti-ganti di atas footer kuning, sensor gambar & kata aman Meta, menyimpan hasil ke hasil/, memakai tmp/ untuk sementara, lalu membersihkan bahan/ & tmp/ otomatis setelah QC.
 ---
-# Repostium Shorts Creator (Workspace Skill)
+# Repostium Shorts Creator (Workspace Skill — Audio Asli + Textbox Statis)
 
 Ikuti seluruh aturan dan alur kerja pada `AGENTS.md`, `docs/brand-repostium.md`, `docs/meta-compliance.md`, dan `docs/hook-formulas.md`.
 
-## Konsep Folder
-- `bahan/` → tempat bahan mentah (otomatis dibersihkan setelah video selesai & lulus QC)
-- `hasil/` → khusus hasil akhir (`repostium_<slug>_final.mp4` & `repostium_<slug>_metadata.md`)
-- `tmp/` → khusus file sementara/QC per-frame (otomatis dibersihkan setelah video selesai & lulus QC)
+## Konsep Format & Folder
+- **Audio:** TANPA voiceover; audio asli video bawaan utuh (`1.0x`, `acrossfade`, `loudnorm`).
+- **Textbox Kuning Statis:** Tab gelap (posisi `HEADLINE`) diisi **SUMBER** (`SUMBER: WARGA`, dll.); teks di dalam kotak kuning berganti-ganti halus dari **Kartu #1 (Judul)** → **Kartu #2..N (Kronologi & CTA)**.
+- **`bahan/`** → bahan mentah (otomatis dibersihkan setelah lulus QC)
+- **`hasil/`** → khusus hasil akhir (`repostium_<slug>_final.mp4` & `repostium_<slug>_metadata.md`)
+- **`tmp/`** → khusus file sementara/QC (otomatis dibersihkan setelah lulus QC)
 
-## Ringkasan Langkah Cepat
-1. Scan bahan mentah ke `tmp/inspect/`: `python3 scripts/inspect_bahan.py bahan/ --out tmp/inspect`
-2. Inspeksi contact sheet ber-grid (`tmp/inspect/sheet_*.jpg`) + dengarkan/baca keterangan dari pengguna.
-3. Kembangkan naskah 100–120 kata (45–56 detik, bebas kata pemicu Meta), judul banner ALL-CAPS, dan daftar klip + kotak sensor keyframed di `projects/<slug>/project.json`.
-4. Render video ke `hasil/` (tahan `tmp/` sebentar untuk QC): `python3 scripts/make_video.py --config projects/<slug>/project.json --keep-tmp`
-5. Periksa QC visual pada `tmp/<slug>/qc_contact_sheet.jpg` dan verifikasi `ffprobe` (`1080×1920`, `30fps`, `< 60s`).
-6. Setelah lulus QC, bersihkan `bahan/` dan `tmp/`: `python3 scripts/cleanup.py`
-7. Serahkan file akhir di `hasil/repostium_<slug>_final.mp4` beserta `hasil/repostium_<slug>_metadata.md`.
+## Langkah Cepat
+1. Scan bahan: `python3 scripts/inspect_bahan.py bahan/ --out tmp/inspect`
+2. Inspeksi contact sheet (`tmp/inspect/sheet_*.jpg`) + keterangan pengguna.
+3. Susun `projects/<slug>/project.json` (`source`, `cards`, `clips` dengan sensor blur, `metadata` aman Meta).
+4. Render & tahan sementara untuk QC: `python3 scripts/make_video.py --config projects/<slug>/project.json --keep-tmp`
+5. Verifikasi `tmp/<slug>/qc_contact_sheet.jpg` & `ffprobe`.
+6. Bersihkan `bahan/` & `tmp/`: `python3 scripts/cleanup.py`

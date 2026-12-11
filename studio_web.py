@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""Repostium Media — Interactive Local Web Studio (Zero-build Python stdlib + OpenCV).
+"""Repostium Media — Interactive Local Web Studio (No Voiceover / Original Audio / Termux-Ready).
 
-Jalankan di komputer lokal:
-  python3 studio_web.py
-  python3 studio_web.py --port 8765
+Jalankan di komputer lokal atau Termux (Android):
+  python studio_web.py
+  python studio_web.py --port 8765
 
 Fitur interaktif:
-  - Upload / scan video, foto, & audio mentah di folder bahan/
-  - Frame scrubber + gambar kotak sensor blur/mosaic langsung dengan mouse di canvas 9:16
-  - Live Meta-Safe Word Scanner + tombol perhalus kata otomatis + meteran durasi < 60 detik
-  - Pratinjau langsung Banner Judul Ornamen + Footer Ringkas Kuning Repostium
-  - Render 1-klik ke hasil/ dengan live progress log + pemutar video + pratinjau QC
-  - Tombol 1-klik bersihkan folder bahan/ & tmp/ setelah lulus QC
+  - Audio asli video bawaan dipertahankan utuh (tanpa voiceover).
+  - Kotak kuning ornamen statis di atas footer kuning:
+      * Tab gelap (posisi HEADLINE) diisi SUMBER (misal: SUMBER: WARGA).
+      * Teks di dalam kotak kuning berganti-ganti per kartu (Kartu 1 = Judul, Kartu 2..N = Keterangan & CTA).
+  - Frame scrubber + gambar kotak sensor blur/mosaic dengan mouse atau jari (touchscreen Android).
+  - Live Meta-Safe Word Scanner + tombol perhalus kata otomatis.
+  - Render 1-klik ke hasil/ + pemutar video + QC sheet + tombol bersihkan bahan/ & tmp/.
 """
 import argparse
 from email.parser import BytesParser
@@ -35,7 +36,7 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 from inspect_bahan import VIDEO_EXTS, AUDIO_EXTS, ffprobe_info
 from media_backend import extract_single_frame_pil, is_termux, probe_video_meta
-from meta_checker import check_meta_safety, auto_soften_text, estimate_duration_s
+from meta_checker import check_meta_safety, auto_soften_text
 from cleanup import cleanup_workspace
 
 BAHAN_DIR = REPO_ROOT / "bahan"
@@ -157,48 +158,47 @@ HTML_UI = r"""<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Repostium Studio — Interactive Shorts Creator</title>
+<title>Repostium Studio — Original Audio + Textbox</title>
 <style>
   :root{--bg:#0b0d12;--card:#141821;--line:#252c3b;--yellow:#FED815;--y2:#E0B80B;--text:#eef2f8;--muted:#93a0b8;--red:#ff5a5f;--green:#2ecc71;}
   *{box-sizing:border-box;margin:0;padding:0;font-family:Inter,system-ui,-apple-system,sans-serif}
-  body{background:var(--bg);color:var(--text);min-height:100vh;padding:18px}
-  header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 20px;background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:16px}
+  body{background:var(--bg);color:var(--text);min-height:100vh;padding:16px}
+  header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:14px 18px;background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:16px}
   .brand{display:flex;align-items:center;gap:12px}
   .logo{background:#090b0f;border:1px solid rgba(255,255,255,.12);padding:8px 14px;border-radius:10px;font-weight:900;font-size:20px;letter-spacing:-.5px}
   .logo em{font-style:normal;color:var(--yellow)}
-  .badge{font-size:12px;color:#0b0d11;background:var(--yellow);padding:4px 10px;border-radius:99px;font-weight:800}
-  .grid{display:grid;grid-template-columns:360px 1fr 390px;gap:16px;align-items:start}
-  @media(max-width:1200px){.grid{grid-template-columns:1fr}}
+  .badge{font-size:11.5px;color:#0b0d11;background:var(--yellow);padding:4px 10px;border-radius:99px;font-weight:800}
+  .grid{display:grid;grid-template-columns:340px 1fr 370px;gap:16px;align-items:start}
+  @media(max-width:1180px){.grid{grid-template-columns:1fr}}
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
-  h2{font-size:14px;text-transform:uppercase;letter-spacing:.08em;color:var(--yellow);margin-bottom:12px;display:flex;align-items:center;justify-content:space-between}
-  label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
-  input,textarea,select{width:100%;background:#0c0f16;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:13px;outline:none}
+  h2{font-size:13.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--yellow);margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  label{display:block;font-size:12px;color:var(--muted);margin:9px 0 4px}
+  input,textarea{width:100%;background:#0c0f16;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;outline:none}
   input:focus,textarea:focus{border-color:var(--yellow)}
-  textarea{resize:vertical;min-height:110px;line-height:1.45}
+  textarea{resize:vertical;min-height:66px;line-height:1.4}
   .row{display:flex;gap:8px;align-items:center}
-  .btn{border:none;border-radius:10px;padding:9px 14px;font-weight:700;font-size:13px;cursor:pointer;transition:.15s}
+  .btn{border:none;border-radius:10px;padding:8px 13px;font-weight:700;font-size:12.5px;cursor:pointer;transition:.15s}
   .btn-yellow{background:linear-gradient(90deg,var(--yellow),var(--y2));color:#0b0d11}
-  .btn-yellow:hover{filter:brightness(1.06)}
   .btn-ghost{background:#1c2230;color:var(--text);border:1px solid var(--line)}
-  .btn-ghost:hover{border-color:var(--yellow)}
   .btn-red{background:rgba(255,90,95,.15);color:#ff8a8e;border:1px solid rgba(255,90,95,.35)}
   .btn-green{background:rgba(46,204,113,.16);color:#65e69b;border:1px solid rgba(46,204,113,.38)}
-  .btn-sm{padding:6px 10px;font-size:12px}
+  .btn-sm{padding:5px 9px;font-size:11.5px}
   .media-item{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:#0c0f16;border:1px solid var(--line);border-radius:10px;margin-bottom:7px;cursor:pointer}
   .media-item.active{border-color:var(--yellow);background:#171b24}
   .meta-box{margin-top:8px;padding:10px;border-radius:10px;font-size:12px;line-height:1.45}
   .meta-ok{background:rgba(46,204,113,.12);border:1px solid rgba(46,204,113,.35);color:#9bf2be}
   .meta-warn{background:rgba(255,90,95,.12);border:1px solid rgba(255,90,95,.38);color:#ffb3b5}
   .canvas-wrap{position:relative;width:300px;height:533px;margin:0 auto;border-radius:14px;overflow:hidden;background:#050608;border:2px solid var(--line);user-select:none}
-  canvas{display:block;width:300px;height:533px;cursor:crosshair}
+  canvas{display:block;width:300px;height:533px;cursor:crosshair;touch-action:none}
   .preview-banner{position:absolute;left:11px;right:11px;bottom:48px;background:linear-gradient(90deg,#EAC91B,#E0B80B);color:#0b0d11;border-radius:8px;padding:10px;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.45)}
-  .preview-banner .ptab{display:inline-block;background:#0b0d11;color:#fff;font-size:8px;letter-spacing:.2em;padding:3px 7px;border-radius:4px;font-weight:800;margin-bottom:6px}
-  .preview-banner .ptxt{font-size:13px;font-weight:900;line-height:1.15;text-transform:uppercase}
+  .preview-banner .ptab{display:inline-block;background:#0b0d11;color:#fff;font-size:8px;letter-spacing:.18em;padding:3px 7px;border-radius:4px;font-weight:800;margin-bottom:6px}
+  .preview-banner .ptxt{font-size:12.5px;font-weight:900;line-height:1.15;text-transform:uppercase}
   .preview-footer{position:absolute;left:11px;right:11px;bottom:13px;height:29px;background:linear-gradient(90deg,#EAC91B,#E0B80B);border-radius:6px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;color:#0b0d11;font-size:9px;font-weight:800;pointer-events:none}
-  .clip-row{padding:9px 10px;background:#0c0f16;border:1px solid var(--line);border-radius:10px;margin-bottom:7px;font-size:12px}
-  .log-box{background:#07090e;border:1px solid var(--line);border-radius:10px;padding:10px;height:160px;overflow:auto;font-family:ui-monospace,monospace;font-size:11.5px;color:#b8c6de;white-space:pre-wrap}
+  .clip-row,.card-row{padding:9px 10px;background:#0c0f16;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;font-size:12px}
+  .card-row.selected{border-color:var(--yellow)}
+  .log-box{background:#07090e;border:1px solid var(--line);border-radius:10px;padding:10px;height:150px;overflow:auto;font-family:ui-monospace,monospace;font-size:11.5px;color:#b8c6de;white-space:pre-wrap}
   .pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;background:#1e2534;color:var(--muted)}
-  .dropzone{border:1.5px dashed var(--line);border-radius:12px;padding:12px;text-align:center;font-size:12px;color:var(--muted);cursor:pointer;margin-bottom:10px}
+  .dropzone{border:1.5px dashed var(--line);border-radius:12px;padding:11px;text-align:center;font-size:12px;color:var(--muted);cursor:pointer;margin-bottom:10px}
   .dropzone:hover{border-color:var(--yellow);color:var(--text)}
 </style>
 </head>
@@ -207,71 +207,67 @@ HTML_UI = r"""<!DOCTYPE html>
   <div class="brand">
     <div class="logo">Repost<em>ium</em></div>
     <div>
-      <div style="font-weight:800;font-size:15px">Interactive Shorts Studio</div>
-      <div style="font-size:12px;color:var(--muted)">bahan/ → tmp/ (QC) → hasil/ (auto-bersih)</div>
+      <div style="font-weight:800;font-size:15px">Interactive Studio (Audio Asli + Textbox Statis)</div>
+      <div style="font-size:12px;color:var(--muted)">Tanpa Voiceover • bahan/ → tmp/ (QC) → hasil/ (auto-bersih)</div>
     </div>
   </div>
   <div class="row">
-    <span class="badge">9:16 • MAX 60s • META-SAFE</span>
+    <span class="badge">9:16 • MAX 60s • ORIGINAL AUDIO</span>
     <button class="btn btn-red btn-sm" onclick="runCleanup()">🧹 Bersihkan bahan/ &amp; tmp/</button>
   </div>
 </header>
 
 <div class="grid">
-  <!-- COLUMN 1: BAHAN & STORYBOARD CLIPS -->
+  <!-- COLUMN 1: BAHAN & CLIPS -->
   <div>
     <div class="card">
       <h2>1. Bahan Mentah (bahan/) <button class="btn btn-ghost btn-sm" onclick="loadBahan()">Refresh</button></h2>
       <div class="dropzone" onclick="document.getElementById('fileIn').click()">
-        + Klik untuk upload video / foto / audio ke <b>bahan/</b>
+        + Upload video / foto ke <b>bahan/</b>
         <input id="fileIn" type="file" multiple style="display:none" onchange="uploadFiles(this.files)">
       </div>
       <div id="bahanList"><div class="pill">Memuat...</div></div>
     </div>
 
     <div class="card">
-      <h2>2. Daftar Klip Video <span id="totalClipDur" class="pill">0.0s</span></h2>
+      <h2>2. Timeline Klip (Audio Asli Utuh) <span id="totalClipDur" class="pill">0.0s</span></h2>
       <div id="clipsList" style="max-height:310px;overflow:auto"></div>
       <div class="row" style="margin-top:8px">
-        <button class="btn btn-ghost btn-sm" style="flex:1" onclick="autoFillClips()">⚡ Isi Otomatis dari Bahan</button>
+        <button class="btn btn-ghost btn-sm" style="flex:1" onclick="autoFillClips()">⚡ Isi Otomatis (≤ 56s)</button>
         <button class="btn btn-red btn-sm" onclick="clips=[];renderClipsList()">Kosongkan</button>
       </div>
     </div>
   </div>
 
-  <!-- COLUMN 2: NASKAH, BANNER, META CHECKER & RENDER -->
+  <!-- COLUMN 2: SUMBER, KARTU TEKS BERGANTI & RENDER -->
   <div>
     <div class="card">
-      <h2>3. Judul Banner &amp; Naskah Berita <span id="durGauge" class="pill">0 kata • ~0s</span></h2>
+      <h2>3. Sumber &amp; Kartu Teks Kotak Kuning <span id="cardCountPill" class="pill">2 kartu</span></h2>
       <div class="row">
         <div style="flex:1">
-          <label>Label Tab Banner (1-2 kata)</label>
-          <input id="labelIn" value="PERISTIWA" oninput="updateLivePreview()">
+          <label>Label Sumber (menggantikan tulisan HEADLINE)</label>
+          <input id="sourceIn" value="SUMBER: WARGA" oninput="updateLivePreview()">
         </div>
         <div style="flex:1">
           <label>Slug Project</label>
           <input id="slugIn" value="berita_repostium">
         </div>
       </div>
-      <label>Judul di Banner Kuning (0–5 detik, ALL-CAPS)</label>
-      <input id="titleIn" placeholder="Contoh: PENGENDARA MOTOR DIDUGA TERSEREMPET PIKAP DI KARANGLEWAS" oninput="onTitleChange()">
 
-      <label>Narasi Voiceover Bahasa Indonesia (target 100–120 kata / 45–56 detik)</label>
-      <textarea id="narrationIn" placeholder="Buka langsung dengan hook (tanpa halo guys), jelaskan lokasi, kronologi faktual (pakai 'diduga'), dan tutup dengan pertanyaan pemicu komentar..." oninput="checkMetaLive()"></textarea>
-
-      <div id="metaBox" class="meta-box meta-ok">✓ Ketik judul &amp; narasi untuk cek otomatis kata aman Meta.</div>
-      <div class="row" style="margin-top:8px">
-        <button class="btn btn-ghost btn-sm" onclick="softenMeta()">✨ Perhalus Kata Sensitif Otomatis</button>
-        <label style="margin:0 0 0 auto;display:flex;align-items:center;gap:6px;cursor:pointer">
-          <input type="checkbox" id="showBannerToggle" checked style="width:auto" onchange="updateLivePreview()"> Pratinjau Banner
-        </label>
+      <label>Daftar Kartu Teks Keterangan (Kartu #1 = Judul, Kartu #2..N = Kronologi &amp; CTA)</label>
+      <div id="cardsEditor"></div>
+      <div class="row" style="margin-top:6px">
+        <button class="btn btn-ghost btn-sm" onclick="addCard()">+ Tambah Kartu Keterangan</button>
+        <button class="btn btn-ghost btn-sm" onclick="softenAllCards()">✨ Perhalus Kata Sensitif Meta</button>
       </div>
+
+      <div id="metaBox" class="meta-box meta-ok">✓ Semua teks kartu aman dari kata pemicu moderasi Meta.</div>
     </div>
 
     <div class="card">
       <h2>4. Metadata Upload &amp; Render ke hasil/</h2>
       <label>Judul YouTube Shorts (≤ 70 karakter)</label>
-      <input id="ytTitleIn" placeholder="Otomatis dari judul banner jika dikosongkan">
+      <input id="ytTitleIn" placeholder="Otomatis dari Kartu #1 jika dikosongkan">
       <div class="row">
         <div style="flex:1">
           <label>Hashtag</label>
@@ -287,7 +283,7 @@ HTML_UI = r"""<!DOCTYPE html>
         <button class="btn btn-green" onclick="startRender(true)">🚀 Render + Auto-Bersih</button>
       </div>
       <div style="margin-top:10px">
-        <div class="log-box" id="logBox">Siap merender video Repostium Media...</div>
+        <div class="log-box" id="logBox">Siap merender video Repostium (audio asli utuh + kotak teks statis)...</div>
       </div>
     </div>
 
@@ -307,12 +303,12 @@ HTML_UI = r"""<!DOCTYPE html>
 
   <!-- COLUMN 3: VISUAL CENSOR BOX EDITOR -->
   <div class="card">
-    <h2>Editor Sensor Visual (Seret Mouse)</h2>
+    <h2>Editor Sensor Visual (Mouse / Jari)</h2>
     <div style="font-size:12px;color:var(--muted);margin-bottom:8px" id="activeMediaLabel">Pilih video/foto di kolom Bahan untuk menggambar kotak blur sensor.</div>
     <div class="canvas-wrap">
       <canvas id="censorCanvas" width="300" height="533"></canvas>
       <div class="preview-banner" id="prevBanner">
-        <div class="ptab" id="prevLabel">PERISTIWA</div>
+        <div class="ptab" id="prevSource">SUMBER: WARGA</div>
         <div class="ptxt" id="prevTitle">JUDUL BERITA REPOSTIUM MEDIA</div>
       </div>
       <div class="preview-footer">
@@ -330,14 +326,16 @@ HTML_UI = r"""<!DOCTYPE html>
       </div>
       <div class="row" style="margin-top:6px">
         <div style="flex:1"><label style="margin-top:0">t0 (s)</label><input id="clipT0" type="number" step="0.1" value="0"></div>
-        <div style="flex:1"><label style="margin-top:0">t1 (s)</label><input id="clipT1" type="number" step="0.1" value="4"></div>
-        <div style="flex:1"><label style="margin-top:0">Durasi (s)</label><input id="clipDur" type="number" step="0.1" value="5"></div>
+        <div style="flex:1"><label style="margin-top:0">t1 (s)</label><input id="clipT1" type="number" step="0.1" value="6"></div>
+        <label style="margin:18px 0 0;display:flex;align-items:center;gap:5px;white-space:nowrap">
+          <input type="checkbox" id="muteClipChk" style="width:auto"> Mute
+        </label>
       </div>
       <div class="row" style="margin-top:8px">
-        <button class="btn btn-yellow btn-sm" style="flex:1" onclick="addCurrentClip()">+ Tambah Klip &amp; Sensor ke Timeline</button>
+        <button class="btn btn-yellow btn-sm" style="flex:1" onclick="addCurrentClip()">+ Tambah Klip &amp; Sensor</button>
         <button class="btn btn-red btn-sm" onclick="drawnBoxes=[];redrawCanvas()">Hapus Kotak</button>
       </div>
-      <div id="boxesInfo" style="margin-top:6px;font-size:11.5px;color:var(--muted)">Kotak sensor: 0 (klik &amp; seret pada gambar untuk menggambar blur)</div>
+      <div id="boxesInfo" style="margin-top:6px;font-size:11.5px;color:var(--muted)">Kotak sensor: 0 (seret di gambar untuk area blur)</div>
     </div>
   </div>
 </div>
@@ -349,9 +347,90 @@ let clips = [];
 let drawnBoxes = [];
 let bgImage = null;
 let dragging = false, sx = 0, sy = 0, cx = 0, cy = 0;
+let selectedCardIdx = 0;
+let cards = [
+  { text: 'JUDUL UTAMA BERITA REPOSTIUM DI SINI', dur: 6.0 },
+  { text: 'KETERANGAN LOKASI & KRONOLOGI KEJADIAN BERGANTI DI KOTAK KUNING STATIS INI.', dur: 7.0 },
+  { text: 'MENURUT KAMU BAGAIMANA SOAL PERISTIWA INI? TULIS PENDAPATMU DI KOLOM KOMENTAR!', dur: 7.0 },
+];
 
 const canvas = document.getElementById('censorCanvas');
 const ctx = canvas.getContext('2d');
+
+function renderCardsEditor() {
+  const wrap = document.getElementById('cardsEditor');
+  document.getElementById('cardCountPill').textContent = `${cards.length} kartu`;
+  wrap.innerHTML = cards.map((c, i) => `
+    <div class="card-row ${i === selectedCardIdx ? 'selected' : ''}" onclick="selectedCardIdx=${i};updateLivePreview()">
+      <div class="row" style="justify-content:space-between;margin-bottom:5px">
+        <b>${i === 0 ? 'Kartu #1 (Judul Utama)' : 'Kartu #' + (i+1) + ' (Keterangan)'}</b>
+        <div class="row">
+          <span style="font-size:11px;color:var(--muted)">Durasi(s):</span>
+          <input type="number" step="0.5" value="${c.dur}" style="width:60px;padding:3px 6px;font-size:12px" oninput="cards[${i}].dur=parseFloat(this.value)||6">
+          ${cards.length > 1 ? `<button class="btn btn-red btn-sm" style="padding:2px 7px" onclick="event.stopPropagation();cards.splice(${i},1);selectedCardIdx=Math.min(selectedCardIdx,cards.length-1);renderCardsEditor();checkMetaLive()">✕</button>` : ''}
+        </div>
+      </div>
+      <textarea oninput="onCardEdit(${i}, this.value)">${c.text}</textarea>
+    </div>
+  `).join('');
+  updateLivePreview();
+}
+
+function addCard() {
+  cards.push({ text: '', dur: 7.0 });
+  selectedCardIdx = cards.length - 1;
+  renderCardsEditor();
+}
+
+function onCardEdit(i, val) {
+  cards[i].text = val;
+  selectedCardIdx = i;
+  if (i === 0) {
+    document.getElementById('slugIn').value = val.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,36) || 'berita_repostium';
+  }
+  updateLivePreview();
+  checkMetaLive();
+}
+
+function updateLivePreview() {
+  document.getElementById('prevSource').textContent = (document.getElementById('sourceIn').value || 'SUMBER: WARGA').toUpperCase();
+  const cur = cards[selectedCardIdx] || cards[0] || { text: '' };
+  document.getElementById('prevTitle').textContent = (cur.text || 'TEKS KETERANGAN REPOSTIUM').toUpperCase();
+}
+
+let metaTimer = null;
+function checkMetaLive() {
+  clearTimeout(metaTimer);
+  metaTimer = setTimeout(async () => {
+    const allText = cards.map(c => c.text).join(' ');
+    const res = await fetch('/api/check-meta', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ title: document.getElementById('sourceIn').value, narration: allText }),
+    });
+    const d = await res.json();
+    const box = document.getElementById('metaBox');
+    if (!d.issues.length) {
+      box.className = 'meta-box meta-ok';
+      box.textContent = '✓ Semua teks kartu keterangan aman dari kata pemicu moderasi Meta.';
+    } else {
+      box.className = 'meta-box meta-warn';
+      box.innerHTML = '<b>⚠ Kata Sensitif Meta Terdeteksi:</b><br>' + d.issues.map(x => `• "${x.found}" → saran: ${x.suggestion}`).join('<br>');
+    }
+  }, 200);
+}
+
+async function softenAllCards() {
+  for (let i = 0; i < cards.length; i++) {
+    const res = await fetch('/api/soften-meta', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ title: '', narration: cards[i].text }),
+    });
+    const d = await res.json();
+    cards[i].text = d.narration.toUpperCase();
+  }
+  renderCardsEditor();
+  checkMetaLive();
+}
 
 async function loadBahan() {
   const res = await fetch('/api/bahan');
@@ -367,7 +446,7 @@ async function loadBahan() {
         <div style="font-weight:700;font-size:12.5px">${b.name}</div>
         <div style="font-size:11px;color:var(--muted)">${b.type.toUpperCase()} • ${b.dur}s • ${b.size_mb} MB</div>
       </div>
-      <span class="pill">${b.type === 'audio' ? 'Audio' : 'Pilih'}</span>
+      <span class="pill">${b.type === 'audio' ? 'Ref Audio' : 'Pilih'}</span>
     </div>
   `).join('');
   if (!activeMedia) {
@@ -389,13 +468,12 @@ function selectMedia(idx) {
   if (!m || m.type === 'audio') return;
   activeMedia = m;
   drawnBoxes = [];
-  document.getElementById('activeMediaLabel').textContent = `Aktif: ${m.name} (${m.dur}s) — seret mouse untuk area sensor`;
+  document.getElementById('activeMediaLabel').textContent = `Aktif: ${m.name} (${m.dur}s) — seret untuk kotak blur`;
   const range = document.getElementById('scrubRange');
   range.max = Math.max(0.5, m.dur - 0.1).toFixed(1);
   range.value = 0;
   document.getElementById('clipT0').value = 0;
-  document.getElementById('clipT1').value = Math.min(m.dur, 4.0).toFixed(1);
-  document.getElementById('clipDur').value = 5.0;
+  document.getElementById('clipT1').value = Math.min(m.dur, 6.0).toFixed(1);
   loadBahan();
   loadFrame(0);
 }
@@ -404,7 +482,7 @@ function onScrub() {
   const t = parseFloat(document.getElementById('scrubRange').value);
   document.getElementById('scrubVal').textContent = t.toFixed(1);
   document.getElementById('clipT0').value = t.toFixed(1);
-  if (activeMedia) document.getElementById('clipT1').value = Math.min(activeMedia.dur, t + 4.0).toFixed(1);
+  if (activeMedia) document.getElementById('clipT1').value = Math.min(activeMedia.dur, t + 6.0).toFixed(1);
   loadFrame(t);
 }
 
@@ -418,68 +496,42 @@ function loadFrame(t) {
 function redrawCanvas() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (bgImage) ctx.drawImage(bgImage, 0, 0, canvas.width, canvas.height);
-  // 25% helper grid
-  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1;
   [0.25, 0.5, 0.75].forEach(g => {
     ctx.beginPath(); ctx.moveTo(canvas.width*g, 0); ctx.lineTo(canvas.width*g, canvas.height); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(0, canvas.height*g); ctx.lineTo(canvas.width, canvas.height*g); ctx.stroke();
   });
-  // Existing censor boxes
   drawnBoxes.forEach((b, i) => {
     const x = b[0]*canvas.width, y = b[1]*canvas.height, w = (b[2]-b[0])*canvas.width, h = (b[3]-b[1])*canvas.height;
-    ctx.fillStyle = 'rgba(254,216,21,0.28)';
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = '#FED815';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x, y, w, h);
-    ctx.fillStyle = '#0b0d11';
-    ctx.fillRect(x, y, 56, 16);
-    ctx.fillStyle = '#FED815';
-    ctx.font = 'bold 10px sans-serif';
-    ctx.fillText(`BLUR #${i+1}`, x+4, y+11);
+    ctx.fillStyle = 'rgba(254,216,21,0.28)'; ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#FED815'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+    ctx.fillStyle = '#0b0d11'; ctx.fillRect(x, y, 56, 16);
+    ctx.fillStyle = '#FED815'; ctx.font = 'bold 10px sans-serif'; ctx.fillText(`BLUR #${i+1}`, x+4, y+11);
   });
   if (dragging) {
     ctx.strokeStyle = '#fff'; ctx.setLineDash([4,4]);
     ctx.strokeRect(Math.min(sx,cx), Math.min(sy,cy), Math.abs(cx-sx), Math.abs(cy-sy));
     ctx.setLineDash([]);
   }
-  document.getElementById('boxesInfo').textContent = `Kotak sensor: ${drawnBoxes.length} (klik & seret pada gambar untuk menggambar blur)`;
+  document.getElementById('boxesInfo').textContent = `Kotak sensor: ${drawnBoxes.length} (seret di gambar untuk area blur)`;
 }
 
 function getCanvasPos(e) {
   const r = canvas.getBoundingClientRect();
   const pt = e.touches && e.touches.length ? e.touches[0] : (e.changedTouches && e.changedTouches.length ? e.changedTouches[0] : e);
-  return {
-    x: (pt.clientX - r.left) * (canvas.width / r.width),
-    y: (pt.clientY - r.top) * (canvas.height / r.height),
-  };
+  return { x: (pt.clientX - r.left) * (canvas.width / r.width), y: (pt.clientY - r.top) * (canvas.height / r.height) };
 }
-function startDrag(e) {
-  if (e.cancelable) e.preventDefault();
-  const p = getCanvasPos(e);
-  sx = cx = p.x; sy = cy = p.y; dragging = true;
-}
-function moveDrag(e) {
-  if (!dragging) return;
-  if (e.cancelable) e.preventDefault();
-  const p = getCanvasPos(e);
-  cx = p.x; cy = p.y; redrawCanvas();
-}
+function startDrag(e) { if (e.cancelable) e.preventDefault(); const p = getCanvasPos(e); sx = cx = p.x; sy = cy = p.y; dragging = true; }
+function moveDrag(e) { if (!dragging) return; if (e.cancelable) e.preventDefault(); const p = getCanvasPos(e); cx = p.x; cy = p.y; redrawCanvas(); }
 function endDrag(e) {
   if (!dragging) return;
   if (e && e.cancelable) e.preventDefault();
   dragging = false;
-  const x1 = Math.max(0, Math.min(sx, cx) / canvas.width);
-  const y1 = Math.max(0, Math.min(sy, cy) / canvas.height);
-  const x2 = Math.min(1, Math.max(sx, cx) / canvas.width);
-  const y2 = Math.min(1, Math.max(sy, cy) / canvas.height);
-  if ((x2 - x1) > 0.03 && (y2 - y1) > 0.03) {
-    drawnBoxes.push([+x1.toFixed(3), +y1.toFixed(3), +x2.toFixed(3), +y2.toFixed(3)]);
-  }
+  const x1 = Math.max(0, Math.min(sx, cx) / canvas.width), y1 = Math.max(0, Math.min(sy, cy) / canvas.height);
+  const x2 = Math.min(1, Math.max(sx, cx) / canvas.width), y2 = Math.min(1, Math.max(sy, cy) / canvas.height);
+  if ((x2 - x1) > 0.03 && (y2 - y1) > 0.03) drawnBoxes.push([+x1.toFixed(3), +y1.toFixed(3), +x2.toFixed(3), +y2.toFixed(3)]);
   redrawCanvas();
 }
-canvas.style.touchAction = 'none';
 canvas.addEventListener('mousedown', startDrag);
 canvas.addEventListener('mousemove', moveDrag);
 window.addEventListener('mouseup', endDrag);
@@ -490,35 +542,37 @@ canvas.addEventListener('touchend', endDrag, { passive: false });
 function addCurrentClip() {
   if (!activeMedia) return alert('Pilih media di bahan/ dulu.');
   const t0 = parseFloat(document.getElementById('clipT0').value) || 0;
-  const t1 = parseFloat(document.getElementById('clipT1').value) || Math.min(activeMedia.dur, t0 + 4);
-  const dur = parseFloat(document.getElementById('clipDur').value) || 5;
+  const t1 = parseFloat(document.getElementById('clipT1').value) || Math.min(activeMedia.dur, t0 + 6);
+  const dur = Math.max(1.0, +(t1 - t0).toFixed(2));
   clips.push({
     name: `${String(clips.length+1).padStart(2,'0')}_${activeMedia.name.slice(0,16)}`,
-    src: activeMedia.src,
-    t0, t1, dur,
-    zoom: [1.0, 1.045],
+    src: activeMedia.src, t0, t1, dur, zoom: [1.0, 1.03],
+    mute_audio: document.getElementById('muteClipChk').checked,
     censors: drawnBoxes.map(b => ({ boxes: [[0.0, b], [1.0, b]], strong: true, block: 28 })),
   });
-  drawnBoxes = [];
-  redrawCanvas();
-  renderClipsList();
+  drawnBoxes = []; redrawCanvas(); renderClipsList();
 }
 
 function autoFillClips() {
   const visuals = bahan.filter(b => b.type !== 'audio');
   if (!visuals.length) return alert('Belum ada video/foto di bahan/.');
-  clips = visuals.map((v, i) => ({
-    name: `${String(i+1).padStart(2,'0')}_${v.name.slice(0,16)}`,
-    src: v.src, t0: 0, t1: Math.min(v.dur, 8), dur: 8.0,
-    zoom: [1.0, 1.045], censors: [],
-  }));
+  let rem = 56.0;
+  clips = [];
+  for (let i = 0; i < visuals.length && rem >= 1.5; i++) {
+    const v = visuals[i];
+    const span = +Math.min(v.dur, Math.max(2.0, Math.min(15.0, rem))).toFixed(2);
+    clips.push({ name: `${String(i+1).padStart(2,'0')}_${v.name.slice(0,16)}`, src: v.src, t0: 0, t1: span, dur: span, zoom: [1.0, 1.03], censors: [] });
+    rem -= (span - 0.3);
+  }
   renderClipsList();
 }
 
 function renderClipsList() {
   const el = document.getElementById('clipsList');
   const total = Math.max(0, clips.reduce((s, c) => s + c.dur, 0) - 0.3 * Math.max(0, clips.length - 1));
-  document.getElementById('totalClipDur').textContent = `${clips.length} klip • ~${total.toFixed(1)}s`;
+  const pill = document.getElementById('totalClipDur');
+  pill.textContent = `${clips.length} klip • ~${total.toFixed(1)}s`;
+  pill.style.color = total > 58.5 ? '#ff8a8e' : '#65e69b';
   if (!clips.length) {
     el.innerHTML = '<div class="pill">Belum ada klip. Tambah dari Editor Sensor atau klik Isi Otomatis.</div>';
     return;
@@ -529,72 +583,14 @@ function renderClipsList() {
         <b>#${i+1} ${c.src.replace('bahan/','')}</b>
         <button class="btn btn-red btn-sm" style="padding:2px 7px" onclick="clips.splice(${i},1);renderClipsList()">✕</button>
       </div>
-      <div style="color:var(--muted);margin-top:3px">${c.t0}s → ${c.t1}s | tampil ${c.dur}s | sensor: ${c.censors.length} kotak</div>
+      <div style="color:var(--muted);margin-top:3px">${c.t0}s → ${c.t1}s (${c.dur}s, ${c.mute_audio ? 'mute' : 'audio asli'}) • sensor: ${c.censors.length} kotak</div>
     </div>
   `).join('');
 }
 
-function onTitleChange() {
-  const t = document.getElementById('titleIn').value;
-  document.getElementById('slugIn').value = t.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,36) || 'berita_repostium';
-  updateLivePreview();
-  checkMetaLive();
-}
-
-function updateLivePreview() {
-  const show = document.getElementById('showBannerToggle').checked;
-  document.getElementById('prevBanner').style.display = show ? 'block' : 'none';
-  document.getElementById('prevLabel').textContent = (document.getElementById('labelIn').value || 'PERISTIWA').toUpperCase();
-  document.getElementById('prevTitle').textContent = (document.getElementById('titleIn').value || 'JUDUL BERITA REPOSTIUM MEDIA').toUpperCase();
-}
-
-let metaTimer = null;
-function checkMetaLive() {
-  clearTimeout(metaTimer);
-  metaTimer = setTimeout(async () => {
-    const res = await fetch('/api/check-meta', {
-      method: 'POST', headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({
-        title: document.getElementById('titleIn').value,
-        narration: document.getElementById('narrationIn').value,
-      }),
-    });
-    const d = await res.json();
-    const g = document.getElementById('durGauge');
-    g.textContent = `${d.word_count} kata • ~${d.est_duration}s`;
-    g.style.color = d.est_duration > 58 ? '#ff8a8e' : '#65e69b';
-    const box = document.getElementById('metaBox');
-    if (!d.issues.length && d.est_duration <= 58) {
-      box.className = 'meta-box meta-ok';
-      box.textContent = '✓ Judul & narasi aman dari kata pemicu moderasi Meta dan durasi di bawah 1 menit.';
-    } else {
-      box.className = 'meta-box meta-warn';
-      const lines = d.issues.map(x => `• "${x.found}" → saran: ${x.suggestion}`);
-      if (d.est_duration > 58) lines.push(`• Perkiraan durasi ~${d.est_duration}s mendekati/melebihi batas 60 detik!`);
-      box.innerHTML = '<b>⚠ Peringatan Meta / Durasi:</b><br>' + lines.join('<br>');
-    }
-  }, 200);
-}
-
-async function softenMeta() {
-  const res = await fetch('/api/soften-meta', {
-    method: 'POST', headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({
-      title: document.getElementById('titleIn').value,
-      narration: document.getElementById('narrationIn').value,
-    }),
-  });
-  const d = await res.json();
-  document.getElementById('titleIn').value = d.title.toUpperCase();
-  document.getElementById('narrationIn').value = d.narration;
-  updateLivePreview();
-  checkMetaLive();
-}
-
 async function startRender(autoCleanup) {
-  const title = document.getElementById('titleIn').value.trim().toUpperCase();
-  const narration = document.getElementById('narrationIn').value.trim();
-  if (!title || !narration) return alert('Isi Judul Banner dan Narasi terlebih dahulu.');
+  const validCards = cards.filter(c => c.text.trim()).map(c => ({ text: c.text.trim().toUpperCase(), dur: parseFloat(c.dur) || 6.0 }));
+  if (!validCards.length) return alert('Isi minimal 1 kartu teks.');
   if (!clips.length) autoFillClips();
   if (!clips.length) return alert('Tambahkan minimal 1 klip video/foto dari bahan/.');
 
@@ -602,18 +598,14 @@ async function startRender(autoCleanup) {
   const hasCensor = clips.some(c => c.censors && c.censors.length > 0);
   const cfg = {
     slug,
-    label: (document.getElementById('labelIn').value.trim() || 'PERISTIWA').toUpperCase(),
-    title_banner: title,
-    banner_duration: 5.1,
+    source: (document.getElementById('sourceIn').value.trim() || 'SUMBER: WARGA').toUpperCase(),
     footer_asset: 'repostium_footer_ringkas_kuning.png',
     censor_notice: hasCensor ? 'Sebagian visual & identitas disensor demi privasi dan kenyamanan' : '',
-    bgm_volume: 0.22,
-    voice: { name: 'id-ID-ArdiNeural', rate: '-5%', pitch: '-6Hz', lead_delay_ms: 350, tail_pad_s: 1.2 },
-    narration,
+    cards: validCards,
     clips,
     metadata: {
-      youtube_title: (document.getElementById('ytTitleIn').value.trim() || title).slice(0, 70),
-      facebook_caption: narration,
+      youtube_title: (document.getElementById('ytTitleIn').value.trim() || validCards[0].text).slice(0, 70),
+      facebook_caption: validCards.map(c => c.text).join('\n\n'),
       hashtags: document.getElementById('tagsIn').value.trim(),
       pinned_comment: document.getElementById('pinIn').value.trim(),
     },
@@ -659,9 +651,9 @@ async function runCleanup() {
   redrawCanvas(); renderClipsList(); loadBahan();
 }
 
+renderCardsEditor();
 loadBahan();
 renderClipsList();
-updateLivePreview();
 </script>
 </body>
 </html>
@@ -670,7 +662,7 @@ updateLivePreview();
 
 class StudioHandler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
-        pass  # Keep terminal clean
+        pass
 
     def _send_json(self, obj, code=200):
         raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
@@ -750,8 +742,7 @@ class StudioHandler(BaseHTTPRequestHandler):
         if path == "/api/check-meta":
             data = self._read_json()
             combined = f"{data.get('title', '')} {data.get('narration', '')}"
-            wc, est = estimate_duration_s(data.get("narration", ""))
-            self._send_json({"issues": check_meta_safety(combined), "word_count": wc, "est_duration": est})
+            self._send_json({"issues": check_meta_safety(combined)})
             return
 
         if path == "/api/soften-meta":

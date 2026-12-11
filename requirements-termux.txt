@@ -1,4 +1,3 @@
 # Dependensi Python untuk Termux (Android)
-# Catatan: numpy & Pillow di-install via paket native Termux:
-#   pkg install -y python ffmpeg python-numpy python-pillow
-edge-tts>=6.1.12
+# Semua sudah tersedia via paket native Termux (tanpa pip!):
+#   pkg install -y python ffmpeg python-numpy python-pillow git

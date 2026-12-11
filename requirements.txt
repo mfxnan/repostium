@@ -1,8 +1,7 @@
-# Dependensi inti (jalan di Windows/macOS/Linux & ringan tanpa SciPy/Playwright wajib)
-edge-tts>=6.1.12
+# Dependensi inti (ringan, jalan di Windows/macOS/Linux & 100% offline-ready)
 numpy>=1.26.0
 Pillow>=10.0.0
 
-# Opsional di desktop (otomatis mempercepat frame decoding; tanpa ini otomatis fallback ke FFmpeg + Pillow)
+# Opsional di desktop (otomatis mempercepat frame decoding; tanpa ini otomatis pakai FFmpeg + Pillow)
 opencv-python-headless>=4.9.0
 playwright>=1.45.0

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Render Repostium Media 1080x1920 30fps video from a JSON clip plan with keyframed censoring,
-smooth crossfades, official Title Banner (0-5s), Footer Ringkas Kuning, ASS subtitles, and QC sheet.
+"""Render Repostium Media 1080x1920 30fps video — NO voiceover, ORIGINAL clip audio preserved,
+static yellow ornament textbox (with SOURCE label in dark tab) cycling through timed caption cards
+above the slim yellow footer, with keyframed visual censoring and single-pass H.264 encoding.
 
-Supports both desktop (OpenCV) and Termux/Android (native FFmpeg + Pillow + NumPy) with identical quality.
+Works natively on desktop (OpenCV/Pillow) AND Termux/Android (FFmpeg + Pillow + NumPy).
 """
 import argparse
 import json
@@ -10,12 +11,14 @@ import subprocess
 import sys
 from pathlib import Path
 import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPTS_DIR.parent
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 from media_backend import (
+    IMAGE_EXTS,
     apply_censor_rgb,
     blend_rgb,
     fill_resize_rgb,
@@ -27,23 +30,149 @@ from media_backend import (
 
 W, H, FPS = 1080, 1920, 30
 XFADE = 0.30
+CARD_XFADE = 0.25
 
 _yy = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None]
-_top_v = np.clip(_yy / 0.16, 0.0, 1.0) * 0.32 + 0.68
-_bot_v = np.clip((1.0 - _yy) / 0.28, 0.0, 1.0) * 0.38 + 0.62
+_top_v = np.clip(_yy / 0.14, 0.0, 1.0) * 0.30 + 0.70
+_bot_v = np.clip((1.0 - _yy) / 0.28, 0.0, 1.0) * 0.35 + 0.65
 VIGNETTE = np.minimum(_top_v, _bot_v)[:, :, None]
 
 
-def escape_ffmpeg_filter_path(p: Path) -> str:
-    """Escape path safely for FFmpeg filter options across Linux/macOS/Windows/Termux."""
-    s = str(p.resolve()).replace("\\", "/")
-    s = s.replace(":", r"\:").replace("'", r"\'")
-    return s
+def _has_audio_stream(path: Path) -> bool:
+    if path.suffix.lower() in IMAGE_EXTS:
+        return False
+    out = subprocess.check_output([
+        "ffprobe", "-v", "error", "-select_streams", "a",
+        "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(path),
+    ]).decode("utf-8").strip()
+    return bool(out)
+
+
+def _atempo_chain(speed: float) -> str:
+    """Build valid FFmpeg atempo filter chain for any positive playback speed ratio."""
+    parts = []
+    s = max(0.25, min(4.0, speed))
+    while s < 0.5:
+        parts.append("atempo=0.5")
+        s /= 0.5
+    while s > 2.0:
+        parts.append("atempo=2.0")
+        s /= 2.0
+    parts.append(f"atempo={s:.4f}")
+    return ",".join(parts)
+
+
+def build_original_audio(plan: list[dict], base_dir: Path, tmp_dir: Path, out_m4a: Path) -> float:
+    """Extract and join original clip audio tracks with smooth 0.30s acrossfade & loudnorm."""
+    clip_wavs = []
+    for idx, item in enumerate(plan):
+        src = Path(item["src"])
+        if not src.is_absolute():
+            src = (base_dir / src).resolve()
+        dur = float(item["dur"])
+        t0 = float(item.get("t0", 0.0))
+        t1 = float(item.get("t1", t0 + dur))
+        span = max(0.1, t1 - t0)
+        wav = tmp_dir / f"aud_{idx:02d}.wav"
+
+        if item.get("mute_audio", False) or not _has_audio_stream(src):
+            subprocess.run([
+                "ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
+                "-t", f"{dur:.3f}", "-ar", "48000", "-ac", "2", str(wav),
+            ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            speed = span / dur  # 1.0 when dur == t1 - t0 (natural original audio!)
+            af_parts = ["aresample=48000"]
+            if abs(speed - 1.0) > 0.03:
+                af_parts.append(_atempo_chain(speed))
+            af_parts.append(f"atrim=0:{dur:.3f}")
+            af_parts.append("asetpts=PTS-STARTPTS")
+            af_parts.append("apad")
+            subprocess.run([
+                "ffmpeg", "-y",
+                "-ss", f"{max(0.0, t0):.3f}", "-t", f"{span + 0.15:.3f}",
+                "-i", str(src),
+                "-vn", "-af", ",".join(af_parts),
+                "-t", f"{dur:.3f}", "-ar", "48000", "-ac", "2", str(wav),
+            ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        clip_wavs.append(wav)
+
+    # Chain acrossfade=d=XFADE across all clips so audio matches video transitions cleanly
+    if len(clip_wavs) == 1:
+        subprocess.run([
+            "ffmpeg", "-y", "-i", str(clip_wavs[0]),
+            "-af", "highpass=f=60,loudnorm=I=-15:TP=-1.5:LRA=9,afade=t=in:st=0:d=0.20",
+            "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", str(out_m4a),
+        ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        inputs = []
+        for w in clip_wavs:
+            inputs += ["-i", str(w)]
+        filters = []
+        cur = "[0:a]"
+        for i in range(1, len(clip_wavs)):
+            nxt = f"[{i}:a]"
+            out_lbl = f"[a{i}]"
+            filters.append(f"{cur}{nxt}acrossfade=d={XFADE:.2f}:c1=tri:c2=tri{out_lbl}")
+            cur = out_lbl
+        filters.append(f"{cur}highpass=f=60,loudnorm=I=-15:TP=-1.5:LRA=9,afade=t=in:st=0:d=0.20[aout]")
+        subprocess.run([
+            "ffmpeg", "-y", *inputs,
+            "-filter_complex", ";".join(filters),
+            "-map", "[aout]",
+            "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", str(out_m4a),
+        ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    return float(subprocess.check_output([
+        "ffprobe", "-v", "error", "-show_entries", "format=duration",
+        "-of", "default=noprint_wrappers=1:nokey=1", str(out_m4a),
+    ]).decode().strip())
+
+
+def _rgba_to_precomp(img: Image.Image) -> tuple[np.ndarray, np.ndarray]:
+    """Convert 1080x1920 RGBA PIL image to (rgb_f32, alpha_f32_3ch) for fast compositing."""
+    arr = np.asarray(img.convert("RGBA"), dtype=np.float32)
+    rgb = arr[:, :, :3]
+    alpha = arr[:, :, 3:4] / 255.0
+    return rgb, alpha
+
+
+def _make_notice_overlay(text: str) -> tuple[np.ndarray, np.ndarray] | None:
+    if not text.strip():
+        return None
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    dr = ImageDraw.Draw(img)
+    font_path = REPO_ROOT / "assets" / "fonts" / "NotoSans-Bold.ttf"
+    try:
+        font = ImageFont.truetype(str(font_path), 24) if font_path.exists() else ImageFont.load_default()
+    except Exception:
+        font = ImageFont.load_default()
+    bbox = dr.textbbox((0, 0), text, font=font)
+    tw = bbox[2] - bbox[0]
+    x = (W - tw) / 2.0
+    y = 148
+    # Subtle dark outline + translucent white text (no heavy box)
+    for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (2, 2)):
+        dr.text((x + dx, y + dy), text, font=font, fill=(0, 0, 0, 150))
+    dr.text((x, y), text, font=font, fill=(255, 255, 255, 205))
+    return _rgba_to_precomp(img)
+
+
+def _composite_overlay(base_rgb: np.ndarray, ov_rgb: np.ndarray, ov_alpha: np.ndarray,
+                       opacity: float = 1.0, y_slice: slice = slice(None)) -> np.ndarray:
+    """Fast ROI alpha-composite over base_rgb in-place."""
+    if opacity <= 0.0:
+        return base_rgb
+    a = ov_alpha[y_slice] * opacity
+    sub = base_rgb[y_slice].astype(np.float32)
+    blended = sub * (1.0 - a) + ov_rgb[y_slice] * a
+    base_rgb[y_slice] = blended.astype(np.uint8)
+    return base_rgb
 
 
 def color_grade(frame: np.ndarray) -> np.ndarray:
     f = frame.astype(np.float32)
-    f = np.clip((f - 128.0) * 1.07 + 131.0, 0, 255)
+    f = np.clip((f - 128.0) * 1.06 + 130.5, 0, 255)
     f *= VIGNETTE
     return f.astype(np.uint8)
 
@@ -65,7 +194,7 @@ def interp_box(keyframes, u: float):
 
 
 def render_clip(src_path: Path, t_start: float, t_end: float, out_dur: float,
-                censors=None, zoom_range=(1.00, 1.045)):
+                censors=None, zoom_range=(1.00, 1.03)):
     """Yield processed 1080x1920 RGB uint8 frames one-by-one."""
     src_frames = read_clip_frames_rgb(src_path, t_start, t_end, target_fps=FPS)
     n_out = int(round(out_dur * FPS))
@@ -90,63 +219,145 @@ def render_clip(src_path: Path, t_start: float, t_end: float, out_dur: float,
         yield i, n_out, fr
 
 
-def build_qc_sheet(video_path: Path, out_jpg: Path):
+def build_qc_sheet(video_path: Path, out_jpg: Path, card_midpoints: list[float] | None = None):
     _, _, dur = probe_video_meta(video_path)
     dur = max(2.0, dur)
-    times = [min(1.5, dur * 0.05)] + list(np.linspace(min(6.0, dur * 0.15), max(6.5, dur - 1.5), 11))
-    save_contact_sheet(video_path, out_jpg, times, tile_size=(270, 480), cols=4, draw_grid=False)
+    # Inspect midpoints of every caption card + evenly spaced points (total 12 frames)
+    pts = list(card_midpoints or [])
+    if len(pts) < 12:
+        extra = list(np.linspace(min(1.2, dur * 0.05), max(1.5, dur - 0.8), 12 - len(pts)))
+        pts = sorted(set(round(min(dur - 0.2, max(0.2, x)), 2) for x in (pts + extra)))[:12]
+    else:
+        pts = pts[:12]
+    save_contact_sheet(video_path, out_jpg, pts, tile_size=(270, 480), cols=4, draw_grid=False)
     print(f"Wrote QC sheet: {out_jpg}", flush=True)
 
 
 def render_project_video(
-    clips: list,
+    clips: list[dict],
+    card_pngs: list[tuple[Path, float]],
     base_dir: Path,
-    title_png: Path,
     footer_png: Path,
-    subs_ass: Path,
-    audio_m4a: Path,
+    censor_notice: str,
     tmp_dir: Path,
     hasil_dir: Path,
     out_name: str,
-    banner_duration: float = 5.10,
-    target_duration: float = None,
 ) -> tuple[Path, Path]:
+    """Single-pass render preserving original clip audio + static cycling textbox + footer."""
     tmp_dir = Path(tmp_dir)
     hasil_dir = Path(hasil_dir)
     tmp_dir.mkdir(parents=True, exist_ok=True)
     hasil_dir.mkdir(parents=True, exist_ok=True)
-    base_mp4 = tmp_dir / "video_base.mp4"
+    audio_m4a = tmp_dir / "original_audio.m4a"
     qc_jpg = tmp_dir / "qc_contact_sheet.jpg"
     final_mp4 = hasil_dir / out_name
 
-    # Auto-fit clip durations cleanly to target audio duration if provided
-    plan = [dict(c) for c in clips]
+    # Normalize clip durations (default = natural 1.0x t1 - t0 so original audio stays natural!)
+    plan = []
+    for c in clips:
+        item = dict(c)
+        t0 = float(item.get("t0", 0.0))
+        if "dur" not in item:
+            t1 = float(item.get("t1", t0 + 5.0))
+            item["dur"] = max(1.0, round(t1 - t0, 2))
+        if "t1" not in item:
+            item["t1"] = round(t0 + float(item["dur"]), 2)
+        plan.append(item)
+
+    # Cap total timeline strictly <= 58.5s (Meta/Shorts < 1 minute safety)
     xfade_total = XFADE * max(0, len(plan) - 1)
-    raw_total = sum(float(c["dur"]) for c in plan) - xfade_total
-    if target_duration and abs(raw_total - target_duration) > 0.25:
-        scale = (target_duration + xfade_total) / max(1.0, sum(float(c["dur"]) for c in plan))
+    total_dur = sum(float(c["dur"]) for c in plan) - xfade_total
+    if total_dur > 58.5:
+        scale = (58.0 + xfade_total) / sum(float(c["dur"]) for c in plan)
         for c in plan:
             c["dur"] = max(1.0, round(float(c["dur"]) * scale, 2))
+            c["t1"] = round(float(c["t0"]) + float(c["dur"]), 2)
+        total_dur = sum(float(c["dur"]) for c in plan) - xfade_total
 
-    # On Termux/mobile CPUs, veryfast keeps identical CRF 19 visual quality while encoding ~2x faster & cooler
+    print(f"Building original clip audio track ({total_dur:.2f}s)...", flush=True)
+    build_original_audio(plan, base_dir, tmp_dir, audio_m4a)
+
+    # Build card schedule stretched cleanly to cover [0.0 .. total_dur]
+    raw_card_sum = sum(max(1.0, float(d)) for _, d in card_pngs)
+    card_scale = total_dur / max(1e-6, raw_card_sum)
+    card_schedule = []
+    t_cur = 0.0
+    for idx, (png_path, c_dur) in enumerate(card_pngs):
+        seg_d = max(1.0, float(c_dur)) * card_scale
+        st = t_cur
+        en = total_dur if idx == len(card_pngs) - 1 else (t_cur + seg_d)
+        rgb, alpha = _rgba_to_precomp(Image.open(png_path))
+        card_schedule.append({"start": st, "end": en, "rgb": rgb, "alpha": alpha})
+        t_cur = en
+
+    ftr_rgb, ftr_alpha = _rgba_to_precomp(Image.open(footer_png))
+    notice_ov = _make_notice_overlay(censor_notice)
+
+    # Pre-sliced vertical ROIs for ultra-fast NumPy compositing
+    BOX_SLICE = slice(1270, 1800)   # Yellow ornament textbox + drop shadow
+    FTR_SLICE = slice(1720, 1920)   # Slim yellow footer + drop shadow
+    TOP_SLICE = slice(120, 210)     # Subtle top censor notice
+
     x264_preset = "veryfast" if is_termux() else "fast"
     xfade_frames = int(round(XFADE * FPS))
 
-    cmd_base = [
+    # Single-pass FFmpeg: pipes raw RGB video frames + mixes original_audio.m4a directly into final MP4!
+    cmd_final = [
         "ffmpeg", "-y",
         "-f", "rawvideo", "-vcodec", "rawvideo",
         "-s", f"{W}x{H}", "-pix_fmt", "rgb24", "-r", str(FPS),
         "-i", "-",
-        "-c:v", "libx264", "-preset", x264_preset, "-crf", "17",
-        "-pix_fmt", "yuv420p",
-        str(base_mp4),
+        "-i", str(audio_m4a),
+        "-map", "0:v", "-map", "1:a",
+        "-c:v", "libx264", "-profile:v", "high", "-level", "4.1",
+        "-preset", x264_preset, "-crf", "19", "-pix_fmt", "yuv420p",
+        "-c:a", "copy",
+        "-movflags", "+faststart",
+        "-shortest",
+        str(final_mp4),
     ]
-    proc = subprocess.Popen(cmd_base, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    proc = subprocess.Popen(cmd_final, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
     prev_tail = None
-    total_written = 0
+    frame_idx = 0
     fi = int(0.25 * FPS)
-    fo = int(0.60 * FPS)
+    fo = int(0.50 * FPS)
+    est_total_frames = int(round(total_dur * FPS))
+
+    def stamp_overlays(fr: np.ndarray, f_num: int) -> np.ndarray:
+        t = f_num / FPS
+        # Global fade-in / fade-out opacity for UI
+        ui_op = 1.0
+        if f_num < fi:
+            ui_op = f_num / max(1, fi)
+        elif f_num > est_total_frames - fo:
+            ui_op = max(0.0, (est_total_frames - f_num) / max(1, fo))
+
+        # 1. Subtle top censor notice
+        if notice_ov is not None and 0.4 <= t <= max(1.0, total_dur - 0.6):
+            _composite_overlay(fr, notice_ov[0], notice_ov[1], opacity=ui_op, y_slice=TOP_SLICE)
+
+        # 2. Static yellow ornament textbox with smooth 0.25s crossfade between caption cards
+        active_idx = len(card_schedule) - 1
+        for ci, c in enumerate(card_schedule):
+            if c["start"] <= t < c["end"]:
+                active_idx = ci
+                break
+        cur_c = card_schedule[active_idx]
+        if active_idx + 1 < len(card_schedule) and (cur_c["end"] - t) < CARD_XFADE:
+            nxt_c = card_schedule[active_idx + 1]
+            mix = 1.0 - (cur_c["end"] - t) / CARD_XFADE
+            # Blend card RGBA directly -> yellow box stays 100% solid rock-steady, only text smoothly morphs!
+            blended_rgb = cur_c["rgb"][BOX_SLICE] * (1.0 - mix) + nxt_c["rgb"][BOX_SLICE] * mix
+            blended_a = (cur_c["alpha"][BOX_SLICE] * (1.0 - mix) + nxt_c["alpha"][BOX_SLICE] * mix) * ui_op
+            sub = fr[BOX_SLICE].astype(np.float32)
+            fr[BOX_SLICE] = (sub * (1.0 - blended_a) + blended_rgb * blended_a).astype(np.uint8)
+        else:
+            _composite_overlay(fr, cur_c["rgb"], cur_c["alpha"], opacity=ui_op, y_slice=BOX_SLICE)
+
+        # 3. Slim yellow footer (@repostium.id)
+        _composite_overlay(fr, ftr_rgb, ftr_alpha, opacity=ui_op, y_slice=FTR_SLICE)
+        return fr
 
     for idx, item in enumerate(plan):
         src = Path(item["src"])
@@ -160,10 +371,10 @@ def render_project_video(
         for i, n_out, fr in render_clip(
             src,
             float(item.get("t0", 0.0)),
-            float(item.get("t1", 3.0)),
+            float(item.get("t1", float(item.get("t0", 0.0)) + float(item["dur"]))),
             float(item["dur"]),
             censors=item.get("censors", []),
-            zoom_range=tuple(item.get("zoom", [1.00, 1.045])),
+            zoom_range=tuple(item.get("zoom", [1.00, 1.03])),
         ):
             if is_first and i < fi:
                 fr = (fr.astype(np.float32) * (i / max(1, fi))).astype(np.uint8)
@@ -174,87 +385,47 @@ def render_project_video(
             if prev_tail is not None and i < xfade_frames:
                 alpha = (i + 1) / (xfade_frames + 1)
                 blended = blend_rgb(prev_tail[i], fr, alpha)
+                blended = stamp_overlays(blended, frame_idx)
                 proc.stdin.write(blended.tobytes())
-                total_written += 1
+                frame_idx += 1
             elif not is_last and i >= n_out - xfade_frames:
                 next_tail.append(fr)
             else:
+                fr = stamp_overlays(fr, frame_idx)
                 proc.stdin.write(fr.tobytes())
-                total_written += 1
+                frame_idx += 1
 
         prev_tail = next_tail if not is_last else None
 
     proc.stdin.close()
     if proc.wait() != 0:
-        raise RuntimeError("Base video encoding failed.")
+        raise RuntimeError("Final video encoding failed.")
 
-    base_dur = total_written / FPS
-    fade_out_start = max(0.0, base_dur - 0.60)
-    ttl_fade_st = max(0.5, banner_duration - 0.35)
-    ass_escaped = escape_ffmpeg_filter_path(subs_ass)
-    fonts_dir = REPO_ROOT / "assets" / "fonts"
-    ass_filter = (
-        f"ass=filename='{ass_escaped}':fontsdir='{escape_ffmpeg_filter_path(fonts_dir)}'"
-        if fonts_dir.exists()
-        else f"ass='{ass_escaped}'"
-    )
-
-    filter_complex = (
-        f"[1:v]format=rgba,fade=t=in:st=0:d=0.25:alpha=1,fade=t=out:st={fade_out_start:.2f}:d=0.60:alpha=1[ftr];"
-        f"[2:v]format=rgba,fade=t=in:st=0:d=0.25:alpha=1,fade=t=out:st={ttl_fade_st:.2f}:d=0.35:alpha=1[ttl];"
-        f"[0:v][ftr]overlay=0:0:shortest=1[v1];"
-        f"[v1][ttl]overlay=0:0:enable='between(t,0,{banner_duration + 0.05:.2f})'[v2];"
-        f"[v2]{ass_filter}[vout]"
-    )
-
-    subprocess.run([
-        "ffmpeg", "-y",
-        "-i", str(base_mp4),
-        "-loop", "1", "-t", f"{base_dur:.2f}", "-i", str(footer_png),
-        "-loop", "1", "-t", f"{banner_duration + 0.15:.2f}", "-i", str(title_png),
-        "-i", str(audio_m4a),
-        "-filter_complex", filter_complex,
-        "-map", "[vout]", "-map", "3:a",
-        "-c:v", "libx264", "-profile:v", "high", "-level", "4.1",
-        "-preset", x264_preset, "-crf", "19", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
-        "-movflags", "+faststart",
-        "-shortest",
-        str(final_mp4),
-    ], check=True)
-
-    build_qc_sheet(final_mp4, qc_jpg)
-    print(f"SUCCESS: {final_mp4}", flush=True)
+    card_mids = [(c["start"] + c["end"]) * 0.5 for c in card_schedule]
+    build_qc_sheet(final_mp4, qc_jpg, card_midpoints=card_mids)
+    print(f"SUCCESS: {final_mp4} ({frame_idx / FPS:.2f}s)", flush=True)
     return final_mp4, qc_jpg
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description="Render Repostium video from clips JSON.")
+    ap = argparse.ArgumentParser(description="Render no-voiceover Repostium video with original audio and cycling textbox cards.")
     ap.add_argument("--config", required=True)
-    ap.add_argument("--title-png", required=True)
+    ap.add_argument("--cards-dir", required=True)
     ap.add_argument("--footer-png", required=True)
-    ap.add_argument("--subs-ass", required=True)
-    ap.add_argument("--audio", required=True)
     ap.add_argument("--tmp-dir", default="tmp")
     ap.add_argument("--hasil-dir", default="hasil")
     args = ap.parse_args()
 
     cfg = json.loads(Path(args.config).read_text(encoding="utf-8"))
-    audio_dur = float(subprocess.check_output([
-        "ffprobe", "-v", "error", "-show_entries", "format=duration",
-        "-of", "default=noprint_wrappers=1:nokey=1", args.audio,
-    ]).decode().strip())
-
+    cdir = Path(args.cards_dir)
+    card_pngs = [(cdir / f"card_{i+1:02d}.png", float(c.get("dur", 6.0))) for i, c in enumerate(cfg["cards"])]
     render_project_video(
         clips=cfg["clips"],
+        card_pngs=card_pngs,
         base_dir=Path.cwd(),
-        title_png=Path(args.title_png),
         footer_png=Path(args.footer_png),
-        subs_ass=Path(args.subs_ass),
-        audio_m4a=Path(args.audio),
+        censor_notice=cfg.get("censor_notice", ""),
         tmp_dir=Path(args.tmp_dir),
         hasil_dir=Path(args.hasil_dir),
         out_name=f"repostium_{cfg.get('slug', 'video')}_final.mp4",
-        banner_duration=float(cfg.get("banner_duration", 5.10)),
-        target_duration=audio_dur,
     )
