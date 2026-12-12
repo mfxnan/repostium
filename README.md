@@ -5,7 +5,7 @@ Pipeline & studio **interaktif** untuk produksi video berita vertikal (`1080×19
 ## Format Visual & Audio Resmi
 - **1 Template Gabungan Asli Tanpa Buat Ulang:**
   - Memakai langsung file PNG gabungan resmi **`assets/repostium_textbox.png`** (textbox kuning ornamen + tab sumber gelap kosong + footer `@repostium.id` sudah jadi 1 file; acuan visual di `assets/contoh_penggunaan.png`), lalu hanya diisi teks sumber & keterangannya via `assets/render_judul.py`.
-- **Audio Asli Video Bawaan Utuh:** Tidak menggunakan voiceover/TTS — suara lapangan asli dari klip video dipertahankan natural (`1.0x`, disambung halus dengan `acrossfade`, `loudnorm`, dan `afade`).
+- **Audio Asli Utuh + Backsound Identitas Repostium (Opsional):** Tidak menggunakan voiceover/TTS — suara lapangan asli dari klip video dipertahankan natural (`1.0x`, `acrossfade`, `loudnorm`, `afade`), dan bisa dipadukan secara halus dengan 5 **backsound identitas bebas hak cipta** di `assets/sounds/` (**Berita**, **Kriminal**, **Sedih**, **Bahagia**, **Lucu**) hasil sintesis lokal `scripts/generate_bgm.py`.
 - **Teks Rata Tengah Berganti-Ganti & Input Timestamp (`00–05 DETIK`):**
   - **Tab label gelap di kiri atas** menampilkan sumber format **`SC/<akun>`** (otomatis terdeteksi dari naskah via `scripts/parse_script.py`, contoh: `SC/srirahmaw`, `SC/kosmetikfanny88`, `SC/warga`).
   - **5 detik pertama (`00–05 DETIK`):** Judul berita utama (terkunci 5 detik).

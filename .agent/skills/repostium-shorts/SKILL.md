@@ -9,7 +9,7 @@ Ikuti seluruh aturan dan alur kerja pada `AGENTS.md`, `docs/brand-repostium.md`,
 ## Konsep Format & Folder
 - **1 Template Gabungan Asli Tanpa Buat Ulang:**
   - WAJIB gunakan langsung **`assets/repostium_textbox.png`** (textbox kuning + tab sumber kosong + footer `@repostium.id` sudah jadi 1 file; acuan visual di `assets/contoh_penggunaan.png`), lalu hanya isi teks sumber & keterangannya via `assets/render_judul.py`.
-- **Audio:** TANPA voiceover; audio asli video bawaan utuh (`1.0x`, `acrossfade`, `loudnorm`, `afade`).
+- **Audio:** TANPA voiceover; audio asli video bawaan utuh (`1.0x`, `acrossfade`, `loudnorm`, `afade`), dengan opsi memadukan secara halus backsound identitas Repostium bebas hak cipta (`bgm.mood`: `berita`, `kriminal`, `sedih`, `bahagia`, `lucu` dari `assets/sounds/` / `scripts/generate_bgm.py`).
 - **Teks Rata Tengah & Input Timestamp (`00–05 DETIK`):** Tab gelap kosong diisi sumber singkat format **`SC/<akun>`** (`SC/srirahmaw`, `SC/warga`); **Kartu #1 (`00–05 detik`)** terkunci untuk Judul, **Kartu #2..N** berganti halus tanpa bayangan untuk keterangan (otomatis di-parse via `scripts/parse_script.py`).
 - **Naskah Beda Sudut Pandang & Konteks Baru (Pedoman Konten Asli Meta):** Tanpa merombak template kartu, isi Kartu #2..N **wajib memberi sudut pandang/nilai tambah yang pas dengan jenis videonya** (`05–15s` fakta inti 1–2 kartu → `15–50s` sudut pandang baru: analisis/opini editorial, konteks latar belakang, pro-kontra publik, dampak sehari-hari, atau edukasi bila relevan → `50–60s` refleksi/CTA), **bukan** sekadar mendeskripsikan apa yang terlihat di layar. Potong multi-klip dan bersihkan 100% watermark pihak ketiga.
 - **`bahan/`** → bahan mentah (otomatis dibersihkan setelah lulus QC)

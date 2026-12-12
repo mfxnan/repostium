@@ -18,6 +18,7 @@ tmp/*
 *.wav
 *.mp3
 *.m4a
+!assets/sounds/*.m4a
 *.mp4
 *.mov
 *.mkv

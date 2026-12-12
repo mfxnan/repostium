@@ -133,6 +133,54 @@ def build_original_audio(plan: list[dict], base_dir: Path, tmp_dir: Path, out_m4
     ]).decode().strip())
 
 
+def resolve_bgm_source(bgm_mood: str = "none", bgm_src: str = "", base_dir: Path = REPO_ROOT, tmp_dir: Path | None = None, dur: float = 65.0) -> Path | None:
+    """Resolve Repostium mood backsound or custom audio file path."""
+    if bgm_src:
+        p = Path(bgm_src)
+        if not p.is_absolute():
+            p = (base_dir / p).resolve()
+        if p.exists():
+            return p
+    mood = (bgm_mood or "none").strip().lower()
+    if not mood or mood == "none":
+        return None
+    preset = REPO_ROOT / "assets" / "sounds" / f"repostium_{mood}.m4a"
+    if preset.exists():
+        return preset
+    try:
+        from generate_bgm import BUILDERS, generate_mood_audio
+        if mood in BUILDERS:
+            out_dir = tmp_dir if tmp_dir else (REPO_ROOT / "assets" / "sounds")
+            return generate_mood_audio(mood, out_dir / f"repostium_{mood}.m4a", dur=max(65.0, dur + 2.0))
+    except Exception as exc:
+        print(f"Warning: gagal membuat backsound '{mood}': {exc}", flush=True)
+    return None
+
+
+def mix_original_with_bgm(orig_m4a: Path, bgm_path: Path, out_m4a: Path, orig_dur: float, bgm_volume: float = 0.22) -> float:
+    """Blend subtle Repostium mood backsound beneath original clip audio without drowning field sound."""
+    vol = max(0.02, min(1.0, float(bgm_volume)))
+    fade_st = max(0.2, orig_dur - 0.80)
+    fc = (
+        f"[0:a]aformat=sample_rates=48000:channel_layouts=stereo[orig];"
+        f"[1:a]aformat=sample_rates=48000:channel_layouts=stereo,"
+        f"aloop=loop=-1:size=3200000,atrim=0:{orig_dur:.3f},asetpts=PTS-STARTPTS,"
+        f"afade=t=in:st=0:d=0.30,afade=t=out:st={fade_st:.2f}:d=0.80,"
+        f"volume={vol:.3f}[bgm];"
+        f"[orig][bgm]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,"
+        f"alimiter=limit=0.92:attack=5:release=60[aout]"
+    )
+    subprocess.run([
+        "ffmpeg", "-y", "-i", str(orig_m4a), "-i", str(bgm_path),
+        "-filter_complex", fc, "-map", "[aout]",
+        "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", str(out_m4a),
+    ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return float(subprocess.check_output([
+        "ffprobe", "-v", "error", "-show_entries", "format=duration",
+        "-of", "default=noprint_wrappers=1:nokey=1", str(out_m4a),
+    ]).decode().strip())
+
+
 def _rgba_to_precomp(img: Image.Image) -> tuple[np.ndarray, np.ndarray]:
     """Convert 1080x1920 RGBA PIL image to (rgb_f32, alpha_f32_3ch) for fast compositing."""
     arr = np.asarray(img.convert("RGBA"), dtype=np.float32)
@@ -246,13 +294,17 @@ def render_project_video(
     hasil_dir: Path,
     out_name: str,
     template_png: Path | None = None,
+    bgm_mood: str = "none",
+    bgm_volume: float = 0.22,
+    bgm_src: str = "",
 ) -> tuple[Path, Path]:
-    """Single-pass render preserving original clip audio + unified static textbox/footer template."""
+    """Single-pass render preserving original clip audio (+ optional subtle Repostium mood BGM) + unified static textbox/footer template."""
     tmp_dir = Path(tmp_dir)
     hasil_dir = Path(hasil_dir)
     tmp_dir.mkdir(parents=True, exist_ok=True)
     hasil_dir.mkdir(parents=True, exist_ok=True)
-    audio_m4a = tmp_dir / "original_audio.m4a"
+    audio_orig_m4a = tmp_dir / "original_audio.m4a"
+    audio_m4a = tmp_dir / "final_audio.m4a"
     qc_jpg = tmp_dir / "qc_contact_sheet.jpg"
     final_mp4 = hasil_dir / out_name
 
@@ -279,7 +331,13 @@ def render_project_video(
         total_dur = sum(float(c["dur"]) for c in plan) - xfade_total
 
     print(f"Building original clip audio track ({total_dur:.2f}s)...", flush=True)
-    build_original_audio(plan, base_dir, tmp_dir, audio_m4a)
+    orig_dur = build_original_audio(plan, base_dir, tmp_dir, audio_orig_m4a)
+    bgm_path = resolve_bgm_source(bgm_mood=bgm_mood, bgm_src=bgm_src, base_dir=base_dir, tmp_dir=tmp_dir, dur=orig_dur)
+    if bgm_path is not None and float(bgm_volume) > 0.005:
+        print(f"Mixing Repostium backsound '{bgm_path.stem}' (volume {float(bgm_volume)*100:.0f}%)...", flush=True)
+        mix_original_with_bgm(audio_orig_m4a, bgm_path, audio_m4a, orig_dur=orig_dur, bgm_volume=float(bgm_volume))
+    else:
+        audio_m4a = audio_orig_m4a
 
     # Card schedule: keep Card #1 (Judul) locked to its exact first 5 seconds (00-05s)
     # whenever total_dur > card1_dur + 1.0, and smoothly adapt Cards #2..N across the rest!
@@ -435,6 +493,13 @@ if __name__ == "__main__":
     cfg = json.loads(Path(args.config).read_text(encoding="utf-8"))
     cdir = Path(args.cards_dir)
     card_pngs = [(cdir / f"card_{i+1:02d}.png", float(c.get("dur", 5.0))) for i, c in enumerate(cfg["cards"])]
+    bgm_cfg = cfg.get("bgm", {})
+    if isinstance(bgm_cfg, str):
+        bgm_mood, bgm_vol, bgm_src = bgm_cfg, float(cfg.get("bgm_volume", 0.22)), ""
+    else:
+        bgm_mood = str(bgm_cfg.get("mood", cfg.get("bgm_mood", "none")))
+        bgm_vol = float(bgm_cfg.get("volume", cfg.get("bgm_volume", 0.22)))
+        bgm_src = str(bgm_cfg.get("src", ""))
     render_project_video(
         clips=cfg["clips"],
         card_pngs=card_pngs,
@@ -444,4 +509,7 @@ if __name__ == "__main__":
         hasil_dir=Path(args.hasil_dir),
         out_name=f"repostium_{cfg.get('slug', 'video')}_final.mp4",
         template_png=Path(args.template_png),
+        bgm_mood=bgm_mood,
+        bgm_volume=bgm_vol,
+        bgm_src=bgm_src,
     )

@@ -52,10 +52,12 @@ Mengacu pada **Pedoman Konten Asli Meta** (Facebook & Instagram), video berita t
      - `50–60 DETIK` (**Refleksi / CTA Diskusi**): Pertanyaan terbuka yang mendorong komentar sehat & organik.
 2. **Sunting Multi-Klip (Jangan 1 Klip Utuh Mentah):**
    - Potong video panjang menjadi beberapa segmen/highlight yang dikurasi (`⚡ Highlight ~60s` atau manual multi-cut) dengan transisi crossfade halus `0.30s` dan durasi maksimal `< 60 detik`.
-3. **Nol Watermark Pihak Ketiga + Kredit Sumber Rapi:**
+3. **Backsound Identitas Bebas Hak Cipta (Opsional namun Disarankan):**
+   - Padukan audio asli secara halus dengan salah satu track identitas Repostium di `assets/sounds/` (`berita`, `kriminal`, `sedih`, `bahagia`, `lucu` — `bgm.volume ~0.22`) hasil sintesis lokal `scripts/generate_bgm.py` agar punya ciri khas audio + sidik audio baru tanpa risiko klaim hak cipta musik.
+4. **Nol Watermark Pihak Ketiga + Kredit Sumber Rapi:**
    - Bersihkan 100% logo/teks TikTok/IG/TV dengan sensor blur.
    - Cantumkan sumber resmi di tab gelap kiri atas format **`SC/<akun>`** (contoh: `SC/srirahmaw`, `SC/kosmetikfanny88`, `SC/warga`).
-4. **Catatan Penting Hak Cipta (Kekayaan Intelektual):**
+5. **Catatan Penting Hak Cipta (Kekayaan Intelektual):**
    - Pedoman *Original Content* terpisah dari kebijakan **Hak Cipta**. Untuk video warga (UGC), meminta izin singkat via DM/pesan tertulis tetap paling aman. Hindari memakai cuplikan stasiun TV/portal berita besar tanpa izin karena tetap berisiko terkena klaim hak cipta meskipun teks sudah edukatif.
 
 ---

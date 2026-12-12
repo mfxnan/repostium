@@ -31,9 +31,22 @@ from render_video import render_project_video
 from cleanup import cleanup_workspace
 
 
+def _parse_bgm(cfg: dict) -> tuple[str, float, str]:
+    bgm_cfg = cfg.get("bgm", {})
+    if isinstance(bgm_cfg, str):
+        return bgm_cfg.strip() or "none", float(cfg.get("bgm_volume", 0.22)), ""
+    return (
+        str(bgm_cfg.get("mood", cfg.get("bgm_mood", "none"))).strip() or "none",
+        float(bgm_cfg.get("volume", cfg.get("bgm_volume", 0.22))),
+        str(bgm_cfg.get("src", "")).strip(),
+    )
+
+
 def write_metadata(cfg: dict, out_md: Path, video_path: Path, duration: float):
     meta = cfg.get("metadata", {})
-    source = cfg.get("source", "SUMBER: WARGA")
+    source = cfg.get("source", "SC/warga")
+    bgm_mood, bgm_vol, bgm_src = _parse_bgm(cfg)
+    bgm_label = "Tanpa Backsound (Audio Asli Murni)" if (bgm_mood == "none" and not bgm_src) else f"{bgm_src or bgm_mood} ({int(round(bgm_vol * 100))}%)"
     first_card = cfg["cards"][0]["text"] if cfg.get("cards") else ""
     md = f"""# Paket Upload — Repostium Media (@repostium.id)
 
@@ -42,6 +55,7 @@ def write_metadata(cfg: dict, out_md: Path, video_path: Path, duration: float):
 - **Format:** 1080×1920 (9:16 Vertikal), 30 fps, H.264 + Audio Asli Video Bawaan (AAC 48kHz stereo)
 - **Durasi:** `{duration:.2f} detik`
 - **Label Sumber di Textbox:** `{source}`
+- **Backsound Identitas:** `{bgm_label}`
 - **Jumlah Kartu Keterangan:** `{len(cfg.get("cards", []))} kartu` (tanpa voiceover)
 
 ---
@@ -81,13 +95,14 @@ def main():
     if not cards:
         raise SystemExit("Error: project.json harus memiliki daftar 'cards' (minimal 1 kartu judul/keterangan).")
 
+    bgm_mood, bgm_vol, bgm_src = _parse_bgm(cfg)
     tmp_dir = REPO_ROOT / "tmp" / slug
     hasil_dir = Path(args.hasil_dir) if args.hasil_dir else (REPO_ROOT / "hasil")
     tmp_dir.mkdir(parents=True, exist_ok=True)
     hasil_dir.mkdir(parents=True, exist_ok=True)
 
     print(f"=== Repostium Media Pipeline (Original Audio + Unified Textbox/Footer): {slug} ===", flush=True)
-    print(f"    Label Sumber: {source_label} | Kartu Teks: {len(cards)}", flush=True)
+    print(f"    Label Sumber: {source_label} | Kartu Teks: {len(cards)} | Backsound: {bgm_src or bgm_mood}", flush=True)
 
     # 1. Fill source & centered text directly onto unified template PNG (assets/repostium_textbox.png)
     print("[1/2] Filling text onto unified Repostium template PNG...", flush=True)
@@ -105,8 +120,8 @@ def main():
         print(f"  -> Card {i:02d} ({dur:.1f}s): {info}", flush=True)
         card_pngs.append((out_png, dur))
 
-    # 2. Single-pass render: original clip audio + censored clips + unified static textbox/footer + QC
-    print("[2/2] Rendering censored 1080x1920 video with original audio into hasil/...", flush=True)
+    # 2. Single-pass render: original clip audio + optional BGM + censored clips + unified static textbox/footer + QC
+    print("[2/2] Rendering censored 1080x1920 video into hasil/...", flush=True)
     final_mp4, qc_jpg = render_project_video(
         clips=cfg["clips"],
         card_pngs=card_pngs,
@@ -116,6 +131,9 @@ def main():
         hasil_dir=hasil_dir,
         out_name=f"repostium_{slug}_final.mp4",
         template_png=tpl_path,
+        bgm_mood=bgm_mood,
+        bgm_volume=bgm_vol,
+        bgm_src=bgm_src,
     )
 
     # Verify with ffprobe

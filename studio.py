@@ -273,7 +273,19 @@ def main():
     script_target = min(59.5, sum(c["dur"] for c in cards)) if cards else 59.5
     clips = build_clips_interactive(videos, target_dur=script_target)
 
-    print("\n=== [4/5] METADATA UPLOAD (YOUTUBE SHORTS & REELS) ===")
+    print("\n=== [4/5] BACKSOUND IDENTITAS & METADATA UPLOAD (YOUTUBE SHORTS & REELS) ===")
+    print("Pilih suasana backsound identitas Repostium (halus di bawah audio asli, 100% bebas hak cipta):")
+    print("  0. Tanpa backsound (audio asli murni)")
+    print("  1. Berita   (tegas & informatif)")
+    print("  2. Kriminal (tegang & investigasi)")
+    print("  3. Sedih    (haru & empatik)")
+    print("  4. Bahagia  (positif & hangat)")
+    print("  5. Lucu     (ceria & unik)")
+    mood_map = {"0": "none", "1": "berita", "2": "kriminal", "3": "sedih", "4": "bahagia", "5": "lucu"}
+    m_choice = ask("Pilih nomor suasana backsound", "0")
+    bgm_mood = mood_map.get(m_choice.strip(), m_choice.strip().lower() if m_choice.strip().lower() in mood_map.values() else "none")
+    bgm_vol = 0.22 if bgm_mood == "none" else float(ask("Volume backsound (0.10 - 0.45, saran 0.22)", "0.22"))
+
     yt_title = ask("Judul YouTube Shorts (maks 70 karakter)", title.title()[:70])
     caption_default = "\n\n".join(c["text"].capitalize() for c in cards)
     hashtags = ask("Hashtag", "#Repostium #RepostiumMedia #BeritaTerkini #KabarDaerah")
@@ -285,6 +297,7 @@ def main():
         "slug": slug,
         "source": source,
         "textbox_template": "repostium_textbox.png",
+        "bgm": {"mood": bgm_mood, "volume": bgm_vol},
         "censor_notice": notice,
         "cards": cards,
         "clips": clips,

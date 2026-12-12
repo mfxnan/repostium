@@ -48,6 +48,7 @@ BAHAN_DIR = REPO_ROOT / "bahan"
 HASIL_DIR = REPO_ROOT / "hasil"
 TMP_DIR = REPO_ROOT / "tmp"
 PROJECTS_DIR = REPO_ROOT / "projects"
+SOUNDS_DIR = REPO_ROOT / "assets" / "sounds"
 
 JOB_LOCK = threading.Lock()
 JOB_STATE = {
@@ -183,8 +184,8 @@ HTML_UI = r"""<!DOCTYPE html>
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
   h2{font-size:13.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--yellow);margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
   label{display:block;font-size:12px;color:var(--muted);margin:9px 0 4px}
-  input,textarea{width:100%;background:#0c0f16;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;outline:none}
-  input:focus,textarea:focus{border-color:var(--yellow)}
+  input,textarea,select{width:100%;background:#0c0f16;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;outline:none}
+  input:focus,textarea:focus,select:focus{border-color:var(--yellow)}
   textarea{resize:vertical;min-height:66px;line-height:1.4}
   .row{display:flex;gap:8px;align-items:center}
   .btn{border:none;border-radius:10px;padding:8px 13px;font-weight:700;font-size:12.5px;cursor:pointer;transition:.15s}
@@ -283,7 +284,26 @@ HTML_UI = r"""<!DOCTYPE html>
     </div>
 
     <div class="card">
-      <h2>4. Metadata Upload &amp; Render ke hasil/</h2>
+      <h2>4. Backsound Identitas, Metadata &amp; Render ke hasil/</h2>
+      <div class="row" style="align-items:flex-end;flex-wrap:wrap">
+        <div style="flex:2;min-width:180px">
+          <label>Suasana Backsound Identitas Repostium (100% Bebas Hak Cipta)</label>
+          <select id="bgmMoodIn" onchange="onBgmChange()">
+            <option value="none">Tanpa Backsound (Audio Asli Murni)</option>
+            <option value="berita">📰 Berita (Tegas &amp; Informatif)</option>
+            <option value="kriminal">🚨 Kriminal (Tegang &amp; Investigasi)</option>
+            <option value="sedih">😢 Sedih (Haru &amp; Empatik)</option>
+            <option value="bahagia">😊 Bahagia (Positif &amp; Hangat)</option>
+            <option value="lucu">😄 Lucu (Ceria &amp; Unik)</option>
+          </select>
+        </div>
+        <div style="flex:1;min-width:120px">
+          <label>Volume Backsound (<span id="bgmVolVal">22</span>%)</label>
+          <input id="bgmVolIn" type="range" min="8" max="45" step="1" value="22" oninput="onBgmVolChange()">
+        </div>
+      </div>
+      <audio id="bgmPreview" controls style="display:none;width:100%;height:34px;margin-top:8px"></audio>
+
       <label>Judul YouTube Shorts (≤ 70 karakter)</label>
       <input id="ytTitleIn" placeholder="Otomatis dari Kartu #1 jika dikosongkan">
       <div class="row">
@@ -659,6 +679,27 @@ function renderClipsList() {
   `).join('');
 }
 
+function onBgmChange() {
+  const mood = document.getElementById('bgmMoodIn').value;
+  const aud = document.getElementById('bgmPreview');
+  if (mood === 'none') {
+    aud.pause();
+    aud.removeAttribute('src');
+    aud.style.display = 'none';
+  } else {
+    aud.src = `/files/sounds/repostium_${mood}.m4a`;
+    aud.volume = Math.min(1.0, (parseInt(document.getElementById('bgmVolIn').value, 10) || 22) / 100.0);
+    aud.style.display = 'block';
+  }
+}
+
+function onBgmVolChange() {
+  const v = parseInt(document.getElementById('bgmVolIn').value, 10) || 22;
+  document.getElementById('bgmVolVal').textContent = v;
+  const aud = document.getElementById('bgmPreview');
+  aud.volume = Math.min(1.0, v / 100.0);
+}
+
 async function startRender(autoCleanup) {
   const validCards = cards.filter(c => c.text.trim()).map(c => ({ text: c.text.trim().toUpperCase(), dur: parseFloat(c.dur) || 5.0 }));
   if (!validCards.length) return alert('Isi minimal 1 kartu teks.');
@@ -672,10 +713,13 @@ async function startRender(autoCleanup) {
 
   const slug = document.getElementById('slugIn').value.trim() || 'berita_repostium';
   const hasCensor = clips.some(c => c.censors && c.censors.length > 0);
+  const bgmMood = document.getElementById('bgmMoodIn').value || 'none';
+  const bgmVol = (parseInt(document.getElementById('bgmVolIn').value, 10) || 22) / 100.0;
   const cfg = {
     slug,
     source: document.getElementById('sourceIn').value.trim() || 'SC/warga',
     textbox_template: 'repostium_textbox.png',
+    bgm: { mood: bgmMood, volume: bgmVol },
     censor_notice: hasCensor ? 'Sebagian visual & identitas disensor demi privasi dan kenyamanan' : '',
     cards: validCards,
     clips,
@@ -793,15 +837,20 @@ class StudioHandler(BaseHTTPRequestHandler):
             self.wfile.write(jpg)
             return
 
-        if path.startswith("/files/hasil/") or path.startswith("/files/tmp/"):
-            is_hasil = path.startswith("/files/hasil/")
-            base = HASIL_DIR if is_hasil else TMP_DIR
-            rel = path[len("/files/hasil/"):] if is_hasil else path[len("/files/tmp/"):]
+        if path.startswith("/files/hasil/") or path.startswith("/files/tmp/") or path.startswith("/files/sounds/"):
+            if path.startswith("/files/hasil/"):
+                base, rel = HASIL_DIR, path[len("/files/hasil/"):]
+            elif path.startswith("/files/tmp/"):
+                base, rel = TMP_DIR, path[len("/files/tmp/"):]
+            else:
+                base, rel = SOUNDS_DIR, path[len("/files/sounds/"):]
             target = safe_resolve(base, rel)
             if not target or not target.exists() or not target.is_file():
                 self.send_error(HTTPStatus.NOT_FOUND)
                 return
             ctype, _ = mimetypes.guess_type(str(target))
+            if target.suffix.lower() == ".m4a":
+                ctype = "audio/mp4"
             data = target.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", ctype or "application/octet-stream")
