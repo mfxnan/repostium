@@ -42,12 +42,33 @@ def _parse_bgm(cfg: dict) -> tuple[str, float, str]:
     )
 
 
+def _compact_social_post(caption: str, hashtags: str, limit: int = 500) -> str:
+    cap = (caption or "").strip()
+    tags = (hashtags or "#Repostium #RepostiumMedia").strip()
+    combined = f"{cap}\n\n{tags}".strip() if cap else tags
+    if len(combined) <= limit:
+        return combined
+    # Reserve space for hashtags (+2 newlines) and trim caption cleanly at word boundary
+    tag_block = f"\n\n{tags}" if tags else ""
+    budget = max(80, limit - len(tag_block))
+    if len(cap) > budget:
+        trimmed = cap[:budget - 1].rsplit(" ", 1)[0].rstrip(" ,;:")
+        cap = (trimmed or cap[:budget - 1]) + "…"
+    out = f"{cap}{tag_block}".strip()
+    return out[:limit]
+
+
 def write_metadata(cfg: dict, out_md: Path, video_path: Path, duration: float):
     meta = cfg.get("metadata", {})
     source = cfg.get("source", "SC/warga")
     bgm_mood, bgm_vol, bgm_src = _parse_bgm(cfg)
     bgm_label = "Tanpa Backsound (Audio Asli Murni)" if (bgm_mood == "none" and not bgm_src) else f"{bgm_src or bgm_mood} ({int(round(bgm_vol * 100))}%)"
     first_card = cfg["cards"][0]["text"] if cfg.get("cards") else ""
+    social_post = _compact_social_post(
+        meta.get("facebook_caption", ""),
+        meta.get("hashtags", "#Repostium #RepostiumMedia"),
+        limit=500,
+    )
     md = f"""# Paket Upload — Repostium Media (@repostium.id)
 
 ## Spesifikasi Video
@@ -65,11 +86,9 @@ def write_metadata(cfg: dict, out_md: Path, video_path: Path, duration: float):
 {meta.get("youtube_title", first_card[:70])}
 ```
 
-## Caption Facebook Reels / Instagram Reels (Meta-Safe)
+## Caption IG / FB Reels / Threads ({len(social_post)} / 500 karakter — Meta-Safe)
 ```text
-{meta.get("facebook_caption", "")}
-
-{meta.get("hashtags", "#Repostium #RepostiumMedia")}
+{social_post}
 ```
 
 ## Pinned Comment

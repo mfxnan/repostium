@@ -287,8 +287,11 @@ def main():
     bgm_vol = 0.22 if bgm_mood == "none" else float(ask("Volume backsound (0.10 - 0.45, saran 0.22)", "0.22"))
 
     yt_title = ask("Judul YouTube Shorts (maks 70 karakter)", title.title()[:70])
-    caption_default = "\n\n".join(c["text"].capitalize() for c in cards)
     hashtags = ask("Hashtag", "#Repostium #RepostiumMedia #BeritaTerkini #KabarDaerah")
+    cap_budget = max(120, 495 - len(hashtags) - 2)
+    caption_default = "\n\n".join(c["text"].capitalize() for c in cards)
+    if len(caption_default) > cap_budget:
+        caption_default = caption_default[:cap_budget - 1].rsplit(" ", 1)[0] + "…"
     pinned = ask("Pinned comment pemicu diskusi", "Menurut kamu gimana soal kejadian ini? Tulis pendapatmu di kolom komentar!")
     has_censor = any(c.get("censors") for c in clips)
     notice = "Sebagian visual & identitas disensor demi privasi dan kenyamanan" if has_censor else ""

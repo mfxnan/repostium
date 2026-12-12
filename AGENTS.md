@@ -51,4 +51,4 @@ Saat pengguna menaruh **video/foto/audio mentah di folder `bahan/`** beserta **k
    ```bash
    python3 scripts/cleanup.py
    ```
-   - Serahkan hasil akhir di `hasil/` beserta paket caption & tawarkan revisi bila diperlukan.
+   - Serahkan hasil akhir di `hasil/` beserta paket metadata upload (**Caption IG / FB Reels / Threads maksimal `500 karakter` total** termasuk hashtag) & tawarkan revisi bila diperlukan.

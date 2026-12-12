@@ -43,8 +43,8 @@ ATURAN WAJIB:
 
 6. Di bawah naskah timestamp, tambahkan juga:
    - Judul YouTube Shorts (maks 70 karakter)
-   - Caption Facebook/Instagram Reels (aman Meta & bernilai konteks)
-   - Hashtag (wajib sertakan #Repostium #RepostiumMedia)
+   - Caption IG / FB Reels / Threads (PADAT, MAKS 500 KARAKTER TOTAL sudah termasuk hashtag, aman Meta & bernilai konteks)
+   - Hashtag (wajib sertakan #Repostium, 4–5 tag singkat agar total tetap ≤ 500 karakter)
    - Pinned Comment pemantik diskusi
 
 Berikut keterangan/kronologi mentahnya:

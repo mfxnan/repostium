@@ -19,7 +19,7 @@ Ikuti seluruh aturan dan alur kerja pada `AGENTS.md`, `docs/brand-repostium.md`,
 ## Langkah Cepat
 1. Scan bahan: `python3 scripts/inspect_bahan.py bahan/ --out tmp/inspect`
 2. Inspeksi contact sheet (`tmp/inspect/sheet_*.jpg`) + keterangan pengguna.
-3. Susun `projects/<slug>/project.json` (`source`, `cards`, `clips` dengan sensor blur, `metadata` aman Meta).
+3. Susun `projects/<slug>/project.json` (`source`, `cards`, `clips` dengan sensor blur, `metadata` aman Meta dengan **caption IG/FB/Threads ≤ 500 karakter total** termasuk hashtag).
 4. Render & tahan sementara untuk QC: `python3 scripts/make_video.py --config projects/<slug>/project.json --keep-tmp`
 5. Verifikasi `tmp/<slug>/qc_contact_sheet.jpg` & `ffprobe`.
 6. Bersihkan `bahan/` & `tmp/`: `python3 scripts/cleanup.py`

@@ -715,6 +715,10 @@ async function startRender(autoCleanup) {
   const hasCensor = clips.some(c => c.censors && c.censors.length > 0);
   const bgmMood = document.getElementById('bgmMoodIn').value || 'none';
   const bgmVol = (parseInt(document.getElementById('bgmVolIn').value, 10) || 22) / 100.0;
+  const tagsStr = document.getElementById('tagsIn').value.trim() || '#Repostium #RepostiumMedia';
+  const capBudget = Math.max(120, 495 - tagsStr.length - 2);
+  let rawCap = validCards.map(c => c.text).join('\n\n');
+  if (rawCap.length > capBudget) rawCap = rawCap.slice(0, capBudget - 1).replace(/\s+\S*$/, '') + '…';
   const cfg = {
     slug,
     source: document.getElementById('sourceIn').value.trim() || 'SC/warga',
@@ -725,8 +729,8 @@ async function startRender(autoCleanup) {
     clips,
     metadata: {
       youtube_title: (document.getElementById('ytTitleIn').value.trim() || validCards[0].text).slice(0, 70),
-      facebook_caption: validCards.map(c => c.text).join('\n\n'),
-      hashtags: document.getElementById('tagsIn').value.trim(),
+      facebook_caption: rawCap,
+      hashtags: tagsStr,
       pinned_comment: document.getElementById('pinIn').value.trim(),
     },
   };
