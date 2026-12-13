@@ -44,6 +44,16 @@
   .mini-foot{display:flex;justify-content:space-between;background:var(--yellow);color:#0b0d11;margin-top:3px;padding:4px 10px;border-radius:7px;font-size:10px;font-weight:800}
   .canvas-wrap{position:relative;width:100%;max-width:300px;margin:8px auto 0;background:#05070b;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
   canvas{display:block;width:100%;height:auto;touch-action:none}
+  .media-modal{position:fixed;inset:0;background:#0b0d12f2;z-index:99;display:none;flex-direction:column;padding:12px}
+  .media-modal.open{display:flex}
+  .media-grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;align-content:start}
+  .m-tile{position:relative;aspect-ratio:9/12;background:#141821;border:2px solid #262d3d;border-radius:10px;overflow:hidden;cursor:pointer}
+  .m-tile.sel{border-color:var(--yellow);box-shadow:0 0 0 1px var(--yellow)}
+  .m-tile img{width:100%;height:100%;object-fit:cover;display:block}
+  .m-badge{position:absolute;left:4px;bottom:4px;right:4px;background:rgba(11,13,18,.82);color:#eef2f8;font-size:10px;padding:2px 5px;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .m-dur{position:absolute;top:4px;left:4px;background:rgba(11,13,18,.85);color:var(--yellow);font-size:10px;font-weight:800;padding:2px 5px;border-radius:5px}
+  .m-chk{position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:999px;background:rgba(11,13,18,.75);border:1.5px solid #fff;color:#0b0d11;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center}
+  .m-tile.sel .m-chk{background:var(--yellow);border-color:var(--yellow)}
 </style>
 </head>
 <body>
@@ -56,8 +66,12 @@
 <div class="card">
   <h2>1. Bahan Video / Foto <span class="pill" id="totalClipDur">0 klip • 0.0s</span></h2>
   <div class="row">
-    <button class="btn btn-yellow" style="flex:1" onclick="AndroidBridge.pickMedia()">+ Pilih Video / Foto dari HP</button>
-    <button class="btn btn-ghost btn-sm" onclick="clearBahan()">Reset</button>
+    <button class="btn btn-yellow" style="flex:1.4" onclick="AndroidBridge.pickGallery()">🖼 Galeri / Google Foto</button>
+    <button class="btn btn-green btn-sm" style="flex:1" onclick="openDeviceMediaModal()">📱 Semua Media HP</button>
+  </div>
+  <div class="row" style="margin-top:6px">
+    <button class="btn btn-ghost btn-sm" style="flex:1" onclick="AndroidBridge.pickFiles()">📁 File Manager</button>
+    <button class="btn btn-ghost btn-sm" onclick="clearBahan()">🗑 Reset Bahan</button>
   </div>
   <div id="bahanList" style="margin-top:6px"><div class="pill">Belum ada media dipilih.</div></div>
 
@@ -196,6 +210,26 @@
   <textarea id="resMeta" style="min-height:110px;font-size:11.5px"></textarea>
 </div>
 
+<!-- IN-APP DEVICE MEDIA BROWSER MODAL -->
+<div class="media-modal" id="deviceMediaModal">
+  <div class="row" style="justify-content:space-between">
+    <b style="font-size:15px">📱 Media di HP (Terbaru)</b>
+    <button class="btn btn-ghost btn-sm" onclick="closeDeviceMediaModal()">✖ Tutup</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button class="btn btn-yellow btn-sm" id="fltAll" onclick="setMediaFilter('all')">Semua</button>
+    <button class="btn btn-ghost btn-sm" id="fltVid" onclick="setMediaFilter('video')">Video</button>
+    <button class="btn btn-ghost btn-sm" id="fltImg" onclick="setMediaFilter('image')">Foto</button>
+    <input id="mediaSearchIn" placeholder="Cari file / album..." style="flex:1;min-width:110px;padding:6px 9px;font-size:12px" oninput="renderDeviceGrid()">
+  </div>
+  <div id="deviceMediaStatus" style="font-size:11.5px;color:var(--muted);margin-top:6px">Memuat media HP...</div>
+  <div class="media-grid" id="deviceMediaGrid"></div>
+  <div class="row" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)">
+    <button class="btn btn-ghost btn-sm" onclick="AndroidBridge.pickGallery()">🖼 Buka Google Foto</button>
+    <button class="btn btn-green" style="flex:1" id="confirmDevMediaBtn" onclick="confirmDeviceMedia()">✓ Tambahkan (0)</button>
+  </div>
+</div>
+
 <script>
 let bahan = [];
 let activeMedia = null;
@@ -206,6 +240,9 @@ let drawnBoxes = [];
 let bgImage = null;
 let dragging = false, sx = 0, sy = 0, cx = 0, cy = 0;
 let selectedCardIdx = 0;
+let deviceMedia = [];
+let deviceFilter = 'all';
+let deviceSelected = new Set();
 let cards = [
   { text: 'JUDUL UTAMA BERITA REPOSTIUM DI SINI', dur: 5.0 },
   { text: 'KETERANGAN LOKASI & KRONOLOGI KEJADIAN BERGANTI DI KOTAK KUNING STATIS INI.', dur: 5.0 },
@@ -214,6 +251,87 @@ let cards = [
 
 const canvas = document.getElementById('censorCanvas');
 const ctx = canvas.getContext('2d');
+
+function thumbUrl(b) {
+  return `https://appassets.androidplatform.net/thumb?uri=${encodeURIComponent(b.uri)}&type=${encodeURIComponent(b.type || 'video')}`;
+}
+
+function openDeviceMediaModal() {
+  deviceSelected.clear();
+  document.getElementById('deviceMediaModal').classList.add('open');
+  document.getElementById('deviceMediaStatus').textContent = 'Memindai video & foto di HP...';
+  document.getElementById('deviceMediaGrid').innerHTML = '';
+  updateConfirmDevBtn();
+  AndroidBridge.loadDeviceMedia();
+}
+
+function closeDeviceMediaModal() {
+  document.getElementById('deviceMediaModal').classList.remove('open');
+}
+
+function setMediaFilter(mode) {
+  deviceFilter = mode;
+  document.getElementById('fltAll').className = 'btn btn-sm ' + (mode === 'all' ? 'btn-yellow' : 'btn-ghost');
+  document.getElementById('fltVid').className = 'btn btn-sm ' + (mode === 'video' ? 'btn-yellow' : 'btn-ghost');
+  document.getElementById('fltImg').className = 'btn btn-sm ' + (mode === 'image' ? 'btn-yellow' : 'btn-ghost');
+  renderDeviceGrid();
+}
+
+window.onNativeDeviceMediaReady = function(items) {
+  deviceMedia = Array.isArray(items) ? items : [];
+  document.getElementById('deviceMediaStatus').textContent = deviceMedia.length
+    ? `Ditemukan ${deviceMedia.length} media terbaru. Ketuk untuk memilih beberapa file:`
+    : 'Tidak ada video/foto ditemukan (atau pilih dari Galeri / Google Foto).';
+  renderDeviceGrid();
+};
+
+window.onNativeDeviceMediaError = function(msg) {
+  document.getElementById('deviceMediaStatus').textContent = msg;
+};
+
+function renderDeviceGrid() {
+  const q = (document.getElementById('mediaSearchIn').value || '').trim().toLowerCase();
+  const filtered = deviceMedia.filter(it => {
+    if (deviceFilter !== 'all' && it.type !== deviceFilter) return false;
+    if (q && !(`${it.name} ${it.album || ''}`.toLowerCase().includes(q))) return false;
+    return true;
+  });
+  const grid = document.getElementById('deviceMediaGrid');
+  if (!filtered.length) {
+    grid.innerHTML = '<div class="pill" style="grid-column:1/-1">Tidak ada media yang cocok.</div>';
+    return;
+  }
+  grid.innerHTML = filtered.map((it) => {
+    const sel = deviceSelected.has(it.uri);
+    const durTxt = it.type === 'video' ? `${Math.round(it.dur)}s` : 'FOTO';
+    const escUri = it.uri.replace(/'/g, "\\'");
+    return `
+      <div class="m-tile ${sel ? 'sel' : ''}" onclick="toggleDevicePick('${escUri}')">
+        <img loading="lazy" src="${thumbUrl(it)}">
+        <div class="m-dur">${durTxt}</div>
+        <div class="m-chk">${sel ? '✓' : ''}</div>
+        <div class="m-badge">${it.album || ''} • ${it.name}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function toggleDevicePick(uri) {
+  if (deviceSelected.has(uri)) deviceSelected.delete(uri);
+  else deviceSelected.add(uri);
+  updateConfirmDevBtn();
+  renderDeviceGrid();
+}
+
+function updateConfirmDevBtn() {
+  document.getElementById('confirmDevMediaBtn').textContent = `✓ Tambahkan (${deviceSelected.size})`;
+}
+
+function confirmDeviceMedia() {
+  const picked = deviceMedia.filter(it => deviceSelected.has(it.uri));
+  closeDeviceMediaModal();
+  if (picked.length) window.onNativeMediaPicked(picked);
+}
 
 window.onNativeMediaPicked = function(items) {
   if (!Array.isArray(items) || !items.length) return;
@@ -244,9 +362,12 @@ function renderBahanList() {
   }
   box.innerHTML = bahan.map((b, i) => `
     <div class="media-item ${activeMedia && activeMedia.uri === b.uri ? 'active' : ''}" onclick="selectMedia(${i})">
-      <div style="overflow:hidden">
-        <div style="font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${b.name}</div>
-        <div style="font-size:11px;color:var(--muted)">${b.type.toUpperCase()} • ${b.dur}s • ${b.size_mb} MB</div>
+      <div class="row" style="flex:1;overflow:hidden;flex-wrap:nowrap">
+        <img src="${thumbUrl(b)}" style="width:36px;height:48px;object-fit:cover;border-radius:6px;flex-shrink:0;background:#0b0d12">
+        <div style="overflow:hidden">
+          <div style="font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${b.name}</div>
+          <div style="font-size:11px;color:var(--muted)">${b.type.toUpperCase()} • ${b.dur}s • ${b.size_mb} MB</div>
+        </div>
       </div>
       <span class="pill">Pilih</span>
     </div>

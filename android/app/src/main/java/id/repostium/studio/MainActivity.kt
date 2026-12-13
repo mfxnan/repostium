@@ -1,22 +1,30 @@
 package id.repostium.studio
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ContentUris
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Base64
+import android.util.Size
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.util.UnstableApi
@@ -25,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Locale
@@ -37,10 +46,8 @@ class MainActivity : AppCompatActivity() {
     private var lastRenderedFile: File? = null
     private var lastGalleryUri: Uri? = null
 
-    private val pickMediaLauncher = registerForActivityResult(
-        ActivityResultContracts.OpenMultipleDocuments()
-    ) { uris ->
-        if (uris.isNullOrEmpty()) return@registerForActivityResult
+    private fun handlePickedUris(uris: List<Uri>?) {
+        if (uris.isNullOrEmpty()) return
         lifecycleScope.launch(Dispatchers.IO) {
             val items = JSONArray()
             for (uri in uris) {
@@ -57,6 +64,31 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 webView.evaluateJavascript("window.onNativeMediaPicked($payload);", null)
             }
+        }
+    }
+
+    private val pickGalleryLauncher = registerForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(20)
+    ) { uris ->
+        handlePickedUris(uris)
+    }
+
+    private val pickFilesLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        handlePickedUris(uris)
+    }
+
+    private val mediaPermLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ ->
+        if (hasAnyMediaReadPermission()) {
+            loadAndPushDeviceMedia()
+        } else {
+            jsCall(
+                "window.onNativeDeviceMediaError",
+                JSONObject.quote("Izin baca media ditolak. Gunakan tombol Galeri / Google Foto atau aktifkan izin media di Pengaturan.")
+            )
         }
     }
 
@@ -84,6 +116,9 @@ class MainActivity : AppCompatActivity() {
             ): WebResourceResponse? {
                 val url = request.url
                 if (url.host == WebViewAssetLoader.DEFAULT_DOMAIN) {
+                    if (url.path == "/thumb") {
+                        return serveThumbnailResponse(url)
+                    }
                     return assetLoader.shouldInterceptRequest(url)
                 }
                 return super.shouldInterceptRequest(view, request)
@@ -99,6 +134,195 @@ class MainActivity : AppCompatActivity() {
         gpuRenderer.cancelCurrent()
         webView.destroy()
         super.onDestroy()
+    }
+
+    private fun requiredMediaPermissions(): Array<String> {
+        return when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> arrayOf(
+                Manifest.permission.READ_MEDIA_VIDEO,
+                Manifest.permission.READ_MEDIA_IMAGES,
+                Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+            )
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> arrayOf(
+                Manifest.permission.READ_MEDIA_VIDEO,
+                Manifest.permission.READ_MEDIA_IMAGES
+            )
+            else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+    }
+
+    private fun hasAnyMediaReadPermission(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val vid = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VIDEO) == PackageManager.PERMISSION_GRANTED
+            val img = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED
+            val sel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED
+            } else {
+                false
+            }
+            vid || img || sel
+        } else {
+            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+        }
+    }
+
+    private fun loadAndPushDeviceMedia() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val items = queryDeviceMedia(limit = 120)
+            jsCall("window.onNativeDeviceMediaReady", items.toString())
+        }
+    }
+
+    private fun queryDeviceMedia(limit: Int): JSONArray {
+        data class Entry(
+            val dateAdded: Long,
+            val obj: JSONObject
+        )
+
+        val entries = mutableListOf<Entry>()
+
+        // 1. Query device videos
+        val vidCols = arrayOf(
+            MediaStore.Video.Media._ID,
+            MediaStore.Video.Media.DISPLAY_NAME,
+            MediaStore.Video.Media.MIME_TYPE,
+            MediaStore.Video.Media.DURATION,
+            MediaStore.Video.Media.SIZE,
+            MediaStore.Video.Media.DATE_ADDED,
+            MediaStore.Video.Media.BUCKET_DISPLAY_NAME
+        )
+        runCatching {
+            contentResolver.query(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                vidCols,
+                null,
+                null,
+                "${MediaStore.Video.Media.DATE_ADDED} DESC"
+            )?.use { c ->
+                val idCol = c.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+                val nameCol = c.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
+                val mimeCol = c.getColumnIndexOrThrow(MediaStore.Video.Media.MIME_TYPE)
+                val durCol = c.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
+                val sizeCol = c.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
+                val dateCol = c.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_ADDED)
+                val bucketCol = c.getColumnIndex(MediaStore.Video.Media.BUCKET_DISPLAY_NAME)
+                var count = 0
+                while (c.moveToNext() && count < limit) {
+                    val id = c.getLong(idCol)
+                    val uri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
+                    val name = c.getString(nameCol) ?: "video_$id.mp4"
+                    val mime = c.getString(mimeCol) ?: "video/mp4"
+                    val durMs = c.getLong(durCol)
+                    val durSec = ((maxOf(1000L, durMs) / 1000.0) * 100.0).toInt() / 100.0
+                    val sizeMb = ((c.getLong(sizeCol) / (1024.0 * 1024.0)) * 100.0).toInt() / 100.0
+                    val dateAdded = c.getLong(dateCol)
+                    val album = if (bucketCol >= 0) (c.getString(bucketCol) ?: "HP") else "HP"
+                    entries.add(
+                        Entry(
+                            dateAdded = dateAdded,
+                            obj = JSONObject().apply {
+                                put("name", name)
+                                put("uri", uri.toString())
+                                put("mime", mime)
+                                put("type", "video")
+                                put("dur", durSec)
+                                put("size_mb", sizeMb)
+                                put("album", album)
+                            }
+                        )
+                    )
+                    count++
+                }
+            }
+        }
+
+        // 2. Query device images
+        val imgCols = arrayOf(
+            MediaStore.Images.Media._ID,
+            MediaStore.Images.Media.DISPLAY_NAME,
+            MediaStore.Images.Media.MIME_TYPE,
+            MediaStore.Images.Media.SIZE,
+            MediaStore.Images.Media.DATE_ADDED,
+            MediaStore.Images.Media.BUCKET_DISPLAY_NAME
+        )
+        runCatching {
+            contentResolver.query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                imgCols,
+                null,
+                null,
+                "${MediaStore.Images.Media.DATE_ADDED} DESC"
+            )?.use { c ->
+                val idCol = c.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
+                val nameCol = c.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
+                val mimeCol = c.getColumnIndexOrThrow(MediaStore.Images.Media.MIME_TYPE)
+                val sizeCol = c.getColumnIndexOrThrow(MediaStore.Images.Media.SIZE)
+                val dateCol = c.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_ADDED)
+                val bucketCol = c.getColumnIndex(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
+                var count = 0
+                while (c.moveToNext() && count < limit) {
+                    val id = c.getLong(idCol)
+                    val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
+                    val name = c.getString(nameCol) ?: "foto_$id.jpg"
+                    val mime = c.getString(mimeCol) ?: "image/jpeg"
+                    val sizeMb = ((c.getLong(sizeCol) / (1024.0 * 1024.0)) * 100.0).toInt() / 100.0
+                    val dateAdded = c.getLong(dateCol)
+                    val album = if (bucketCol >= 0) (c.getString(bucketCol) ?: "Galeri") else "Galeri"
+                    entries.add(
+                        Entry(
+                            dateAdded = dateAdded,
+                            obj = JSONObject().apply {
+                                put("name", name)
+                                put("uri", uri.toString())
+                                put("mime", mime)
+                                put("type", "image")
+                                put("dur", 6.0)
+                                put("size_mb", sizeMb)
+                                put("album", album)
+                            }
+                        )
+                    )
+                    count++
+                }
+            }
+        }
+
+        entries.sortByDescending { it.dateAdded }
+        val arr = JSONArray()
+        for (e in entries.take(limit)) {
+            arr.put(e.obj)
+        }
+        return arr
+    }
+
+    private fun serveThumbnailResponse(requestUrl: Uri): WebResourceResponse? {
+        val uriStr = requestUrl.getQueryParameter("uri") ?: return null
+        val type = requestUrl.getQueryParameter("type") ?: "video"
+        val mediaUri = Uri.parse(uriStr)
+
+        val bmp = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                contentResolver.loadThumbnail(mediaUri, Size(240, 240), null)
+            } else if (type == "image") {
+                contentResolver.openInputStream(mediaUri)?.use { inp ->
+                    val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
+                    BitmapFactory.decodeStream(inp, null, opts)
+                }
+            } else {
+                val mmr = MediaMetadataRetriever()
+                try {
+                    mmr.setDataSource(this, mediaUri)
+                    mmr.getFrameAtTime(500_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                } finally {
+                    mmr.release()
+                }
+            }
+        }.getOrNull() ?: return null
+
+        val baos = ByteArrayOutputStream()
+        bmp.compress(Bitmap.CompressFormat.JPEG, 72, baos)
+        bmp.recycle()
+        return WebResourceResponse("image/jpeg", null, ByteArrayInputStream(baos.toByteArray()))
     }
 
     private fun probeMediaUri(uri: Uri): JSONObject? {
@@ -157,9 +381,34 @@ class MainActivity : AppCompatActivity() {
     inner class RepostiumBridge {
 
         @JavascriptInterface
-        fun pickMedia() {
+        fun pickGallery() {
             runOnUiThread {
-                pickMediaLauncher.launch(arrayOf("video/*", "image/*"))
+                pickGalleryLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                )
+            }
+        }
+
+        @JavascriptInterface
+        fun pickFiles() {
+            runOnUiThread {
+                pickFilesLauncher.launch(arrayOf("video/*", "image/*"))
+            }
+        }
+
+        @JavascriptInterface
+        fun pickMedia() {
+            pickGallery()
+        }
+
+        @JavascriptInterface
+        fun loadDeviceMedia() {
+            runOnUiThread {
+                if (hasAnyMediaReadPermission()) {
+                    loadAndPushDeviceMedia()
+                } else {
+                    mediaPermLauncher.launch(requiredMediaPermissions())
+                }
             }
         }
 
@@ -224,7 +473,7 @@ class MainActivity : AppCompatActivity() {
                     val uri = Uri.parse(uriStr)
                     val bmp: Bitmap? = if (isImage) {
                         contentResolver.openInputStream(uri)?.use { inp ->
-                            android.graphics.BitmapFactory.decodeStream(inp)
+                            BitmapFactory.decodeStream(inp)
                         }
                     } else {
                         val mmr = MediaMetadataRetriever()
