@@ -138,7 +138,12 @@ class RepostiumGpuRenderer(private val context: Context) {
 
         onLog("[2/2] Menjalankan hardware GPU pipeline (1080x1920 H.264 MediaCodec)...")
 
+        val overlayEffect = OverlayEffect(ImmutableList.copyOf<TextureOverlay>(overlays))
+
         // Primary sequence (video/images + original audio)
+        // Note: OverlayEffect MUST be attached to EditedMediaItem.effects (after Presentation 1080x1920)
+        // because Media3 TransformerSingleInputVideoGraph ignores non-Presentation effects on Composition.
+        var curStartUs = 0L
         val primaryItems = plan.map { clip ->
             val miBuilder = MediaItem.Builder().setUri(Uri.parse(clip.uri))
             if (clip.isImage) {
@@ -154,14 +159,18 @@ class RepostiumGpuRenderer(private val context: Context) {
                 )
             }
 
+            val clipStartUs = curStartUs
             val clipDurUs = (clip.dur * 1_000_000f).toLong()
+            curStartUs += clipDurUs
+
             val videoEffects = listOf<Effect>(
                 Presentation.createForWidthAndHeight(
                     RepostiumCardRenderer.OUT_W,
                     RepostiumCardRenderer.OUT_H,
                     Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
                 ),
-                RepostiumGradeAndCensorEffect(clip.censors, clipDurUs)
+                RepostiumGradeAndCensorEffect(clip.censors, clipStartUs, clipDurUs),
+                overlayEffect
             )
 
             val editedBuilder = EditedMediaItem.Builder(miBuilder.build())
@@ -198,9 +207,7 @@ class RepostiumGpuRenderer(private val context: Context) {
             }
         }
 
-        val composition = Composition.Builder(sequences)
-            .setEffects(Effects(emptyList(), listOf<Effect>(OverlayEffect(ImmutableList.copyOf<TextureOverlay>(overlays)))))
-            .build()
+        val composition = Composition.Builder(sequences).build()
 
         val outDir = File(context.cacheDir, "renders").apply { mkdirs() }
         val safeSlug = req.slug.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifEmpty { "berita_repostium" }

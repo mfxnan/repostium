@@ -24,11 +24,12 @@ data class ScheduledCardBitmap(
 @UnstableApi
 class RepostiumGradeAndCensorEffect(
     private val censors: List<CensorBox>,
+    private val clipStartUs: Long,
     private val clipDurUs: Long
 ) : GlEffect {
 
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram {
-        return RepostiumShaderProgram(censors, clipDurUs)
+        return RepostiumShaderProgram(censors, clipStartUs, clipDurUs)
     }
 
     override fun isNoOp(inputWidth: Int, inputHeight: Int): Boolean = false
@@ -37,6 +38,7 @@ class RepostiumGradeAndCensorEffect(
 @UnstableApi
 private class RepostiumShaderProgram(
     private val censors: List<CensorBox>,
+    private val clipStartUs: Long,
     private val clipDurUs: Long
 ) : BaseGlShaderProgram(false, 1) {
 
@@ -165,7 +167,7 @@ private class RepostiumShaderProgram(
     override fun drawFrame(inputTexId: Int, presentationTimeUs: Long) {
         val program = glProgram ?: return
         val u = if (clipDurUs > 0L) {
-            (presentationTimeUs.toDouble() / clipDurUs.toDouble()).toFloat().coerceIn(0f, 1f)
+            ((presentationTimeUs - clipStartUs).toDouble() / clipDurUs.toDouble()).toFloat().coerceIn(0f, 1f)
         } else {
             0f
         }
