@@ -90,32 +90,7 @@
     <button class="btn btn-ghost btn-sm" style="flex:1" onclick="autoFillClips('highlights')">⚡ Highlight ~60s</button>
     <button class="btn btn-ghost btn-sm" style="flex:1" onclick="autoFillClips('full')">🎞 Pakai Utuh (≤1m)</button>
   </div>
-  <div style="margin-top:8px">
-    <button class="btn btn-ghost btn-sm" style="width:100%" id="toggleCensorBtn" onclick="toggleManualCensor()">🎛 Tampilkan Sensor &amp; Potong Manual</button>
-  </div>
   <div id="clipsList" style="margin-top:6px"></div>
-</div>
-
-<!-- MANUAL SENSOR & TRIM (HIDDEN BY DEFAULT) -->
-<div class="card" id="manualCensorCard" style="display:none">
-  <h2>Sensor GPU &amp; Potong Klip <button class="btn btn-ghost btn-sm" onclick="toggleManualCensor(false)">✖ Tutup</button></h2>
-  <div style="font-size:11.5px;color:var(--muted)" id="activeMediaLabel">Pilih media di atas untuk scrub frame &amp; gambar kotak blur dengan jari.</div>
-  <div class="canvas-wrap">
-    <canvas id="censorCanvas" width="300" height="533"></canvas>
-  </div>
-  <label>Scrub Frame (<span id="scrubVal">0.0</span>s)</label>
-  <input type="range" id="scrubRange" min="0" max="10" step="0.2" value="0" oninput="onScrub()">
-  <div class="row" style="margin-top:6px">
-    <div style="flex:1"><label style="margin-top:0">t0 (s)</label><input id="clipT0" type="number" step="0.1" value="0"></div>
-    <div style="flex:1"><label style="margin-top:0">t1 (s)</label><input id="clipT1" type="number" step="0.1" value="6"></div>
-    <label style="margin:18px 0 0;display:flex;align-items:center;gap:5px"><input type="checkbox" id="muteClipChk" style="width:auto"> Mute</label>
-  </div>
-  <div class="row" style="margin-top:8px">
-    <button class="btn btn-yellow btn-sm" style="flex:1" onclick="addCurrentClip()">+ Tambah Klip &amp; Sensor</button>
-    <button class="btn btn-red btn-sm" onclick="drawnBoxes=[];redrawCanvas()">Hapus Kotak</button>
-  </div>
-  <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:6px" onclick="blurTopTextAll()">🌫 Blur Area Watermark Atas (Semua Klip)</button>
-  <div id="boxesInfo" style="margin-top:6px;font-size:11.5px;color:var(--muted)">Kotak sensor: 0</div>
 </div>
 
 <!-- 2. NASKAH & SUMBER -->
@@ -139,12 +114,6 @@
     </div>
   </div>
 
-  <div class="mini-preview">
-    <div class="mini-tab" id="prevSource">sc/</div>
-    <div class="mini-yellow" id="prevTitle">JUDUL UTAMA BERITA REPOSTIUM DI SINI</div>
-    <div class="mini-foot"><span>Repostium MEDIA</span><span>@repostium.id</span></div>
-  </div>
-
   <label>Daftar Kartu Teks (Kartu #1 = Judul 5 Detik Awal)</label>
   <div id="cardsEditor"></div>
   <div class="row" style="margin-top:8px">
@@ -154,9 +123,48 @@
   <div id="metaBox" class="meta-box meta-ok">✓ Semua teks kartu aman dari kata pemicu moderasi Meta.</div>
 </div>
 
-<!-- 3. BACKSOUND & METADATA -->
+<!-- 3. POSISI & UKURAN TEXTBOX (LIVE 9:16 PREVIEW) -->
 <div class="card">
-  <h2>3. Backsound &amp; Metadata Upload</h2>
+  <h2>3. Posisi &amp; Ukuran Textbox <span class="pill" id="posPill">Bawah (Default)</span></h2>
+  <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px">Seret kotak kuning langsung di preview 9:16, pilih preset cepat, atau atur slider.</div>
+  <div class="row" style="margin-bottom:8px">
+    <button class="btn btn-ghost btn-sm" style="flex:1" onclick="setBoxPreset('top')">⬆ Atas</button>
+    <button class="btn btn-ghost btn-sm" style="flex:1" onclick="setBoxPreset('mid')">◼ Tengah</button>
+    <button class="btn btn-yellow btn-sm" style="flex:1" onclick="setBoxPreset('bottom')">⬇ Bawah (Default)</button>
+  </div>
+
+  <div id="stageWrap" style="position:relative;width:240px;height:426.67px;margin:0 auto;background:#05070b;border:1px solid var(--line);border-radius:12px;overflow:hidden;touch-action:none;user-select:none">
+    <img id="stageBgImg" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;pointer-events:none">
+    <div id="stageEmptyHint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#52607a;font-size:11px;text-align:center;padding:16px;pointer-events:none">Preview Video 9:16<br>(Pilih media untuk melihat frame asli)</div>
+    <div id="dragBox" style="position:absolute;left:50%;top:86.46%;width:100%;height:27.08%;transform:translate(-50%,-50%);cursor:grab;padding:5px 9px 7px;display:flex;flex-direction:column;justify-content:center">
+      <div style="align-self:flex-start;margin-left:10px;background:#11141c;color:#fff;font-size:8px;font-weight:800;padding:2px 7px;border-radius:4px 4px 0 0;border:1px solid #333" id="prevSource">sc/</div>
+      <div style="flex:1;background:var(--yellow);color:#0b0d11;border-radius:0 8px 8px 8px;padding:6px 8px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:900;font-size:9.5px;line-height:1.2;overflow:hidden;box-shadow:0 3px 10px rgba(0,0,0,.45)" id="prevTitle">JUDUL UTAMA BERITA REPOSTIUM DI SINI</div>
+      <div style="display:flex;justify-content:space-between;background:var(--yellow);color:#0b0d11;margin-top:2px;padding:2px 8px;border-radius:5px;font-size:8px;font-weight:800"><span>Repostium MEDIA</span><span>@repostium.id</span></div>
+    </div>
+  </div>
+
+  <div id="frameScrubWrap" style="display:none;margin-top:8px">
+    <label style="margin-top:0">Cek Frame Background (<span id="scrubVal">0.0</span>s)</label>
+    <input type="range" id="scrubRange" min="0" max="10" step="0.5" value="0" oninput="onScrub()">
+  </div>
+
+  <label>Posisi Vertikal (<span id="boxYVal">86</span>%)</label>
+  <input id="boxYIn" type="range" min="14" max="87" step="0.5" value="86.5" oninput="onPosSlider()">
+  <div class="row">
+    <div style="flex:1">
+      <label>Geser Kiri/Kanan (<span id="boxXVal">0</span>%)</label>
+      <input id="boxXIn" type="range" min="-25" max="25" step="1" value="0" oninput="onPosSlider()">
+    </div>
+    <div style="flex:1">
+      <label>Ukuran Box (<span id="boxScaleVal">100</span>%)</label>
+      <input id="boxScaleIn" type="range" min="65" max="105" step="1" value="100" oninput="onPosSlider()">
+    </div>
+  </div>
+</div>
+
+<!-- 4. BACKSOUND & METADATA -->
+<div class="card">
+  <h2>4. Backsound &amp; Metadata Upload</h2>
   <div class="row">
     <div style="flex:2;min-width:160px">
       <label style="margin-top:0">Backsound Identitas Repostium</label>
@@ -184,9 +192,9 @@
   <input id="pinIn" value="Menurut kamu bagaimana soal peristiwa ini? Tulis pendapatmu di kolom komentar 👇">
 </div>
 
-<!-- 4. GPU RENDER -->
+<!-- 5. GPU RENDER -->
 <div class="card">
-  <h2>4. Render Video GPU <span class="pill" id="pctPill">0%</span></h2>
+  <h2>5. Render Video GPU <span class="pill" id="pctPill">0%</span></h2>
   <div class="row">
     <button class="btn btn-green" style="flex:1" id="renderBtn" onclick="startGpuRender()">⚡ Render Video GPU (H.264)</button>
     <button class="btn btn-red btn-sm" id="cancelBtn" style="display:none" onclick="AndroidBridge.cancelRender()">⏹ Batal</button>
@@ -195,9 +203,9 @@
   <div class="log-box" id="logBox">Siap merender 1080x1920 via Hardware MediaCodec + OpenGL ES...</div>
 </div>
 
-<!-- 5. HASIL -->
+<!-- 6. HASIL -->
 <div class="card" id="resultCard" style="display:none">
-  <h2>5. Hasil Tersimpan di Galeri</h2>
+  <h2>6. Hasil Tersimpan di Galeri</h2>
   <div class="pill" id="savedPathPill" style="margin-bottom:8px">Movies/Repostium/</div>
   <div class="row">
     <button class="btn btn-yellow" style="flex:1" onclick="AndroidBridge.openLastVideo()">▶ Putar Video</button>
@@ -236,21 +244,19 @@ let activeMedia = null;
 let clips = [];
 let clipsAuto = false;
 let lastAutoMode = 'highlights';
-let drawnBoxes = [];
-let bgImage = null;
-let dragging = false, sx = 0, sy = 0, cx = 0, cy = 0;
 let selectedCardIdx = 0;
 let deviceMedia = [];
 let deviceFilter = 'all';
 let deviceSelected = new Set();
+let boxX = 0.0;
+let boxY = 0.864583;
+let boxScale = 1.0;
+let boxDragging = false, dragStartX = 0, dragStartY = 0, origBoxX = 0, origBoxY = 0;
 let cards = [
   { text: 'JUDUL UTAMA BERITA REPOSTIUM DI SINI', dur: 5.0 },
   { text: 'KETERANGAN LOKASI & KRONOLOGI KEJADIAN BERGANTI DI KOTAK KUNING STATIS INI.', dur: 5.0 },
   { text: 'MENURUT KAMU BAGAIMANA SOAL PERISTIWA INI? TULIS PENDAPATMU DI KOLOM KOMENTAR!', dur: 5.0 },
 ];
-
-const canvas = document.getElementById('censorCanvas');
-const ctx = canvas.getContext('2d');
 
 function thumbUrl(b) {
   return `https://appassets.androidplatform.net/thumb?uri=${encodeURIComponent(b.uri)}&type=${encodeURIComponent(b.type || 'video')}`;
@@ -347,11 +353,11 @@ function clearBahan() {
   bahan = [];
   activeMedia = null;
   clips = [];
-  drawnBoxes = [];
-  bgImage = null;
+  document.getElementById('stageBgImg').style.display = 'none';
+  document.getElementById('stageEmptyHint').style.display = 'flex';
+  document.getElementById('frameScrubWrap').style.display = 'none';
   renderBahanList();
   renderClipsList();
-  redrawCanvas();
 }
 
 function renderBahanList() {
@@ -369,7 +375,7 @@ function renderBahanList() {
           <div style="font-size:11px;color:var(--muted)">${b.type.toUpperCase()} • ${b.dur}s • ${b.size_mb} MB</div>
         </div>
       </div>
-      <span class="pill">Pilih</span>
+      <span class="pill">Preview</span>
     </div>
   `).join('');
 }
@@ -378,31 +384,18 @@ function selectMedia(idx) {
   const m = bahan[idx];
   if (!m) return;
   activeMedia = m;
-  drawnBoxes = [];
-  document.getElementById('activeMediaLabel').textContent = `Aktif: ${m.name} (${m.dur}s) — seret di gambar untuk kotak blur`;
   const range = document.getElementById('scrubRange');
   range.max = Math.max(0.5, m.dur - 0.1).toFixed(1);
-  range.value = 0;
-  document.getElementById('clipT0').value = 0;
-  document.getElementById('clipT1').value = Math.min(m.dur, 6.0).toFixed(1);
+  range.value = Math.min(1.0, m.dur * 0.2).toFixed(1);
+  document.getElementById('scrubVal').textContent = range.value;
+  document.getElementById('frameScrubWrap').style.display = (m.type === 'video') ? 'block' : 'none';
   renderBahanList();
-  if (document.getElementById('manualCensorCard').style.display !== 'none') loadFrame(0);
-}
-
-function toggleManualCensor(force) {
-  const card = document.getElementById('manualCensorCard');
-  const btn = document.getElementById('toggleCensorBtn');
-  const show = (typeof force === 'boolean') ? force : (card.style.display === 'none');
-  card.style.display = show ? 'block' : 'none';
-  btn.textContent = show ? '✖ Sembunyikan Sensor & Potong Manual' : '🎛 Tampilkan Sensor & Potong Manual';
-  if (show && activeMedia) loadFrame(parseFloat(document.getElementById('scrubRange').value) || 0);
+  loadFrame(parseFloat(range.value) || 0);
 }
 
 function onScrub() {
   const t = parseFloat(document.getElementById('scrubRange').value) || 0;
   document.getElementById('scrubVal').textContent = t.toFixed(1);
-  document.getElementById('clipT0').value = t.toFixed(1);
-  if (activeMedia) document.getElementById('clipT1').value = Math.min(activeMedia.dur, t + 6.0).toFixed(1);
   loadFrame(t);
 }
 
@@ -413,74 +406,81 @@ function loadFrame(t) {
 
 window.onNativeFrameReady = function(dataUrl) {
   if (!dataUrl) return;
-  const img = new Image();
-  img.onload = () => { bgImage = img; redrawCanvas(); };
+  const img = document.getElementById('stageBgImg');
   img.src = dataUrl;
+  img.style.display = 'block';
+  document.getElementById('stageEmptyHint').style.display = 'none';
 };
 
-function redrawCanvas() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  if (bgImage) ctx.drawImage(bgImage, 0, 0, canvas.width, canvas.height);
-  ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1;
-  [0.25, 0.5, 0.75].forEach(g => {
-    ctx.beginPath(); ctx.moveTo(canvas.width*g, 0); ctx.lineTo(canvas.width*g, canvas.height); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, canvas.height*g); ctx.lineTo(canvas.width, canvas.height*g); ctx.stroke();
-  });
-  drawnBoxes.forEach((b, i) => {
-    const x = b[0]*canvas.width, y = b[1]*canvas.height, w = (b[2]-b[0])*canvas.width, h = (b[3]-b[1])*canvas.height;
-    ctx.fillStyle = 'rgba(254,216,21,0.28)'; ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = '#FED815'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
-    ctx.fillStyle = '#0b0d11'; ctx.fillRect(x, y, 54, 15);
-    ctx.fillStyle = '#FED815'; ctx.font = 'bold 10px sans-serif'; ctx.fillText(`BLUR #${i+1}`, x+3, y+11);
-  });
-  if (dragging) {
-    ctx.strokeStyle = '#fff'; ctx.setLineDash([4,4]);
-    ctx.strokeRect(Math.min(sx,cx), Math.min(sy,cy), Math.abs(cx-sx), Math.abs(cy-sy));
-    ctx.setLineDash([]);
+function applyBoxPosition() {
+  boxX = Math.max(-0.25, Math.min(0.25, boxX));
+  boxY = Math.max(0.14, Math.min(0.87, boxY));
+  boxScale = Math.max(0.65, Math.min(1.05, boxScale));
+
+  const dragBox = document.getElementById('dragBox');
+  dragBox.style.left = ((0.5 + boxX) * 100).toFixed(2) + '%';
+  dragBox.style.top = (boxY * 100).toFixed(2) + '%';
+  dragBox.style.transform = `translate(-50%, -50%) scale(${boxScale.toFixed(3)})`;
+
+  document.getElementById('boxYIn').value = (boxY * 100).toFixed(1);
+  document.getElementById('boxYVal').textContent = Math.round(boxY * 100);
+  document.getElementById('boxXIn').value = Math.round(boxX * 100);
+  document.getElementById('boxXVal').textContent = Math.round(boxX * 100);
+  document.getElementById('boxScaleIn').value = Math.round(boxScale * 100);
+  document.getElementById('boxScaleVal').textContent = Math.round(boxScale * 100);
+
+  let label = `Y=${Math.round(boxY * 100)}%`;
+  if (Math.abs(boxY - 0.864583) < 0.015 && Math.abs(boxX) < 0.015 && Math.abs(boxScale - 1.0) < 0.02) label = 'Bawah (Default)';
+  else if (Math.abs(boxY - 0.19) < 0.02 && Math.abs(boxX) < 0.015) label = 'Atas';
+  else if (Math.abs(boxY - 0.50) < 0.02 && Math.abs(boxX) < 0.015) label = 'Tengah';
+  document.getElementById('posPill').textContent = label;
+}
+
+function setBoxPreset(pos) {
+  if (pos === 'top') { boxX = 0.0; boxY = 0.19; }
+  else if (pos === 'mid') { boxX = 0.0; boxY = 0.50; }
+  else { boxX = 0.0; boxY = 0.864583; boxScale = 1.0; }
+  applyBoxPosition();
+}
+
+function onPosSlider() {
+  boxY = (parseFloat(document.getElementById('boxYIn').value) || 86.5) / 100.0;
+  boxX = (parseFloat(document.getElementById('boxXIn').value) || 0) / 100.0;
+  boxScale = (parseFloat(document.getElementById('boxScaleIn').value) || 100) / 100.0;
+  applyBoxPosition();
+}
+
+(function initStageDrag() {
+  const dragBox = document.getElementById('dragBox');
+  const stage = document.getElementById('stageWrap');
+  function pt(e) {
+    const t = e.touches && e.touches.length ? e.touches[0] : (e.changedTouches && e.changedTouches.length ? e.changedTouches[0] : e);
+    return { x: t.clientX, y: t.clientY };
   }
-  document.getElementById('boxesInfo').textContent = `Kotak sensor: ${drawnBoxes.length}`;
-}
-
-function getCanvasPos(e) {
-  const r = canvas.getBoundingClientRect();
-  const pt = e.touches && e.touches.length ? e.touches[0] : (e.changedTouches && e.changedTouches.length ? e.changedTouches[0] : e);
-  return { x: (pt.clientX - r.left) * (canvas.width / r.width), y: (pt.clientY - r.top) * (canvas.height / r.height) };
-}
-function startDrag(e){ if(e.cancelable)e.preventDefault(); const p=getCanvasPos(e); sx=cx=p.x; sy=cy=p.y; dragging=true; }
-function moveDrag(e){ if(!dragging)return; if(e.cancelable)e.preventDefault(); const p=getCanvasPos(e); cx=p.x; cy=p.y; redrawCanvas(); }
-function endDrag(e){
-  if(!dragging)return;
-  if(e && e.cancelable)e.preventDefault();
-  dragging=false;
-  const x1=Math.max(0,Math.min(sx,cx)/canvas.width), y1=Math.max(0,Math.min(sy,cy)/canvas.height);
-  const x2=Math.min(1,Math.max(sx,cx)/canvas.width), y2=Math.min(1,Math.max(sy,cy)/canvas.height);
-  if((x2-x1)>0.03 && (y2-y1)>0.03) drawnBoxes.push([+x1.toFixed(3),+y1.toFixed(3),+x2.toFixed(3),+y2.toFixed(3)]);
-  redrawCanvas();
-}
-canvas.addEventListener('touchstart', startDrag, {passive:false});
-canvas.addEventListener('touchmove', moveDrag, {passive:false});
-canvas.addEventListener('touchend', endDrag, {passive:false});
-canvas.addEventListener('mousedown', startDrag);
-canvas.addEventListener('mousemove', moveDrag);
-window.addEventListener('mouseup', endDrag);
-
-function addCurrentClip() {
-  if (!activeMedia) return alert('Pilih media dulu.');
-  const t0 = parseFloat(document.getElementById('clipT0').value) || 0;
-  const t1 = parseFloat(document.getElementById('clipT1').value) || Math.min(activeMedia.dur, t0 + 6);
-  const dur = Math.max(1.0, +(t1 - t0).toFixed(2));
-  clipsAuto = false;
-  clips.push({
-    name: activeMedia.name,
-    uri: activeMedia.uri,
-    mime: activeMedia.mime,
-    isImage: activeMedia.type === 'image',
-    t0, t1, dur,
-    muteAudio: document.getElementById('muteClipChk').checked,
-    censors: drawnBoxes.map(b => ({ x1: b[0], y1: b[1], x2: b[2], y2: b[3], uMin: 0, uMax: 1, block: 26 }))
-  });
-  drawnBoxes = []; redrawCanvas(); renderClipsList();
-}
+  function onStart(e) {
+    if (e.cancelable) e.preventDefault();
+    const p = pt(e);
+    boxDragging = true;
+    dragStartX = p.x; dragStartY = p.y;
+    origBoxX = boxX; origBoxY = boxY;
+  }
+  function onMove(e) {
+    if (!boxDragging) return;
+    if (e.cancelable) e.preventDefault();
+    const p = pt(e);
+    const rect = stage.getBoundingClientRect();
+    boxX = origBoxX + (p.x - dragStartX) / Math.max(1, rect.width);
+    boxY = origBoxY + (p.y - dragStartY) / Math.max(1, rect.height);
+    applyBoxPosition();
+  }
+  function onEnd() { boxDragging = false; }
+  dragBox.addEventListener('touchstart', onStart, { passive: false });
+  window.addEventListener('touchmove', onMove, { passive: false });
+  window.addEventListener('touchend', onEnd);
+  dragBox.addEventListener('mousedown', onStart);
+  window.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup', onEnd);
+})();
 
 function getTargetVideoDur() {
   const mode = document.getElementById('targetDurIn').value;
@@ -506,31 +506,21 @@ function autoFillClips(mode = 'highlights') {
       for (let i = 0; i < nSeg; i++) {
         const t0 = +((maxStart * i) / Math.max(1, nSeg - 1)).toFixed(2);
         const t1 = +Math.min(v.dur, t0 + segDur).toFixed(2);
-        clips.push({ name: v.name, uri: v.uri, mime: v.mime, isImage: false, t0, t1, dur: +(t1 - t0).toFixed(2), muteAudio: false, censors: [] });
+        clips.push({ name: v.name, uri: v.uri, mime: v.mime, isImage: false, t0, t1, dur: +(t1 - t0).toFixed(2), muteAudio: false });
       }
     } else {
       const span = v.type === 'image' ? target : +Math.min(v.dur, target).toFixed(2);
-      clips.push({ name: v.name, uri: v.uri, mime: v.mime, isImage: v.type === 'image', t0: 0, t1: span, dur: span, muteAudio: false, censors: [] });
+      clips.push({ name: v.name, uri: v.uri, mime: v.mime, isImage: v.type === 'image', t0: 0, t1: span, dur: span, muteAudio: false });
     }
   } else {
     const totalAvail = bahan.reduce((s, v) => s + (parseFloat(v.dur) || 6), 0);
     for (const v of bahan) {
       const share = totalAvail <= target ? v.dur : Math.min(v.dur, Math.max(2.5, target * (v.dur / totalAvail)));
       const span = +share.toFixed(2);
-      clips.push({ name: v.name, uri: v.uri, mime: v.mime, isImage: v.type === 'image', t0: 0, t1: span, dur: span, muteAudio: false, censors: [] });
+      clips.push({ name: v.name, uri: v.uri, mime: v.mime, isImage: v.type === 'image', t0: 0, t1: span, dur: span, muteAudio: false });
     }
   }
   renderClipsList();
-}
-
-function blurTopTextAll() {
-  if (!clips.length) autoFillClips('highlights');
-  clips.forEach(c => {
-    c.censors = c.censors || [];
-    c.censors.push({ x1: 0.05, y1: 0.02, x2: 0.95, y2: 0.24, uMin: 0, uMax: 1, block: 24 });
-  });
-  renderClipsList();
-  alert('Blur watermark atas ditambahkan ke semua klip!');
 }
 
 function renderClipsList() {
@@ -549,7 +539,7 @@ function renderClipsList() {
         <b>#${i+1} ${c.name.slice(0,26)}</b>
         <button class="btn btn-red btn-sm" style="padding:2px 7px" onclick="clips.splice(${i},1);clipsAuto=false;renderClipsList()">✕</button>
       </div>
-      <div style="color:var(--muted);margin-top:2px">${c.t0}s → ${c.t1}s (${c.dur}s) • GPU sensor: ${c.censors.length} kotak</div>
+      <div style="color:var(--muted);margin-top:2px">${c.t0}s → ${c.t1}s (${c.dur}s)</div>
     </div>
   `).join('');
 }
@@ -663,13 +653,14 @@ function startGpuRender() {
   if (!clips.length && bahan.length) autoFillClips('highlights');
   if (!clips.length) return alert('Pilih minimal 1 video/foto dari HP.');
 
-  const hasCensor = clips.some(c => c.censors && c.censors.length > 0);
   const payload = {
     slug: document.getElementById('slugIn').value.trim() || 'berita_repostium',
     source: document.getElementById('sourceIn').value.trim() || 'sc/',
     bgmMood: document.getElementById('bgmMoodIn').value || 'none',
     bgmVolume: (parseInt(document.getElementById('bgmVolIn').value, 10) || 22) / 100.0,
-    censorNotice: hasCensor ? 'Sebagian visual & identitas disensor demi privasi dan kenyamanan' : '',
+    boxX,
+    boxY,
+    boxScale,
     cards: validCards,
     clips,
     youtubeTitle: (document.getElementById('ytTitleIn').value.trim() || validCards[0].text).slice(0, 70),

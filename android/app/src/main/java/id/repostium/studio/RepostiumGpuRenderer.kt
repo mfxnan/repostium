@@ -17,11 +17,9 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.TextureOverlay
-import com.google.common.collect.ImmutableList
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -30,6 +28,7 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import com.google.common.collect.ImmutableList
 import java.io.File
 import java.nio.ByteBuffer
 import kotlin.math.max
@@ -123,27 +122,28 @@ class RepostiumGpuRenderer(private val context: Context) {
         val totalDurUs = (totalDurSec * 1_000_000f).toLong()
 
         onLog("=== Repostium GPU Render (MediaCodec + OpenGL ES): ${req.slug} ===")
-        onLog("Target durasi: ${"%.2f".format(totalDurSec)}s | Klip: ${plan.size} | Kartu: ${req.cards.size} | Backsound: ${req.bgmMood}")
+        onLog(
+            "Durasi: ${"%.2f".format(totalDurSec)}s | Klip: ${plan.size} | Kartu: ${req.cards.size} | " +
+                "Posisi Box: Y=${(req.boxY * 100).toInt()}% Skala=${(req.boxScale * 100).toInt()}%"
+        )
         onLog("[1/2] Menyiapkan overlay kartu resmi (repostium_textbox.png)...")
 
         val bitmapsToRecycle = mutableListOf<Bitmap>()
         val schedule = buildCardSchedule(req.cards, req.source, totalDurUs, bitmapsToRecycle)
-        val overlays = mutableListOf<BitmapOverlay>(RepostiumCardOverlay(schedule, totalDurUs))
-
-        val noticeBmp = cardRenderer.renderNoticeStrip(req.censorNotice)
-        if (noticeBmp != null) {
-            bitmapsToRecycle.add(noticeBmp)
-            overlays.add(RepostiumNoticeOverlay(noticeBmp, totalDurUs))
-        }
+        val overlays = listOf<TextureOverlay>(
+            RepostiumCardOverlay(
+                schedule = schedule,
+                totalDurUs = totalDurUs,
+                boxX = req.boxX,
+                boxY = req.boxY,
+                boxScale = req.boxScale
+            )
+        )
+        val overlayEffect = OverlayEffect(ImmutableList.copyOf(overlays))
 
         onLog("[2/2] Menjalankan hardware GPU pipeline (1080x1920 H.264 MediaCodec)...")
 
-        val overlayEffect = OverlayEffect(ImmutableList.copyOf<TextureOverlay>(overlays))
-
         // Primary sequence (video/images + original audio)
-        // Note: OverlayEffect MUST be attached to EditedMediaItem.effects (after Presentation 1080x1920)
-        // because Media3 TransformerSingleInputVideoGraph ignores non-Presentation effects on Composition.
-        var curStartUs = 0L
         val primaryItems = plan.map { clip ->
             val miBuilder = MediaItem.Builder().setUri(Uri.parse(clip.uri))
             if (clip.isImage) {
@@ -159,17 +159,13 @@ class RepostiumGpuRenderer(private val context: Context) {
                 )
             }
 
-            val clipStartUs = curStartUs
-            val clipDurUs = (clip.dur * 1_000_000f).toLong()
-            curStartUs += clipDurUs
-
             val videoEffects = listOf<Effect>(
                 Presentation.createForWidthAndHeight(
                     RepostiumCardRenderer.OUT_W,
                     RepostiumCardRenderer.OUT_H,
                     Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
                 ),
-                RepostiumGradeAndCensorEffect(clip.censors, clipStartUs, clipDurUs),
+                RepostiumColorGradeEffect(),
                 overlayEffect
             )
 

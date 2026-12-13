@@ -524,22 +524,6 @@ class MainActivity : AppCompatActivity() {
                     val clips = mutableListOf<ClipItem>()
                     for (i in 0 until clipsArr.length()) {
                         val cl = clipsArr.getJSONObject(i)
-                        val censorsArr = cl.optJSONArray("censors") ?: JSONArray()
-                        val censors = mutableListOf<CensorBox>()
-                        for (j in 0 until censorsArr.length()) {
-                            val cb = censorsArr.getJSONObject(j)
-                            censors.add(
-                                CensorBox(
-                                    x1 = cb.getDouble("x1").toFloat(),
-                                    y1 = cb.getDouble("y1").toFloat(),
-                                    x2 = cb.getDouble("x2").toFloat(),
-                                    y2 = cb.getDouble("y2").toFloat(),
-                                    uMin = cb.optDouble("uMin", 0.0).toFloat(),
-                                    uMax = cb.optDouble("uMax", 1.0).toFloat(),
-                                    mosaicBlock = cb.optDouble("block", 24.0).toFloat()
-                                )
-                            )
-                        }
                         clips.add(
                             ClipItem(
                                 name = cl.optString("name", "clip"),
@@ -549,8 +533,7 @@ class MainActivity : AppCompatActivity() {
                                 t0 = cl.optDouble("t0", 0.0).toFloat(),
                                 t1 = cl.optDouble("t1", 5.0).toFloat(),
                                 dur = cl.optDouble("dur", 5.0).toFloat(),
-                                muteAudio = cl.optBoolean("muteAudio", false),
-                                censors = censors
+                                muteAudio = cl.optBoolean("muteAudio", false)
                             )
                         )
                     }
@@ -560,7 +543,9 @@ class MainActivity : AppCompatActivity() {
                         source = obj.optString("source", "sc/"),
                         bgmMood = obj.optString("bgmMood", "none"),
                         bgmVolume = obj.optDouble("bgmVolume", 0.22).toFloat(),
-                        censorNotice = obj.optString("censorNotice", ""),
+                        boxX = obj.optDouble("boxX", 0.0).toFloat(),
+                        boxY = obj.optDouble("boxY", 0.864583).toFloat(),
+                        boxScale = obj.optDouble("boxScale", 1.0).toFloat(),
                         cards = cards,
                         clips = clips,
                         youtubeTitle = obj.optString("youtubeTitle", ""),

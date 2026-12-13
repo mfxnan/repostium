@@ -8,16 +8,6 @@ data class CardItem(
     val isTitle: Boolean = false
 )
 
-data class CensorBox(
-    val x1: Float,
-    val y1: Float,
-    val x2: Float,
-    val y2: Float,
-    val uMin: Float = 0f,
-    val uMax: Float = 1f,
-    val mosaicBlock: Float = 24f
-)
-
 data class ClipItem(
     val name: String,
     val uri: String,
@@ -26,8 +16,7 @@ data class ClipItem(
     val t0: Float,
     val t1: Float,
     val dur: Float,
-    val muteAudio: Boolean = false,
-    val censors: List<CensorBox> = emptyList()
+    val muteAudio: Boolean = false
 )
 
 data class RenderRequest(
@@ -35,7 +24,9 @@ data class RenderRequest(
     val source: String,
     val bgmMood: String,
     val bgmVolume: Float,
-    val censorNotice: String,
+    val boxX: Float = 0f,
+    val boxY: Float = 0.864583f,
+    val boxScale: Float = 1.0f,
     val cards: List<CardItem>,
     val clips: List<ClipItem>,
     val youtubeTitle: String,
