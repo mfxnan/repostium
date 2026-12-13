@@ -10,17 +10,23 @@ if exist ".studio\server.pid" goto :check_running
 goto :start_bg
 
 :check_running
+set OLD_PID=
 set /p OLD_PID=<".studio\server.pid"
+if "%OLD_PID%"=="" goto :clean_pid
 powershell -NoProfile -Command "if (Get-Process -Id %OLD_PID% -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }"
 if not errorlevel 1 goto :already_running
+
+:clean_pid
 del /f /q ".studio\server.pid" >nul 2>&1
 
 :start_bg
 echo Membuka Repostium Interactive Web Studio di background...
 type nul > ".studio\server.log"
-powershell -NoProfile -Command "$p = Start-Process -FilePath '.venv\Scripts\pythonw.exe' -ArgumentList '-u','studio_web.py','--log-file','.studio\server.log','--pid-file','.studio\server.pid' -WorkingDirectory '%CD%' -WindowStyle Hidden -PassThru; Set-Content -Path '.studio\server.pid' -Value $p.Id"
+set PY_BG=.venv\Scripts\pythonw.exe
+if not exist "%PY_BG%" set PY_BG=.venv\Scripts\python.exe
+powershell -NoProfile -Command "$p = Start-Process -FilePath '%PY_BG%' -ArgumentList '-u','studio_web.py','--log-file','.studio\server.log','--pid-file','.studio\server.pid' -WorkingDirectory '%CD%' -WindowStyle Hidden -PassThru; Set-Content -Path '.studio\server.pid' -Value $p.Id"
 timeout /t 2 /nobreak >nul
-echo [OK] Server berjalan di background -> http://127.0.0.1:8765
+echo [OK] Server berjalan di background (Lokal: http://127.0.0.1:8765)
 goto :show_logs
 
 :already_running

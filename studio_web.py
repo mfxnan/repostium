@@ -83,23 +83,36 @@ def safe_resolve(base: Path, name: str) -> Path | None:
     return None
 
 
+BAHAN_META_CACHE: dict[tuple[str, int, int], dict] = {}
+
+
 def list_bahan_items() -> list[dict]:
     BAHAN_DIR.mkdir(exist_ok=True)
     items = []
     for p in sorted(BAHAN_DIR.iterdir()):
         if not p.is_file() or p.name.startswith("."):
             continue
+        st = p.stat()
+        key = (p.name, getattr(st, "st_mtime_ns", int(st.st_mtime * 1e9)), st.st_size)
+        cached = BAHAN_META_CACHE.get(key)
+        if cached is not None:
+            items.append(dict(cached))
+            continue
         ext = p.suffix.lower()
-        size_mb = round(p.stat().st_size / (1024 * 1024), 2)
+        size_mb = round(st.st_size / (1024 * 1024), 2)
+        item = None
         if ext in VIDEO_EXTS:
             w, h, dur = probe_video_meta(p)
-            items.append({"name": p.name, "src": f"bahan/{p.name}", "type": "video", "dur": round(dur, 2), "width": w, "height": h, "size_mb": size_mb})
+            item = {"name": p.name, "src": f"bahan/{p.name}", "type": "video", "dur": round(dur, 2), "width": w, "height": h, "size_mb": size_mb}
         elif ext in {".jpg", ".jpeg", ".png", ".webp"}:
-            items.append({"name": p.name, "src": f"bahan/{p.name}", "type": "image", "dur": 5.0, "width": 0, "height": 0, "size_mb": size_mb})
+            item = {"name": p.name, "src": f"bahan/{p.name}", "type": "image", "dur": 5.0, "width": 0, "height": 0, "size_mb": size_mb}
         elif ext in AUDIO_EXTS:
             info = ffprobe_info(p)
             dur = round(float(info.get("format", {}).get("duration", 0)), 2)
-            items.append({"name": p.name, "src": f"bahan/{p.name}", "type": "audio", "dur": dur, "width": 0, "height": 0, "size_mb": size_mb})
+            item = {"name": p.name, "src": f"bahan/{p.name}", "type": "audio", "dur": dur, "width": 0, "height": 0, "size_mb": size_mb}
+        if item is not None:
+            BAHAN_META_CACHE[key] = item
+            items.append(dict(item))
     return items
 
 
@@ -519,9 +532,7 @@ async function softenAllCards() {
   checkMetaLive();
 }
 
-async function loadBahan() {
-  const res = await fetch('/api/bahan');
-  bahan = await res.json();
+function renderBahanList() {
   const box = document.getElementById('bahanList');
   if (!bahan.length) {
     box.innerHTML = '<div class="pill">Folder bahan/ kosong. Upload file atau taruh di bahan/.</div>';
@@ -536,7 +547,14 @@ async function loadBahan() {
       <span class="pill">${b.type === 'audio' ? 'Ref Audio' : 'Pilih'}</span>
     </div>
   `).join('');
-  if (!activeMedia) {
+}
+
+async function loadBahan() {
+  const res = await fetch('/api/bahan');
+  bahan = await res.json();
+  renderBahanList();
+  if (!activeMedia || !bahan.some(x => x.name === activeMedia.name)) {
+    activeMedia = null;
     const firstVisual = bahan.findIndex(x => x.type !== 'audio');
     if (firstVisual >= 0) selectMedia(firstVisual);
   }
@@ -561,7 +579,7 @@ function selectMedia(idx) {
   range.value = 0;
   document.getElementById('clipT0').value = 0;
   document.getElementById('clipT1').value = Math.min(m.dur, 6.0).toFixed(1);
-  loadBahan();
+  renderBahanList();
   loadFrame(0);
 }
 
@@ -893,6 +911,12 @@ class StudioHandler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
+    def _safe_write(self, data: bytes):
+        try:
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+            pass
+
     def _send_json(self, obj, code=200):
         raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
@@ -900,7 +924,7 @@ class StudioHandler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()
-        self.wfile.write(raw)
+        self._safe_write(raw)
 
     def _read_json(self) -> dict:
         n = int(self.headers.get("Content-Length", "0"))
@@ -917,7 +941,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
             self.send_header("Content-Length", str(len(raw)))
             self.end_headers()
-            self.wfile.write(raw)
+            self._safe_write(raw)
             return
 
         if path == "/api/bahan":
@@ -945,7 +969,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "image/jpeg")
             self.send_header("Content-Length", str(len(jpg)))
             self.end_headers()
-            self.wfile.write(jpg)
+            self._safe_write(jpg)
             return
 
         if path.startswith("/files/hasil/") or path.startswith("/files/tmp/") or path.startswith("/files/sounds/"):
@@ -981,7 +1005,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                 self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
                 self.send_header("Content-Length", str(len(chunk)))
                 self.end_headers()
-                self.wfile.write(chunk)
+                self._safe_write(chunk)
                 return
 
             data = target.read_bytes()
@@ -990,7 +1014,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             self.send_header("Accept-Ranges", "bytes")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
-            self.wfile.write(data)
+            self._safe_write(data)
             return
 
         self.send_error(HTTPStatus.NOT_FOUND)
@@ -1060,6 +1084,14 @@ class StudioHandler(BaseHTTPRequestHandler):
 
 class ReusableHTTPServer(ThreadingHTTPServer):
     allow_reuse_address = True
+
+    def handle_error(self, request, client_address):
+        exc = sys.exc_info()[1]
+        if isinstance(exc, (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)) or (
+            isinstance(exc, OSError) and getattr(exc, "winerror", None) in (10053, 10054)
+        ):
+            return
+        super().handle_error(request, client_address)
 
 
 def _get_lan_ip() -> str:
