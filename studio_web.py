@@ -260,7 +260,7 @@ HTML_UI = r"""<!DOCTYPE html>
       <h2>2. Timeline Klip (Audio Asli Utuh) <span id="totalClipDur" class="pill">0.0s</span></h2>
       <div class="row" style="margin-bottom:8px">
         <label style="margin:0;white-space:nowrap">Target Durasi Akhir:</label>
-        <select id="targetDurIn" onchange="if(clipsAuto)autoFillClips(lastAutoMode);else renderClipsList()" style="padding:5px 8px;font-size:12px">
+        <select id="targetDurIn" autocomplete="off" onchange="if(clipsAuto)autoFillClips(lastAutoMode);else renderClipsList();saveDraft();" style="padding:5px 8px;font-size:12px">
           <option value="59.5" selected>~1 Menit (59.5s — Standar Repostium)</option>
           <option value="45">45 Detik</option>
           <option value="30">30 Detik</option>
@@ -440,6 +440,7 @@ function renderCardsEditor() {
   `).join('');
   updateLivePreview();
   if (typeof renderClipsList === 'function') renderClipsList();
+  if (typeof saveDraft === 'function') saveDraft();
 }
 
 function addCard() {
@@ -465,6 +466,7 @@ async function parseRawScript() {
   if (clipsAuto) autoFillClips(lastAutoMode);
   renderCardsEditor();
   checkMetaLive();
+  saveDraft();
 }
 
 function onCardEdit(i, val) {
@@ -714,6 +716,7 @@ function renderClipsList() {
       <div style="color:var(--muted);margin-top:3px">${c.t0}s → ${c.t1}s (${c.dur}s, ${c.mute_audio ? 'mute' : 'audio asli'}) • sensor: ${c.censors.length} kotak</div>
     </div>
   `).join('');
+  if (typeof saveDraft === 'function') saveDraft();
 }
 
 function onBgmChange() {
@@ -820,11 +823,64 @@ async function runCleanup() {
   const d = await res.json();
   alert(`Selesai! bahan/ terhapus: ${d.bahan_removed}, tmp/ terhapus: ${d.tmp_removed}.`);
   activeMedia = null; bgImage = null; clips = []; clipsAuto = false; drawnBoxes = [];
+  saveDraft();
   redrawCanvas(); renderClipsList(); loadBahan();
 }
 
+function saveDraft() {
+  try {
+    localStorage.setItem('repostium_draft_v1', JSON.stringify({
+      rawScript: document.getElementById('rawScriptIn').value,
+      source: document.getElementById('sourceIn').value,
+      slug: document.getElementById('slugIn').value,
+      ytTitle: document.getElementById('ytTitleIn').value,
+      tags: document.getElementById('tagsIn').value,
+      pin: document.getElementById('pinIn').value,
+      bgmMood: document.getElementById('bgmMoodIn').value,
+      bgmVol: document.getElementById('bgmVolIn').value,
+      targetDur: document.getElementById('targetDurIn').value,
+      cards,
+      clips,
+      clipsAuto,
+      lastAutoMode,
+    }));
+  } catch (e) {}
+}
+
+function restoreDraft() {
+  try {
+    const raw = localStorage.getItem('repostium_draft_v1');
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    if (d.rawScript !== undefined) document.getElementById('rawScriptIn').value = d.rawScript;
+    if (d.source) document.getElementById('sourceIn').value = d.source;
+    if (d.slug) document.getElementById('slugIn').value = d.slug;
+    if (d.ytTitle !== undefined) document.getElementById('ytTitleIn').value = d.ytTitle;
+    if (d.tags) document.getElementById('tagsIn').value = d.tags;
+    if (d.pin) document.getElementById('pinIn').value = d.pin;
+    if (d.bgmMood) { document.getElementById('bgmMoodIn').value = d.bgmMood; onBgmChange(); }
+    if (d.bgmVol) { document.getElementById('bgmVolIn').value = d.bgmVol; onBgmVolChange(); }
+    if (d.targetDur) document.getElementById('targetDurIn').value = d.targetDur;
+    if (Array.isArray(d.cards) && d.cards.length) cards = d.cards;
+    if (Array.isArray(d.clips)) clips = d.clips;
+    clipsAuto = !!d.clipsAuto;
+    if (d.lastAutoMode) lastAutoMode = d.lastAutoMode;
+  } catch (e) {}
+}
+
+['rawScriptIn','sourceIn','slugIn','ytTitleIn','tagsIn','pinIn','bgmMoodIn','bgmVolIn'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('input', saveDraft);
+});
+
+restoreDraft();
 renderCardsEditor();
-loadBahan();
+loadBahan().then(() => {
+  const avail = new Set(bahan.map(b => b.src));
+  const before = clips.length;
+  clips = clips.filter(c => avail.has(c.src));
+  if (clips.length !== before) { clipsAuto = false; saveDraft(); renderClipsList(); }
+});
 renderClipsList();
 pollStatus();
 </script>
@@ -841,6 +897,7 @@ class StudioHandler(BaseHTTPRequestHandler):
         raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()
         self.wfile.write(raw)
@@ -857,6 +914,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             raw = HTML_UI.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
             self.send_header("Content-Length", str(len(raw)))
             self.end_headers()
             self.wfile.write(raw)

@@ -23,8 +23,8 @@ from media_backend import (
     blend_rgb,
     fill_resize_rgb,
     is_termux,
+    iter_clip_frames_rgb,
     probe_video_meta,
-    read_clip_frames_rgb,
     save_contact_sheet,
 )
 
@@ -181,15 +181,20 @@ def mix_original_with_bgm(orig_m4a: Path, bgm_path: Path, out_m4a: Path, orig_du
     ]).decode().strip())
 
 
-def _rgba_to_precomp(img: Image.Image) -> tuple[np.ndarray, np.ndarray]:
-    """Convert 1080x1920 RGBA PIL image to (rgb_f32, alpha_f32_3ch) for fast compositing."""
-    arr = np.asarray(img.convert("RGBA"), dtype=np.float32)
+def _rgba_to_precomp(img: Image.Image, y_slice: slice = slice(None)) -> tuple[np.ndarray, np.ndarray]:
+    """Convert RGBA PIL image (optionally cropped vertically to y_slice) to (rgb_f32, alpha_f32_3ch)."""
+    im = img.convert("RGBA")
+    if y_slice != slice(None):
+        y0 = 0 if y_slice.start is None else y_slice.start
+        y1 = im.height if y_slice.stop is None else y_slice.stop
+        im = im.crop((0, y0, im.width, y1))
+    arr = np.asarray(im, dtype=np.float32)
     rgb = arr[:, :, :3]
     alpha = arr[:, :, 3:4] / 255.0
     return rgb, alpha
 
 
-def _make_notice_overlay(text: str) -> tuple[np.ndarray, np.ndarray] | None:
+def _make_notice_overlay(text: str, y_slice: slice = slice(120, 210)) -> tuple[np.ndarray, np.ndarray] | None:
     if not text.strip():
         return None
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -207,17 +212,17 @@ def _make_notice_overlay(text: str) -> tuple[np.ndarray, np.ndarray] | None:
     for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (2, 2)):
         dr.text((x + dx, y + dy), text, font=font, fill=(0, 0, 0, 150))
     dr.text((x, y), text, font=font, fill=(255, 255, 255, 205))
-    return _rgba_to_precomp(img)
+    return _rgba_to_precomp(img, y_slice=y_slice)
 
 
 def _composite_overlay(base_rgb: np.ndarray, ov_rgb: np.ndarray, ov_alpha: np.ndarray,
                        opacity: float = 1.0, y_slice: slice = slice(None)) -> np.ndarray:
-    """Fast ROI alpha-composite over base_rgb in-place."""
+    """Fast ROI alpha-composite over base_rgb[y_slice] in-place (ov arrays pre-sliced to y_slice)."""
     if opacity <= 0.0:
         return base_rgb
-    a = ov_alpha[y_slice] * opacity
+    a = ov_alpha * opacity
     sub = base_rgb[y_slice].astype(np.float32)
-    blended = sub * (1.0 - a) + ov_rgb[y_slice] * a
+    blended = sub * (1.0 - a) + ov_rgb * a
     base_rgb[y_slice] = blended.astype(np.uint8)
     return base_rgb
 
@@ -247,15 +252,12 @@ def interp_box(keyframes, u: float):
 
 def render_clip(src_path: Path, t_start: float, t_end: float, out_dur: float,
                 censors=None, zoom_range=(1.00, 1.03)):
-    """Yield processed 1080x1920 RGB uint8 frames one-by-one."""
-    src_frames = read_clip_frames_rgb(src_path, t_start, t_end, target_fps=FPS)
-    n_out = int(round(out_dur * FPS))
-
-    for i in range(n_out):
+    """Yield processed 1080x1920 RGB uint8 frames one-by-one with O(1) RAM."""
+    n_out = max(1, int(round(out_dur * FPS)))
+    for i, src_fr in enumerate(iter_clip_frames_rgb(src_path, t_start, t_end, n_out=n_out, target_fps=FPS)):
         u = i / max(1, n_out - 1)
-        idx = min(len(src_frames) - 1, int(round(u * (len(src_frames) - 1))))
         zoom = zoom_range[0] + (zoom_range[1] - zoom_range[0]) * u
-        fr = fill_resize_rgb(src_frames[idx], W, H, zoom=zoom)
+        fr = fill_resize_rgb(src_fr, W, H, zoom=zoom)
         if censors:
             for c in censors:
                 u_min, u_max = c.get("active", [0.0, 1.0])
@@ -339,16 +341,21 @@ def render_project_video(
     else:
         audio_m4a = audio_orig_m4a
 
+    # Pre-sliced vertical ROIs for the unified repostium_textbox.png (card + footer merged in 1 file!)
+    BOX_SLICE = slice(1400, 1920)   # Entire unified textbox + integrated footer + drop shadow (520px tall)
+    TEXT_SLICE = slice(1510, 1752)  # Inner text body ONLY (242px tall)
+    TOP_SLICE = slice(120, 210)     # Subtle top censor notice (90px tall)
+
     # Card schedule: keep Card #1 (Judul) locked to its exact first 5 seconds (00-05s)
     # whenever total_dur > card1_dur + 1.0, and smoothly adapt Cards #2..N across the rest!
     card_schedule = []
     if len(card_pngs) == 1:
-        rgb, alpha = _rgba_to_precomp(Image.open(card_pngs[0][0]))
+        rgb, alpha = _rgba_to_precomp(Image.open(card_pngs[0][0]), y_slice=BOX_SLICE)
         card_schedule.append({"start": 0.0, "end": total_dur, "rgb": rgb, "alpha": alpha})
     else:
         c1_png, c1_raw_dur = card_pngs[0]
         c1_dur = min(float(c1_raw_dur), max(2.0, total_dur * 0.45)) if total_dur <= float(c1_raw_dur) + 1.0 else float(c1_raw_dur)
-        rgb0, alpha0 = _rgba_to_precomp(Image.open(c1_png))
+        rgb0, alpha0 = _rgba_to_precomp(Image.open(c1_png), y_slice=BOX_SLICE)
         card_schedule.append({"start": 0.0, "end": c1_dur, "rgb": rgb0, "alpha": alpha0})
 
         rest = card_pngs[1:]
@@ -360,21 +367,16 @@ def render_project_video(
             seg_d = max(0.5, float(c_dur)) * rest_scale
             st = t_cur
             en = total_dur if idx == len(rest) - 1 else (t_cur + seg_d)
-            rgb, alpha = _rgba_to_precomp(Image.open(png_path))
+            rgb, alpha = _rgba_to_precomp(Image.open(png_path), y_slice=BOX_SLICE)
             card_schedule.append({"start": st, "end": en, "rgb": rgb, "alpha": alpha})
             t_cur = en
 
-    notice_ov = _make_notice_overlay(censor_notice)
+    notice_ov = _make_notice_overlay(censor_notice, y_slice=TOP_SLICE)
     tpl_blank_path = Path(template_png) if template_png else (REPO_ROOT / "assets" / "repostium_textbox.png")
     blank_im = Image.open(tpl_blank_path).convert("RGBA")
     if blank_im.size != (W, H):
         blank_im = blank_im.resize((W, H), Image.Resampling.LANCZOS)
-    blank_rgb, blank_alpha = _rgba_to_precomp(blank_im)
-
-    # Pre-sliced vertical ROIs for the unified repostium_textbox.png (card + footer merged in 1 file!)
-    BOX_SLICE = slice(1400, 1920)   # Entire unified textbox + integrated footer + drop shadow
-    TEXT_SLICE = slice(1510, 1752)  # Inner text body ONLY (keeps SC/ tab, 3 slashes & footer 100% solid!)
-    TOP_SLICE = slice(120, 210)     # Subtle top censor notice
+    blank_rgb, blank_alpha = _rgba_to_precomp(blank_im, y_slice=TEXT_SLICE)
 
     x264_preset = "veryfast" if is_termux() else "fast"
     xfade_frames = int(round(XFADE * FPS))

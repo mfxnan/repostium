@@ -77,11 +77,23 @@ def extract_single_frame_pil(path: Path, t: float) -> Image.Image | None:
         return None
 
 
-def read_clip_frames_rgb(path: Path, t_start: float, t_end: float, target_fps: int = 30) -> list[np.ndarray]:
-    """Read source frames in [t_start..t_end] as list of uint8 RGB numpy arrays."""
+def iter_clip_frames_rgb(path: Path, t_start: float, t_end: float, n_out: int, target_fps: int = 30):
+    """Yield n_out RGB uint8 frames one-by-one from [t_start..t_end] with O(1) RAM.
+
+    Essential for Termux Android where loading 55s of 1080x1920 frames into RAM (>10 GB)
+    triggers Android OOM SIGKILL (-9).
+    """
+    n_out = max(1, int(n_out))
     if path.suffix.lower() in IMAGE_EXTS:
         im = Image.open(path).convert("RGB")
-        return [np.asarray(im, dtype=np.uint8)]
+        fr = np.asarray(im, dtype=np.uint8)
+        for _ in range(n_out):
+            yield fr
+        return
+
+    span = max(0.15, float(t_end) - float(t_start))
+    out_dur = max(0.1, n_out / float(target_fps))
+    dec_fps = max(1.0, float(target_fps) * (span / out_dur))
 
     if HAS_CV2 and not os.environ.get("REPOSTIUM_FORCE_PIL"):
         cap = cv2.VideoCapture(str(path))
@@ -89,36 +101,81 @@ def read_clip_frames_rgb(path: Path, t_start: float, t_end: float, target_fps: i
             src_fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
             total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
             f_start = max(0, int(t_start * src_fps))
-            f_end = min(total - 1, int(np.ceil(t_end * src_fps)) + 2)
+            f_end = min(max(0, total - 1), int(np.ceil(t_end * src_fps)) + 2)
             cap.set(cv2.CAP_PROP_POS_FRAMES, f_start)
-            frames = []
-            for _ in range(f_start, f_end + 1):
-                ok, fr = cap.read()
-                if not ok:
-                    break
-                frames.append(cv2.cvtColor(fr, cv2.COLOR_BGR2RGB))
-            cap.release()
-            if frames:
-                return frames
+            cur_idx = f_start - 1
+            last_fr = None
+            try:
+                for i in range(n_out):
+                    u = i / max(1, n_out - 1)
+                    want = min(f_end, f_start + int(round(u * max(0.0, (t_end - t_start) * src_fps))))
+                    while cur_idx < want:
+                        ok, fr = cap.read()
+                        if not ok or fr is None:
+                            break
+                        cur_idx += 1
+                        last_fr = cv2.cvtColor(fr, cv2.COLOR_BGR2RGB)
+                    if last_fr is None:
+                        break
+                    yield last_fr
+            finally:
+                cap.release()
+            if last_fr is not None:
+                return
 
-    # Native FFmpeg raw RGB pipe fallback (fast, rotation-aware, zero OpenCV!)
+    # Native FFmpeg streaming raw RGB pipe (O(1) RAM: 1 frame in memory at a time!)
     w, h, _ = probe_video_meta(path)
     if w <= 0 or h <= 0:
         raise RuntimeError(f"Cannot read dimensions of {path}")
-    span = max(0.15, (t_end - t_start) + 0.1)
-    raw = subprocess.check_output([
-        "ffmpeg", "-v", "error",
-        "-ss", f"{max(0.0, t_start):.3f}", "-t", f"{span:.3f}",
-        "-i", str(path),
-        "-vf", f"fps={target_fps}",
-        "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
-    ])
     frame_bytes = w * h * 3
-    n = len(raw) // frame_bytes
-    if n <= 0:
+    cmd = [
+        "ffmpeg", "-v", "error",
+        "-ss", f"{max(0.0, t_start):.3f}", "-t", f"{span + 0.15:.3f}",
+        "-i", str(path),
+        "-vf", f"fps={dec_fps:.6f}",
+        "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
+    ]
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    assert proc.stdout is not None
+    last_fr = None
+    yielded = 0
+    try:
+        while yielded < n_out:
+            buf = bytearray()
+            while len(buf) < frame_bytes:
+                chunk = proc.stdout.read(frame_bytes - len(buf))
+                if not chunk:
+                    break
+                buf.extend(chunk)
+            if len(buf) < frame_bytes:
+                break
+            last_fr = np.frombuffer(buf, dtype=np.uint8).reshape((h, w, 3)).copy()
+            yield last_fr
+            yielded += 1
+    finally:
+        try:
+            proc.stdout.close()
+        except Exception:
+            pass
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=2.0)
+            except Exception:
+                proc.kill()
+                proc.wait()
+
+    if last_fr is None:
         raise RuntimeError(f"No frames decoded from {path} [{t_start}..{t_end}]")
-    arr = np.frombuffer(raw[:n * frame_bytes], dtype=np.uint8).reshape((n, h, w, 3))
-    return [arr[i].copy() for i in range(n)]
+    while yielded < n_out:
+        yield last_fr
+        yielded += 1
+
+
+def read_clip_frames_rgb(path: Path, t_start: float, t_end: float, target_fps: int = 30) -> list[np.ndarray]:
+    """Compatibility wrapper returning a list of frames (prefer iter_clip_frames_rgb for low RAM)."""
+    n_est = max(1, int(round(max(0.15, t_end - t_start) * target_fps)))
+    return list(iter_clip_frames_rgb(path, t_start, t_end, n_out=n_est, target_fps=target_fps))
 
 
 def fill_resize_rgb(frame: np.ndarray, out_w: int, out_h: int, zoom: float = 1.0) -> np.ndarray:
