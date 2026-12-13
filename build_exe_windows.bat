@@ -12,8 +12,11 @@ echo [1/2] Memastikan PyInstaller terpasang di .venv...
 if errorlevel 1 goto :build_err
 
 echo [2/2] Membungkus studio_desktop.py menjadi RepostiumStudio.exe...
-.venv\Scripts\pyinstaller.exe --noconfirm --clean --onefile --windowed --name RepostiumStudio --distpath . --workpath tmp\pyinstaller_work --specpath tmp\pyinstaller_spec --add-data "assets;assets" --add-data "scripts;scripts" studio_desktop.py
+.venv\Scripts\pyinstaller.exe --noconfirm --clean --onefile --windowed --name RepostiumStudio --distpath . --workpath "%CD%\tmp\pyinstaller_work" --specpath "%CD%\tmp\pyinstaller_spec" --paths "%CD%\scripts" --paths "%CD%\assets" --hidden-import generate_bgm --add-data "%CD%\assets;assets" --add-data "%CD%\scripts;scripts" studio_desktop.py
 if errorlevel 1 goto :build_err
+
+if exist "%CD%\tmp\pyinstaller_work" rmdir /s /q "%CD%\tmp\pyinstaller_work"
+if exist "%CD%\tmp\pyinstaller_spec" rmdir /s /q "%CD%\tmp\pyinstaller_spec"
 
 echo.
 echo ==============================================================
