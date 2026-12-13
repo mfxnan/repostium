@@ -139,13 +139,13 @@ class RepostiumDesktopApp:
             {"text": "MENURUT KAMU BAGAIMANA SOAL PERISTIWA INI? TULIS PENDAPATMU DI KOLOM KOMENTAR!", "dur": 5.0},
         ]
         self.selected_card_idx = 0
-        self.drawn_boxes: list[list[float]] = []
-        self.censor_visible = False
+        self.box_x = 0.0
+        self.box_y = 0.864583
+        self.box_scale = 1.0
         self.rendering = False
         self.log_queue: queue.Queue = queue.Queue()
         self.preview_photo = None
-        self.drag_start = None
-        self.drag_rect = None
+        self.drag_origin = None
         self.audio_proc: subprocess.Popen | None = None
         self.last_result: dict | None = None
 
@@ -192,16 +192,16 @@ class RepostiumDesktopApp:
         tk.Label(top, text=" Desktop Studio (Ringan • Tanpa Web Server)", bg=CARD, fg=TEXT, font=("Segoe UI", 11, "bold")).pack(side="left", padx=8)
         self._btn(top, "🧹 Bersihkan bahan/ & tmp/", self.run_cleanup, bg="#3B1A1E", fg="#FF8A8E").pack(side="right")
 
-        # Main 3-column container (Col 3 hidden by default!)
+        # Main 3-column container (Col 3 = Live 9:16 Textbox Positioner!)
         self.body = tk.Frame(self.root, bg=BG)
         self.body.pack(fill="both", expand=True, padx=10, pady=(0, 10))
         self.body.grid_rowconfigure(0, weight=1)
-        self.body.grid_columnconfigure(0, weight=0, minsize=310)
+        self.body.grid_columnconfigure(0, weight=0, minsize=300)
         self.body.grid_columnconfigure(1, weight=1, minsize=460)
-        self.body.grid_columnconfigure(2, weight=0)
+        self.body.grid_columnconfigure(2, weight=0, minsize=310)
 
         # ---- COLUMN 1: BAHAN & TIMELINE ----
-        col1 = tk.Frame(self.body, bg=BG, width=310)
+        col1 = tk.Frame(self.body, bg=BG, width=300)
         col1.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
 
         f_bahan = self._label_frame(col1, "1. Bahan Mentah (PC / bahan/)")
@@ -227,7 +227,7 @@ class RepostiumDesktopApp:
         self.target_cb.pack(side="right", fill="x", expand=True, padx=(4, 0))
         self.target_cb.bind("<<ComboboxSelected>>", lambda _e: self._on_target_change())
 
-        self.clips_lb = tk.Listbox(f_tl, height=7, bg=FIELD, fg=TEXT, selectbackground="#252C3B", bd=0, highlightthickness=1, highlightbackground=LINE, font=("Segoe UI", 9))
+        self.clips_lb = tk.Listbox(f_tl, height=9, bg=FIELD, fg=TEXT, selectbackground="#252C3B", bd=0, highlightthickness=1, highlightbackground=LINE, font=("Segoe UI", 9))
         self.clips_lb.pack(fill="both", expand=True, pady=(0, 6))
 
         r_c1 = tk.Frame(f_tl, bg=CARD)
@@ -235,13 +235,6 @@ class RepostiumDesktopApp:
         self._btn(r_c1, "⚡ Highlight ~60s", lambda: self.auto_fill_clips("highlights"), bg=YELLOW, fg="#0B0D11").pack(side="left", fill="x", expand=True, padx=(0, 4))
         self._btn(r_c1, "▶ 1 Klip Utuh", lambda: self.auto_fill_clips("continuous")).pack(side="left", padx=(0, 4))
         self._btn(r_c1, "✕", self.clear_clips, bg="#3B1A1E", fg="#FF8A8E").pack(side="right")
-
-        r_c2 = tk.Frame(f_tl, bg=CARD)
-        r_c2.pack(fill="x", pady=(0, 4))
-        self._btn(r_c2, "🕶 Blur Teks Atas Semua Klip", self.blur_top_all).pack(fill="x")
-
-        self.toggle_censor_btn = self._btn(f_tl, "🎛 Tampilkan Sensor & Potong Manual", self.toggle_censor_panel)
-        self.toggle_censor_btn.pack(fill="x", pady=(4, 0))
 
         # ---- COLUMN 2: SUMBER, SCRIPT, BGM & RENDER ----
         col2 = tk.Frame(self.body, bg=BG)
@@ -344,54 +337,59 @@ class RepostiumDesktopApp:
         self.copy_meta_btn.pack(side="left", padx=(0, 4))
         self._btn(r_res, "📂 Folder hasil/", lambda: self._open_path(REPO_ROOT / "hasil")).pack(side="right")
 
-        # ---- COLUMN 3: HIDDEN MANUAL CENSOR & CLIP EDITOR ----
-        self.col3 = self._label_frame(self.body, "Editor Sensor & Potong Manual")
-        hdr3 = tk.Frame(self.col3, bg=CARD)
-        hdr3.pack(fill="x", pady=(0, 4))
-        self.media_lbl = tk.Label(hdr3, text="Pilih media untuk gambar kotak blur.", bg=CARD, fg=MUTED, font=("Segoe UI", 8), anchor="w")
-        self.media_lbl.pack(side="left", fill="x", expand=True)
-        self._btn(hdr3, "✖ Tutup", lambda: self.toggle_censor_panel(False)).pack(side="right")
+        # ---- COLUMN 3: LIVE 9:16 TEXTBOX POSITION & SIZE EDITOR ----
+        self.col3 = self._label_frame(self.body, "5. Posisi & Ukuran Textbox (9:16)")
+        self.col3.grid(row=0, column=2, sticky="nsew", padx=(8, 0))
 
-        self.canvas = tk.Canvas(self.col3, width=CANVAS_W, height=CANVAS_H, bg="#050608", highlightthickness=1, highlightbackground=LINE, cursor="crosshair")
+        self.media_lbl = tk.Label(self.col3, text="Seret kotak kuning di preview, atau pakai preset/slider.", bg=CARD, fg=MUTED, font=("Segoe UI", 8), anchor="w")
+        self.media_lbl.pack(fill="x", pady=(0, 4))
+
+        r_pre = tk.Frame(self.col3, bg=CARD)
+        r_pre.pack(fill="x", pady=(0, 4))
+        self._btn(r_pre, "⬆ Atas", lambda: self.set_box_preset("top")).pack(side="left", fill="x", expand=True, padx=(0, 3))
+        self._btn(r_pre, "◼ Tengah", lambda: self.set_box_preset("mid")).pack(side="left", fill="x", expand=True, padx=(0, 3))
+        self._btn(r_pre, "⬇ Bawah (Def)", lambda: self.set_box_preset("bottom"), bg=YELLOW, fg="#0B0D11").pack(side="left", fill="x", expand=True)
+
+        self.canvas = tk.Canvas(self.col3, width=CANVAS_W, height=CANVAS_H, bg="#050608", highlightthickness=1, highlightbackground=LINE, cursor="fleur")
         self.canvas.pack(pady=4)
         self.canvas.bind("<ButtonPress-1>", self._on_canvas_down)
         self.canvas.bind("<B1-Motion>", self._on_canvas_drag)
         self.canvas.bind("<ButtonRelease-1>", self._on_canvas_up)
 
         self.scrub_var = tk.DoubleVar(value=0.0)
-        self.scrub_scale = tk.Scale(self.col3, from_=0.0, to=10.0, resolution=0.2, orient="horizontal", variable=self.scrub_var, command=lambda _v: self._on_scrub(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Scrub Frame (detik)")
+        self.scrub_scale = tk.Scale(self.col3, from_=0.0, to=10.0, resolution=0.5, orient="horizontal", variable=self.scrub_var, command=lambda _v: self._on_scrub(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Cek Frame Background (detik)", font=("Segoe UI", 8))
         self.scrub_scale.pack(fill="x")
 
-        r_t = tk.Frame(self.col3, bg=CARD)
-        r_t.pack(fill="x", pady=4)
-        tk.Label(r_t, text="t0:", bg=CARD, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
-        self.t0_var = tk.StringVar(value="0.0")
-        tk.Entry(r_t, textvariable=self.t0_var, width=6, bg=FIELD, fg=TEXT, bd=0, highlightthickness=1, highlightbackground=LINE).pack(side="left", padx=3)
-        tk.Label(r_t, text="t1:", bg=CARD, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
-        self.t1_var = tk.StringVar(value="6.0")
-        tk.Entry(r_t, textvariable=self.t1_var, width=6, bg=FIELD, fg=TEXT, bd=0, highlightthickness=1, highlightbackground=LINE).pack(side="left", padx=3)
-        self.mute_var = tk.BooleanVar(value=False)
-        tk.Checkbutton(r_t, text="Mute", variable=self.mute_var, bg=CARD, fg=TEXT, selectcolor=FIELD, activebackground=CARD).pack(side="right")
+        self.box_y_var = tk.DoubleVar(value=86.5)
+        self.box_x_var = tk.IntVar(value=0)
+        self.box_scale_var = tk.IntVar(value=100)
 
-        r_cb = tk.Frame(self.col3, bg=CARD)
-        r_cb.pack(fill="x", pady=(4, 2))
-        self._btn(r_cb, "+ Tambah Klip & Sensor", self.add_manual_clip, bg=YELLOW, fg="#0B0D11").pack(side="left", fill="x", expand=True, padx=(0, 4))
-        self._btn(r_cb, "Hapus Kotak", self.clear_boxes, bg="#3B1A1E", fg="#FF8A8E").pack(side="right")
-        self.boxes_lbl = tk.Label(self.col3, text="Kotak sensor: 0 (seret mouse di gambar)", bg=CARD, fg=MUTED, font=("Segoe UI", 8))
-        self.boxes_lbl.pack(anchor="w")
+        tk.Scale(self.col3, from_=14.0, to=87.0, resolution=0.5, orient="horizontal", variable=self.box_y_var, command=lambda _v: self._on_pos_slider(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Posisi Vertikal (%)", font=("Segoe UI", 8)).pack(fill="x")
+        r_sl = tk.Frame(self.col3, bg=CARD)
+        r_sl.pack(fill="x")
+        tk.Scale(r_sl, from_=-25, to=25, resolution=1, orient="horizontal", variable=self.box_x_var, command=lambda _v: self._on_pos_slider(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Kiri/Kanan (%)", font=("Segoe UI", 8), length=128).pack(side="left", fill="x", expand=True, padx=(0, 4))
+        tk.Scale(r_sl, from_=65, to=105, resolution=1, orient="horizontal", variable=self.box_scale_var, command=lambda _v: self._on_pos_slider(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Ukuran (%)", font=("Segoe UI", 8), length=128).pack(side="right", fill="x", expand=True)
 
-    def toggle_censor_panel(self, force: bool | None = None):
-        show = force if force is not None else (not self.censor_visible)
-        self.censor_visible = show
-        if show:
-            self.col3.grid(row=0, column=2, sticky="nsew", padx=(8, 0))
-            self.body.grid_columnconfigure(2, weight=0, minsize=310)
-            self.toggle_censor_btn.configure(text="✖ Sembunyikan Sensor & Potong Manual")
-            self._redraw_canvas(fetch_frame=True)
+    def set_box_preset(self, pos: str):
+        if pos == "top":
+            self.box_x, self.box_y = 0.0, 0.19
+        elif pos == "mid":
+            self.box_x, self.box_y = 0.0, 0.50
         else:
-            self.col3.grid_forget()
-            self.body.grid_columnconfigure(2, weight=0, minsize=0)
-            self.toggle_censor_btn.configure(text="🎛 Tampilkan Sensor & Potong Manual")
+            self.box_x, self.box_y, self.box_scale = 0.0, 0.864583, 1.0
+        self._sync_pos_vars()
+        self._redraw_canvas(fetch_frame=False)
+
+    def _sync_pos_vars(self):
+        self.box_y_var.set(round(self.box_y * 100.0, 1))
+        self.box_x_var.set(int(round(self.box_x * 100.0)))
+        self.box_scale_var.set(int(round(self.box_scale * 100.0)))
+
+    def _on_pos_slider(self):
+        self.box_y = max(0.14, min(0.87, float(self.box_y_var.get()) / 100.0))
+        self.box_x = max(-0.25, min(0.25, float(self.box_x_var.get()) / 100.0))
+        self.box_scale = max(0.65, min(1.05, float(self.box_scale_var.get()) / 100.0))
+        self._redraw_canvas(fetch_frame=False)
 
     def _append_log(self, line: str):
         self.log_txt.configure(state="normal")
@@ -486,25 +484,15 @@ class RepostiumDesktopApp:
 
     def _select_media(self, it: dict):
         self.active_media = it
-        self.drawn_boxes = []
-        self.media_lbl.configure(text=f"Aktif: {it['name']} ({it['dur']}s)")
+        self.media_lbl.configure(text=f"Preview: {it['name'][:28]} ({it['dur']}s)")
         self.scrub_scale.configure(to=max(0.5, it["dur"] - 0.1))
-        self.scrub_var.set(0.0)
-        self.t0_var.set("0.0")
-        self.t1_var.set(f"{min(it['dur'], 6.0):.1f}")
-        if self.censor_visible:
-            self._redraw_canvas(fetch_frame=True)
+        self.scrub_var.set(round(min(1.0, it["dur"] * 0.2), 1))
+        self._redraw_canvas(fetch_frame=True)
 
     def _on_scrub(self):
-        t = float(self.scrub_var.get())
-        self.t0_var.set(f"{t:.1f}")
-        if self.active_media:
-            self.t1_var.set(f"{min(self.active_media['dur'], t + 6.0):.1f}")
         self._redraw_canvas(fetch_frame=True)
 
     def _redraw_canvas(self, fetch_frame: bool = False):
-        if not self.censor_visible:
-            return
         self.canvas.delete("all")
         if fetch_frame and self.active_media:
             im = extract_single_frame_pil(Path(self.active_media["path"]), float(self.scrub_var.get()))
@@ -523,79 +511,47 @@ class RepostiumDesktopApp:
                 self.preview_photo = ImageTk.PhotoImage(crop)
         if self.preview_photo is not None:
             self.canvas.create_image(0, 0, anchor="nw", image=self.preview_photo)
-        for g in (0.25, 0.5, 0.75):
-            self.canvas.create_line(CANVAS_W * g, 0, CANVAS_W * g, CANVAS_H, fill="#384050")
-            self.canvas.create_line(0, CANVAS_H * g, CANVAS_W, CANVAS_H * g, fill="#384050")
-        for i, b in enumerate(self.drawn_boxes, 1):
-            x1, y1, x2, y2 = b[0] * CANVAS_W, b[1] * CANVAS_H, b[2] * CANVAS_W, b[3] * CANVAS_H
-            self.canvas.create_rectangle(x1, y1, x2, y2, outline=YELLOW, width=2, stipple="gray25", fill=YELLOW)
-            self.canvas.create_rectangle(x1, y1, x1 + 48, y1 + 14, fill="#0B0D11", outline="")
-            self.canvas.create_text(x1 + 24, y1 + 7, text=f"BLUR #{i}", fill=YELLOW, font=("Segoe UI", 7, "bold"))
-        # Mini preview of bottom Repostium card
-        self.canvas.create_rectangle(10, 360, CANVAS_W - 10, 442, fill="#EAC91B", outline="")
-        self.canvas.create_rectangle(18, 365, 86, 379, fill="#0B0D11", outline="")
-        self.canvas.create_text(52, 372, text=(self.source_var.get().strip() or "sc/")[:14], fill="#FFFFFF", font=("Segoe UI", 7, "bold"))
+        else:
+            self.canvas.create_text(CANVAS_W // 2, CANVAS_H // 2, text="Preview Video 9:16\n(Pilih media di kiri)", fill="#52607A", font=("Segoe UI", 9), justify="center")
+
+        # Scaled & positioned Repostium unified card + footer preview
+        sc = self.box_scale
+        bw = CANVAS_W * 0.925 * sc
+        bh = CANVAS_H * (520.0 / 1920.0) * sc
+        cx = (0.5 + self.box_x) * CANVAS_W
+        cy = self.box_y * CANVAS_H
+        x1, y1 = cx - bw / 2.0, cy - bh / 2.0
+        x2, y2 = cx + bw / 2.0, cy + bh / 2.0
+
+        main_y2 = y1 + bh * 0.72
+        tab_h = max(12, bh * 0.12)
+        tab_w = max(46, bw * 0.26)
+        self.canvas.create_rectangle(x1, y1 + tab_h * 0.4, x2, main_y2, fill="#EAC91B", outline="#0B0D11", width=1)
+        self.canvas.create_rectangle(x1 + 8 * sc, y1, x1 + 8 * sc + tab_w, y1 + tab_h, fill="#0B0D11", outline="#333333")
+        self.canvas.create_text(x1 + 8 * sc + tab_w / 2, y1 + tab_h / 2, text=(self.source_var.get().strip() or "sc/")[:14], fill="#FFFFFF", font=("Segoe UI", max(6, int(round(7 * sc))), "bold"))
         cur_txt = (self.cards[self.selected_card_idx]["text"] if self.cards else "").upper()
-        self.canvas.create_text(CANVAS_W // 2, 410, text=cur_txt[:68], fill="#0B0D11", font=("Segoe UI", 7, "bold"), width=CANVAS_W - 36, justify="center")
-        self.canvas.create_rectangle(10, 446, CANVAS_W - 10, 470, fill="#EAC91B", outline="")
-        self.canvas.create_text(CANVAS_W // 2, 458, text="Repostium MEDIA   |   @repostium.id", fill="#0B0D11", font=("Segoe UI", 7, "bold"))
-        self.boxes_lbl.configure(text=f"Kotak sensor: {len(self.drawn_boxes)} (seret mouse di gambar)")
+        self.canvas.create_text(cx, (y1 + tab_h + main_y2) / 2, text=cur_txt[:68], fill="#0B0D11", font=("Segoe UI", max(6, int(round(7.5 * sc))), "bold"), width=max(80, int(bw - 18)), justify="center")
+        foot_y1 = main_y2 + 3 * sc
+        self.canvas.create_rectangle(x1, foot_y1, x2, y2, fill="#EAC91B", outline="#0B0D11", width=1)
+        self.canvas.create_text(cx, (foot_y1 + y2) / 2, text="Repostium MEDIA   |   @repostium.id", fill="#0B0D11", font=("Segoe UI", max(6, int(round(7 * sc))), "bold"))
 
     def update_card_preview_text(self):
-        if self.censor_visible:
-            self._redraw_canvas(fetch_frame=False)
+        self._redraw_canvas(fetch_frame=False)
 
     def _on_canvas_down(self, ev):
-        self.drag_start = (ev.x, ev.y)
-        self.drag_rect = self.canvas.create_rectangle(ev.x, ev.y, ev.x, ev.y, outline="#FFFFFF", dash=(4, 4))
+        self.drag_origin = (ev.x, ev.y, self.box_x, self.box_y)
 
     def _on_canvas_drag(self, ev):
-        if self.drag_start and self.drag_rect:
-            self.canvas.coords(self.drag_rect, self.drag_start[0], self.drag_start[1], ev.x, ev.y)
-
-    def _on_canvas_up(self, ev):
-        if not self.drag_start:
+        if not self.drag_origin:
             return
-        x0, y0 = self.drag_start
-        self.drag_start = None
-        if self.drag_rect:
-            self.canvas.delete(self.drag_rect)
-            self.drag_rect = None
-        x1 = max(0.0, min(x0, ev.x) / CANVAS_W)
-        y1 = max(0.0, min(y0, ev.y) / CANVAS_H)
-        x2 = min(1.0, max(x0, ev.x) / CANVAS_W)
-        y2 = min(1.0, max(y0, ev.y) / CANVAS_H)
-        if (x2 - x1) > 0.03 and (y2 - y1) > 0.03:
-            self.drawn_boxes.append([round(x1, 3), round(y1, 3), round(x2, 3), round(y2, 3)])
+        sx, sy, ox, oy = self.drag_origin
+        self.box_x = max(-0.25, min(0.25, ox + (ev.x - sx) / CANVAS_W))
+        self.box_y = max(0.14, min(0.87, oy + (ev.y - sy) / CANVAS_H))
+        self._sync_pos_vars()
         self._redraw_canvas(fetch_frame=False)
 
-    def clear_boxes(self):
-        self.drawn_boxes = []
-        self._redraw_canvas(fetch_frame=False)
-
-    def add_manual_clip(self):
-        if not self.active_media:
-            return messagebox.showinfo("Info", "Pilih video/foto dulu di daftar Bahan.")
-        try:
-            t0 = float(self.t0_var.get())
-            t1 = float(self.t1_var.get())
-        except ValueError:
-            return messagebox.showwarning("Input Salah", "t0 dan t1 harus angka.")
-        dur = max(1.0, round(t1 - t0, 2))
-        self.clips_auto = False
-        self.clips.append({
-            "name": f"{len(self.clips)+1:02d}_{Path(self.active_media['name']).stem[:16]}",
-            "src": self.active_media["src"],
-            "t0": t0,
-            "t1": t1,
-            "dur": dur,
-            "zoom": [1.0, 1.03],
-            "mute_audio": bool(self.mute_var.get()),
-            "censors": [{"boxes": [[0.0, b], [1.0, b]], "strong": True, "block": 28} for b in self.drawn_boxes],
-        })
-        self.drawn_boxes = []
-        self._redraw_canvas(fetch_frame=False)
-        self.refresh_clips_list()
+    def _on_canvas_up(self, _ev):
+        self.drag_origin = None
 
     def get_target_dur(self) -> float:
         label = self.target_var.get()
@@ -642,17 +598,6 @@ class RepostiumDesktopApp:
                 self.clips.append({"name": f"{idx+1:02d}_{Path(v['name']).stem[:16]}", "src": v["src"], "t0": 0.0, "t1": span, "dur": span, "zoom": [1.0, 1.03], "censors": []})
         self.refresh_clips_list()
 
-    def blur_top_all(self):
-        if not self.clips:
-            self.auto_fill_clips("highlights")
-        if not self.clips:
-            return
-        top_box = {"boxes": [[0.0, [0.05, 0.02, 0.95, 0.24]], [1.0, [0.05, 0.02, 0.95, 0.24]]], "strong": True, "block": 24}
-        for c in self.clips:
-            c.setdefault("censors", []).append(top_box)
-        self.refresh_clips_list()
-        messagebox.showinfo("Sensor Ditambahkan", "Blur teks/watermark atas sudah ditambahkan ke semua klip.")
-
     def clear_clips(self):
         self.clips = []
         self.clips_auto = False
@@ -665,8 +610,8 @@ class RepostiumDesktopApp:
         ok_color = RED if (total > 59.8 or (self.clips and total < target * 0.75)) else GREEN
         self.clip_pill.configure(text=f"{len(self.clips)} klip • {total:.1f}s / {target:.0f}s", fg=ok_color)
         for i, c in enumerate(self.clips, 1):
-            nm = Path(c["src"]).name[:22]
-            self.clips_lb.insert("end", f"#{i} {nm} | {c['t0']}→{c['t1']}s ({c['dur']}s) | blur:{len(c.get('censors', []))}")
+            nm = Path(c["src"]).name[:24]
+            self.clips_lb.insert("end", f"#{i} {nm} | {c['t0']}→{c['t1']}s ({c['dur']}s)")
 
     def parse_raw_script(self):
         raw = self.raw_script_txt.get("1.0", "end").strip()
@@ -814,14 +759,15 @@ class RepostiumDesktopApp:
         vol = round(float(self.bgm_vol_var.get()) / 100.0, 2)
         tags = self.tags_var.get().strip() or "#Repostium #RepostiumMedia"
         cap = _compact_social_post("\n\n".join(c["text"] for c in valid_cards), tags, limit=500)
-        has_censor = any(c.get("censors") for c in self.clips)
 
         cfg = {
             "slug": slug,
             "source": self.source_var.get().strip() or "sc/",
             "textbox_template": "repostium_textbox.png",
             "bgm": {"mood": mood, "volume": vol},
-            "censor_notice": "Sebagian visual & identitas disensor demi privasi dan kenyamanan" if has_censor else "",
+            "box_x": round(float(self.box_x), 4),
+            "box_y": round(float(self.box_y), 6),
+            "box_scale": round(float(self.box_scale), 3),
             "cards": valid_cards,
             "clips": self.clips,
             "metadata": {

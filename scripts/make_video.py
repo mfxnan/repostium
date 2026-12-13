@@ -148,6 +148,9 @@ def run_project_pipeline(cfg: dict, slug: str = "", base_dir: Path | None = None
         bgm_mood=bgm_mood,
         bgm_volume=bgm_vol,
         bgm_src=bgm_src,
+        box_x=float(cfg.get("box_x", 0.0)),
+        box_y=float(cfg.get("box_y", 0.864583)),
+        box_scale=float(cfg.get("box_scale", 1.0)),
     )
 
     # Verify with ffprobe

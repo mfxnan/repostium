@@ -216,14 +216,15 @@ def _make_notice_overlay(text: str, y_slice: slice = slice(120, 210)) -> tuple[n
 
 
 def _composite_overlay(base_rgb: np.ndarray, ov_rgb: np.ndarray, ov_alpha: np.ndarray,
-                       opacity: float = 1.0, y_slice: slice = slice(None)) -> np.ndarray:
-    """Fast ROI alpha-composite over base_rgb[y_slice] in-place (ov arrays pre-sliced to y_slice)."""
+                       opacity: float = 1.0, y_slice: slice = slice(None),
+                       x_slice: slice = slice(None)) -> np.ndarray:
+    """Fast ROI alpha-composite over base_rgb[y_slice, x_slice] in-place."""
     if opacity <= 0.0:
         return base_rgb
     a = ov_alpha * opacity
-    sub = base_rgb[y_slice].astype(np.float32)
+    sub = base_rgb[y_slice, x_slice].astype(np.float32)
     blended = sub * (1.0 - a) + ov_rgb * a
-    base_rgb[y_slice] = blended.astype(np.uint8)
+    base_rgb[y_slice, x_slice] = blended.astype(np.uint8)
     return base_rgb
 
 
@@ -299,6 +300,9 @@ def render_project_video(
     bgm_mood: str = "none",
     bgm_volume: float = 0.22,
     bgm_src: str = "",
+    box_x: float = 0.0,
+    box_y: float = 0.864583,
+    box_scale: float = 1.0,
 ) -> tuple[Path, Path]:
     """Single-pass render preserving original clip audio (+ optional subtle Repostium mood BGM) + unified static textbox/footer template."""
     tmp_dir = Path(tmp_dir)
@@ -341,21 +345,53 @@ def render_project_video(
     else:
         audio_m4a = audio_orig_m4a
 
-    # Pre-sliced vertical ROIs for the unified repostium_textbox.png (card + footer merged in 1 file!)
-    BOX_SLICE = slice(1400, 1920)   # Entire unified textbox + integrated footer + drop shadow (520px tall)
-    TEXT_SLICE = slice(1510, 1752)  # Inner text body ONLY (242px tall)
-    TOP_SLICE = slice(120, 210)     # Subtle top censor notice (90px tall)
+    # Compute target placement on 1080x1920 for unified Repostium strip (originally 1080x520 at y=1400..1920)
+    sc = max(0.60, min(1.15, float(box_scale)))
+    bx = max(-0.35, min(0.35, float(box_x)))
+    by = max(0.10, min(0.90, float(box_y)))
+    dst_w = max(120, int(round(W * sc)))
+    dst_h = max(60, int(round(520 * sc)))
+    cx = int(round((0.5 + bx) * W))
+    cy = int(round(by * H))
+    x0 = cx - dst_w // 2
+    y0 = cy - dst_h // 2
+    fx0, fy0 = max(0, x0), max(0, y0)
+    fx1, fy1 = min(W, x0 + dst_w), min(H, y0 + dst_h)
+    ox0, oy0 = fx0 - x0, fy0 - y0
+    ox1, oy1 = ox0 + (fx1 - fx0), oy0 + (fy1 - fy0)
+
+    BOX_Y_SLICE = slice(fy0, fy1)
+    BOX_X_SLICE = slice(fx0, fx1)
+
+    # Inner text body region (rows 110..352 inside 520px strip)
+    ty0_rel = int(round(dst_h * (110.0 / 520.0)))
+    ty1_rel = int(round(dst_h * (352.0 / 520.0)))
+    tfy0 = max(fy0, y0 + ty0_rel)
+    tfy1 = min(fy1, y0 + ty1_rel)
+    toy0, toy1 = tfy0 - y0, tfy1 - y0
+    TEXT_Y_SLICE = slice(tfy0, tfy1)
+    TEXT_X_SLICE = BOX_X_SLICE
+
+    TOP_SLICE = slice(120, 210)  # Subtle top censor notice if ever provided via CLI
+
+    def _prep_card(im_rgba: Image.Image) -> tuple[np.ndarray, np.ndarray]:
+        strip = im_rgba.convert("RGBA").crop((0, 1400, W, H))
+        if (dst_w, dst_h) != (W, 520):
+            strip = strip.resize((dst_w, dst_h), Image.Resampling.LANCZOS)
+        strip = strip.crop((ox0, oy0, ox1, oy1))
+        arr = np.asarray(strip, dtype=np.float32)
+        return arr[:, :, :3], arr[:, :, 3:4] / 255.0
 
     # Card schedule: keep Card #1 (Judul) locked to its exact first 5 seconds (00-05s)
     # whenever total_dur > card1_dur + 1.0, and smoothly adapt Cards #2..N across the rest!
     card_schedule = []
     if len(card_pngs) == 1:
-        rgb, alpha = _rgba_to_precomp(Image.open(card_pngs[0][0]), y_slice=BOX_SLICE)
+        rgb, alpha = _prep_card(Image.open(card_pngs[0][0]))
         card_schedule.append({"start": 0.0, "end": total_dur, "rgb": rgb, "alpha": alpha})
     else:
         c1_png, c1_raw_dur = card_pngs[0]
         c1_dur = min(float(c1_raw_dur), max(2.0, total_dur * 0.45)) if total_dur <= float(c1_raw_dur) + 1.0 else float(c1_raw_dur)
-        rgb0, alpha0 = _rgba_to_precomp(Image.open(c1_png), y_slice=BOX_SLICE)
+        rgb0, alpha0 = _prep_card(Image.open(c1_png))
         card_schedule.append({"start": 0.0, "end": c1_dur, "rgb": rgb0, "alpha": alpha0})
 
         rest = card_pngs[1:]
@@ -367,7 +403,7 @@ def render_project_video(
             seg_d = max(0.5, float(c_dur)) * rest_scale
             st = t_cur
             en = total_dur if idx == len(rest) - 1 else (t_cur + seg_d)
-            rgb, alpha = _rgba_to_precomp(Image.open(png_path), y_slice=BOX_SLICE)
+            rgb, alpha = _prep_card(Image.open(png_path))
             card_schedule.append({"start": st, "end": en, "rgb": rgb, "alpha": alpha})
             t_cur = en
 
@@ -376,7 +412,12 @@ def render_project_video(
     blank_im = Image.open(tpl_blank_path).convert("RGBA")
     if blank_im.size != (W, H):
         blank_im = blank_im.resize((W, H), Image.Resampling.LANCZOS)
-    blank_rgb, blank_alpha = _rgba_to_precomp(blank_im, y_slice=TEXT_SLICE)
+    blank_strip = blank_im.crop((0, 1400, W, H))
+    if (dst_w, dst_h) != (W, 520):
+        blank_strip = blank_strip.resize((dst_w, dst_h), Image.Resampling.LANCZOS)
+    blank_text_crop = blank_strip.crop((ox0, toy0, ox1, toy1))
+    blank_arr = np.asarray(blank_text_crop, dtype=np.float32)
+    blank_rgb, blank_alpha = blank_arr[:, :, :3], blank_arr[:, :, 3:4] / 255.0
 
     x264_preset = "veryfast" if is_termux() else "fast"
     xfade_frames = int(round(XFADE * FPS))
@@ -416,22 +457,23 @@ def render_project_video(
         if notice_ov is not None and 0.4 <= t <= max(1.0, total_dur - 0.6):
             _composite_overlay(fr, notice_ov[0], notice_ov[1], opacity=ui_op, y_slice=TOP_SLICE)
 
-        # 2. Unified static textbox + integrated footer (100% rock-steady; only inner text dips smoothly!)
+        # 2. Unified static textbox + integrated footer at configured (box_x, box_y, box_scale)
         active_idx = len(card_schedule) - 1
         for ci, c in enumerate(card_schedule):
             if c["start"] <= t < c["end"]:
                 active_idx = ci
                 break
         cur_c = card_schedule[active_idx]
-        _composite_overlay(fr, cur_c["rgb"], cur_c["alpha"], opacity=ui_op, y_slice=BOX_SLICE)
+        if fy1 > fy0 and fx1 > fx0:
+            _composite_overlay(fr, cur_c["rgb"], cur_c["alpha"], opacity=ui_op, y_slice=BOX_Y_SLICE, x_slice=BOX_X_SLICE)
 
         fade_to_blank = 0.0
         if active_idx + 1 < len(card_schedule) and (cur_c["end"] - t) < half_xf:
             fade_to_blank = 1.0 - (cur_c["end"] - t) / half_xf
         elif active_idx > 0 and (t - cur_c["start"]) < half_xf:
             fade_to_blank = 1.0 - (t - cur_c["start"]) / half_xf
-        if fade_to_blank > 0.01:
-            _composite_overlay(fr, blank_rgb, blank_alpha, opacity=fade_to_blank * ui_op, y_slice=TEXT_SLICE)
+        if fade_to_blank > 0.01 and tfy1 > tfy0 and fx1 > fx0:
+            _composite_overlay(fr, blank_rgb, blank_alpha, opacity=fade_to_blank * ui_op, y_slice=TEXT_Y_SLICE, x_slice=TEXT_X_SLICE)
 
         return fr
 
@@ -514,4 +556,7 @@ if __name__ == "__main__":
         bgm_mood=bgm_mood,
         bgm_volume=bgm_vol,
         bgm_src=bgm_src,
+        box_x=float(cfg.get("box_x", 0.0)),
+        box_y=float(cfg.get("box_y", 0.864583)),
+        box_scale=float(cfg.get("box_scale", 1.0)),
     )
