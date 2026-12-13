@@ -25,13 +25,16 @@ targets:
         excludes:
           - "Info.plist"
           - "Resources/**"
-    resources:
       - path: RepostiumStudio/Resources/studio.html
+        buildPhase: resources
       - path: RepostiumStudio/Resources/repostium_textbox.png
+        buildPhase: resources
       - path: RepostiumStudio/Resources/fonts
         type: folder
+        buildPhase: resources
       - path: RepostiumStudio/Resources/sounds
         type: folder
+        buildPhase: resources
     settings:
       base:
         PRODUCT_NAME: RepostiumStudio
