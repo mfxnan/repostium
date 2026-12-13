@@ -30,3 +30,13 @@ Thumbs.db
 *.spec
 build/
 dist/
+
+# Android Studio / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.apk
+*.aab
+

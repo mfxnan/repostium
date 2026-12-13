@@ -1,0 +1,343 @@
+package id.repostium.studio
+
+import android.content.ContentValues
+import android.content.Context
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import androidx.media3.common.C
+import androidx.media3.common.Effect
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.BaseAudioProcessor
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.BitmapOverlay
+import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.Presentation
+import androidx.media3.effect.TextureOverlay
+import com.google.common.collect.ImmutableList
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.Effects
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.ProgressHolder
+import androidx.media3.transformer.Transformer
+import java.io.File
+import java.nio.ByteBuffer
+import kotlin.math.max
+import kotlin.math.min
+
+@UnstableApi
+private class VolumeScaleAudioProcessor(private val gain: Float) : BaseAudioProcessor() {
+
+    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+        return if (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT) {
+            inputAudioFormat
+        } else {
+            AudioProcessor.AudioFormat.NOT_SET
+        }
+    }
+
+    override fun queueInput(inputBuffer: ByteBuffer) {
+        val remaining = inputBuffer.remaining()
+        if (remaining == 0) return
+        val out = replaceOutputBuffer(remaining)
+        while (inputBuffer.hasRemaining()) {
+            val s = inputBuffer.short.toFloat() * gain
+            val clamped = s.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+            out.putShort(clamped)
+        }
+        out.flip()
+    }
+}
+
+@UnstableApi
+class RepostiumGpuRenderer(private val context: Context) {
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val cardRenderer = RepostiumCardRenderer(context)
+    private var activeTransformer: Transformer? = null
+    private var progressRunnable: Runnable? = null
+
+    fun cancelCurrent() {
+        mainHandler.post {
+            progressRunnable?.let { mainHandler.removeCallbacks(it) }
+            progressRunnable = null
+            activeTransformer?.cancel()
+            activeTransformer = null
+        }
+    }
+
+    fun startRender(
+        req: RenderRequest,
+        onLog: (String) -> Unit,
+        onProgress: (Int) -> Unit,
+        onSuccess: (mp4File: File, galleryUri: Uri?, durationSec: Float) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        mainHandler.post {
+            runCatching {
+                startOnMainLooper(req, onLog, onProgress, onSuccess, onError)
+            }.onFailure { err ->
+                onError(err.message ?: err.toString())
+            }
+        }
+    }
+
+    private fun startOnMainLooper(
+        req: RenderRequest,
+        onLog: (String) -> Unit,
+        onProgress: (Int) -> Unit,
+        onSuccess: (mp4File: File, galleryUri: Uri?, durationSec: Float) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        if (req.clips.isEmpty()) {
+            onError("Tambahkan minimal 1 klip video/foto terlebih dahulu.")
+            return
+        }
+        if (req.cards.isEmpty()) {
+            onError("Tambahkan minimal 1 kartu teks berita.")
+            return
+        }
+
+        // Normalize & cap timeline strictly <= 59.8s
+        val plan = req.clips.map { it.copy(dur = max(1.0f, it.dur)) }.toMutableList()
+        var totalDurSec = plan.sumOf { it.dur.toDouble() }.toFloat()
+        if (totalDurSec > 59.8f) {
+            val scale = 59.5f / totalDurSec
+            for (i in plan.indices) {
+                val c = plan[i]
+                val newDur = max(1.0f, c.dur * scale)
+                plan[i] = c.copy(dur = newDur, t1 = c.t0 + newDur)
+            }
+            totalDurSec = plan.sumOf { it.dur.toDouble() }.toFloat()
+        }
+        val totalDurUs = (totalDurSec * 1_000_000f).toLong()
+
+        onLog("=== Repostium GPU Render (MediaCodec + OpenGL ES): ${req.slug} ===")
+        onLog("Target durasi: ${"%.2f".format(totalDurSec)}s | Klip: ${plan.size} | Kartu: ${req.cards.size} | Backsound: ${req.bgmMood}")
+        onLog("[1/2] Menyiapkan overlay kartu resmi (repostium_textbox.png)...")
+
+        val bitmapsToRecycle = mutableListOf<Bitmap>()
+        val schedule = buildCardSchedule(req.cards, req.source, totalDurUs, bitmapsToRecycle)
+        val overlays = mutableListOf<BitmapOverlay>(RepostiumCardOverlay(schedule, totalDurUs))
+
+        val noticeBmp = cardRenderer.renderNoticeStrip(req.censorNotice)
+        if (noticeBmp != null) {
+            bitmapsToRecycle.add(noticeBmp)
+            overlays.add(RepostiumNoticeOverlay(noticeBmp, totalDurUs))
+        }
+
+        onLog("[2/2] Menjalankan hardware GPU pipeline (1080x1920 H.264 MediaCodec)...")
+
+        // Primary sequence (video/images + original audio)
+        val primaryItems = plan.map { clip ->
+            val miBuilder = MediaItem.Builder().setUri(Uri.parse(clip.uri))
+            if (clip.isImage) {
+                miBuilder.setImageDurationMs((clip.dur * 1000f).toLong())
+            } else {
+                val startMs = max(0L, (clip.t0 * 1000f).toLong())
+                val endMs = max(startMs + 250L, (clip.t1 * 1000f).toLong())
+                miBuilder.setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(startMs)
+                        .setEndPositionMs(endMs)
+                        .build()
+                )
+            }
+
+            val clipDurUs = (clip.dur * 1_000_000f).toLong()
+            val videoEffects = listOf<Effect>(
+                Presentation.createForWidthAndHeight(
+                    RepostiumCardRenderer.OUT_W,
+                    RepostiumCardRenderer.OUT_H,
+                    Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
+                ),
+                RepostiumGradeAndCensorEffect(clip.censors, clipDurUs)
+            )
+
+            val editedBuilder = EditedMediaItem.Builder(miBuilder.build())
+                .setEffects(Effects(emptyList(), videoEffects))
+            if (clip.isImage) {
+                editedBuilder.setFrameRate(30)
+            }
+            if (clip.muteAudio) {
+                editedBuilder.setRemoveAudio(true)
+            }
+            editedBuilder.build()
+        }
+
+        val sequences = mutableListOf(EditedMediaItemSequence(primaryItems))
+
+        // Optional BGM sequence looping seamlessly under original clip audio
+        val mood = req.bgmMood.trim().lowercase()
+        if (mood.isNotEmpty() && mood != "none" && req.bgmVolume > 0.005f) {
+            val assetRel = "sounds/repostium_${mood}.m4a"
+            val hasBgm = runCatching {
+                context.assets.open(assetRel).close()
+                true
+            }.getOrDefault(false)
+            if (hasBgm) {
+                val bgmUri = Uri.parse("asset:///$assetRel")
+                val bgmItem = MediaItem.Builder().setUri(bgmUri).build()
+                val vol = min(1.0f, max(0.02f, req.bgmVolume))
+                val bgmEdited = EditedMediaItem.Builder(bgmItem)
+                    .setEffects(Effects(listOf<AudioProcessor>(VolumeScaleAudioProcessor(vol)), emptyList()))
+                    .build()
+                sequences.add(EditedMediaItemSequence(listOf(bgmEdited), true))
+            } else {
+                onLog("Peringatan: asset backsound $assetRel tidak ditemukan, lanjut tanpa BGM.")
+            }
+        }
+
+        val composition = Composition.Builder(sequences)
+            .setEffects(Effects(emptyList(), listOf<Effect>(OverlayEffect(ImmutableList.copyOf<TextureOverlay>(overlays)))))
+            .build()
+
+        val outDir = File(context.cacheDir, "renders").apply { mkdirs() }
+        val safeSlug = req.slug.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifEmpty { "berita_repostium" }
+        val outFile = File(outDir, "repostium_${safeSlug}_final.mp4")
+        if (outFile.exists()) outFile.delete()
+
+        val progressHolder = ProgressHolder()
+        val transformer = Transformer.Builder(context)
+            .setVideoMimeType(MimeTypes.VIDEO_H264)
+            .setAudioMimeType(MimeTypes.AUDIO_AAC)
+            .addListener(object : Transformer.Listener {
+                override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                    progressRunnable?.let { mainHandler.removeCallbacks(it) }
+                    progressRunnable = null
+                    activeTransformer = null
+                    bitmapsToRecycle.forEach { if (!it.isRecycled) it.recycle() }
+
+                    val actualDur = probeDurationSec(outFile, totalDurSec)
+                    val galleryUri = saveToPublicMovies(outFile, outFile.name)
+                    onProgress(100)
+                    onLog("SELESAI GPU Render (${"%.2f".format(actualDur)}s) -> Movies/Repostium/${outFile.name}")
+                    onSuccess(outFile, galleryUri, actualDur)
+                }
+
+                override fun onError(
+                    composition: Composition,
+                    exportResult: ExportResult,
+                    exportException: ExportException
+                ) {
+                    progressRunnable?.let { mainHandler.removeCallbacks(it) }
+                    progressRunnable = null
+                    activeTransformer = null
+                    bitmapsToRecycle.forEach { if (!it.isRecycled) it.recycle() }
+                    onError("GPU Export gagal: ${exportException.errorCodeName} - ${exportException.message}")
+                }
+            })
+            .build()
+
+        activeTransformer = transformer
+        transformer.start(composition, outFile.absolutePath)
+
+        val poll = object : Runnable {
+            override fun run() {
+                val t = activeTransformer ?: return
+                val state = t.getProgress(progressHolder)
+                if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
+                    onProgress(progressHolder.progress.coerceIn(0, 99))
+                }
+                mainHandler.postDelayed(this, 220L)
+            }
+        }
+        progressRunnable = poll
+        mainHandler.postDelayed(poll, 220L)
+    }
+
+    private fun buildCardSchedule(
+        cards: List<CardItem>,
+        sourceLabel: String,
+        totalDurUs: Long,
+        recycleList: MutableList<Bitmap>
+    ): List<ScheduledCardBitmap> {
+        if (cards.size == 1) {
+            val bmp = cardRenderer.renderCardStrip(cards[0].text, sourceLabel)
+            recycleList.add(bmp)
+            return listOf(ScheduledCardBitmap(0L, totalDurUs + 1_000_000L, bmp))
+        }
+
+        val totalSec = totalDurUs / 1_000_000f
+        val c1Raw = max(1.0f, cards[0].dur)
+        val c1Dur = if (totalSec <= c1Raw + 1.0f) {
+            min(c1Raw, max(2.0f, totalSec * 0.45f))
+        } else {
+            c1Raw
+        }
+        val c1EndUs = (c1Dur * 1_000_000f).toLong()
+
+        val result = mutableListOf<ScheduledCardBitmap>()
+        val bmp0 = cardRenderer.renderCardStrip(cards[0].text, sourceLabel)
+        recycleList.add(bmp0)
+        result.add(ScheduledCardBitmap(0L, c1EndUs, bmp0))
+
+        val rest = cards.drop(1)
+        val remVideoSec = max(1.0f, totalSec - c1Dur)
+        val restRawSum = rest.sumOf { max(0.5f, it.dur).toDouble() }.toFloat().coerceAtLeast(1e-4f)
+        val restScale = remVideoSec / restRawSum
+
+        var curUs = c1EndUs
+        for (idx in rest.indices) {
+            val card = rest[idx]
+            val segUs = (max(0.5f, card.dur) * restScale * 1_000_000f).toLong()
+            val endUs = if (idx == rest.lastIndex) (totalDurUs + 1_000_000L) else (curUs + segUs)
+            val bmp = cardRenderer.renderCardStrip(card.text, sourceLabel)
+            recycleList.add(bmp)
+            result.add(ScheduledCardBitmap(curUs, endUs, bmp))
+            curUs = endUs
+        }
+        return result
+    }
+
+    private fun probeDurationSec(file: File, fallback: Float): Float {
+        return runCatching {
+            val mmr = MediaMetadataRetriever()
+            mmr.setDataSource(file.absolutePath)
+            val ms = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+            mmr.release()
+            if (ms != null && ms > 0) ms / 1000f else fallback
+        }.getOrDefault(fallback)
+    }
+
+    private fun saveToPublicMovies(srcFile: File, displayName: String): Uri? {
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Video.Media.DISPLAY_NAME, displayName)
+                    put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                    put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/Repostium")
+                    put(MediaStore.Video.Media.IS_PENDING, 1)
+                }
+                val resolver = context.contentResolver
+                val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return null
+                resolver.openOutputStream(uri)?.use { out ->
+                    srcFile.inputStream().use { inp -> inp.copyTo(out) }
+                }
+                values.clear()
+                values.put(MediaStore.Video.Media.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+                uri
+            } else {
+                @Suppress("DEPRECATION")
+                val dir = File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
+                    "Repostium"
+                ).apply { mkdirs() }
+                val dst = File(dir, displayName)
+                srcFile.copyTo(dst, overwrite = true)
+                Uri.fromFile(dst)
+            }
+        }.getOrNull()
+    }
+}
