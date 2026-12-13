@@ -54,12 +54,12 @@ if [ -z "$PID" ]; then
       rm -f "$PID_FILE"
       exit 1
     fi
-    if grep -q "berjalan di" "$LOG_FILE" 2>/dev/null; then
+    if grep -q "Studio aktif" "$LOG_FILE" 2>/dev/null; then
       break
     fi
     sleep 0.25
   done
-  echo "[OK] Server berjalan di background (PID: $PID) -> http://127.0.0.1:8765"
+  echo "[OK] Server berjalan di background (PID: $PID)"
 fi
 
 echo "-------------------------------------------------------------------"

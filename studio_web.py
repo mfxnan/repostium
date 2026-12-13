@@ -46,6 +46,7 @@ from cleanup import cleanup_workspace
 
 import atexit
 import signal
+import socket
 import time
 
 BAHAN_DIR = REPO_ROOT / "bahan"
@@ -903,9 +904,32 @@ class StudioHandler(BaseHTTPRequestHandler):
             ctype, _ = mimetypes.guess_type(str(target))
             if target.suffix.lower() == ".m4a":
                 ctype = "audio/mp4"
+            size = target.stat().st_size
+            rng = self.headers.get("Range", "")
+            if rng.startswith("bytes="):
+                spec = rng[6:].split(",", 1)[0].strip()
+                s_str, _, e_str = spec.partition("-")
+                start = int(s_str) if s_str else 0
+                end = int(e_str) if e_str else size - 1
+                start = max(0, min(start, size - 1))
+                end = max(start, min(end, size - 1))
+                length = end - start + 1
+                with open(target, "rb") as fp:
+                    fp.seek(start)
+                    chunk = fp.read(length)
+                self.send_response(206)
+                self.send_header("Content-Type", ctype or "application/octet-stream")
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+                self.send_header("Content-Length", str(len(chunk)))
+                self.end_headers()
+                self.wfile.write(chunk)
+                return
+
             data = target.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", ctype or "application/octet-stream")
+            self.send_header("Accept-Ranges", "bytes")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
@@ -980,9 +1004,29 @@ class ReusableHTTPServer(ThreadingHTTPServer):
     allow_reuse_address = True
 
 
+def _get_lan_ip() -> str:
+    """Detect local WiFi/LAN IPv4 address for access from other devices on same WiFi."""
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        if ip and not ip.startswith("127."):
+            return ip
+    except Exception:
+        pass
+    try:
+        ip = socket.gethostbyname(socket.gethostname())
+        if ip and not ip.startswith("127."):
+            return ip
+    except Exception:
+        pass
+    return ""
+
+
 def main():
     ap = argparse.ArgumentParser(description="Repostium Media Interactive Local Web Studio.")
-    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--host", default="0.0.0.0", help="Bind host (default 0.0.0.0 agar bisa diakses dari HP lain di WiFi yang sama)")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-browser", action="store_true")
     ap.add_argument("--log-file", default="", help="Write stdout/stderr logs to file (for background mode)")
@@ -1009,7 +1053,11 @@ def main():
                 pass
         atexit.register(_rm_pid)
 
-    url = f"http://{args.host}:{args.port}"
+    local_host = "127.0.0.1" if args.host in ("0.0.0.0", "::", "") else args.host
+    local_url = f"http://{local_host}:{args.port}"
+    lan_ip = _get_lan_ip() if args.host in ("0.0.0.0", "::", "") else ""
+    lan_url = f"http://{lan_ip}:{args.port}" if lan_ip else ""
+
     srv = ReusableHTTPServer((args.host, args.port), StudioHandler)
 
     def _on_sigterm(_signum, _frame):
@@ -1018,18 +1066,18 @@ def main():
 
     signal.signal(signal.SIGTERM, _on_sigterm)
 
-    _log(f"[SERVER] Repostium Interactive Web Studio berjalan di {url} (PID: {os.getpid()})")
+    _log(f"[SERVER] Repostium Studio aktif (PID: {os.getpid()}) | Lokal: {local_url}" + (f" | WiFi/HP Lain: {lan_url}" if lan_url else ""))
     if is_termux():
-        _log(f"[SERVER] Tip Termux: Buka {url} di Chrome/browser Android kamu.")
+        _log(f"[SERVER] Tip Termux: Buka {local_url} di HP ini" + (f", atau {lan_url} dari HP lain di WiFi yang sama." if lan_url else "."))
     if not args.no_browser:
         def _open():
             if is_termux():
                 opener = shutil.which("termux-open-url")
                 if opener:
-                    subprocess.Popen([opener, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    subprocess.Popen([opener, local_url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 return
             try:
-                webbrowser.open(url)
+                webbrowser.open(local_url)
             except Exception:
                 pass
         threading.Timer(0.6, _open).start()

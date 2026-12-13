@@ -33,7 +33,7 @@ Pipeline & studio **interaktif** untuk produksi video berita vertikal (`1080×19
 - **Windows:** Klik dua kali **`start_studio.bat`** (background + live log, `Ctrl+C` hanya tutup log) dan **`stop_studio.bat`** untuk menghentikan server.
 - Atau jalankan manual di foreground: `python studio_web.py`.
 
-Buka `http://127.0.0.1:8765` di browser (Chrome desktop atau Chrome Android di Termux):
+Buka `http://127.0.0.1:8765` di browser perangkat ini, **atau buka alamat WiFi/LAN** (`http://<IP-WiFi-Perangkat>:8765`, otomatis tampil di log startup) dari **HP/laptop lain di WiFi yang sama**:
 - Upload/pilih video dari `bahan/`.
 - **Scrub frame & gambar kotak blur sensor pakai mouse atau jari** langsung di atas pratinjau `9:16`.
 - Edit **Label Sumber** (`SC/<akun>`) dan **Daftar Kartu Teks** (Kartu #1 Judul, Kartu #2..N Keterangan) dengan pratinjau langsung + **Live Meta-Safe Word Scanner**.

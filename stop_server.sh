@@ -34,10 +34,13 @@ if [ -f "$PID_FILE" ]; then
   rm -f "$PID_FILE"
 fi
 
-# Fallback: cek jika ada proses studio_web.py lain yang tersisa
+# Fallback: cek jika ada proses Python studio_web.py lain yang tersisa
 if command -v pgrep >/dev/null 2>&1; then
-  STRAY_PIDS="$(pgrep -f "studio_web\.py" 2>/dev/null || true)"
+  STRAY_PIDS="$(pgrep -f "python[0-9.]* .*studio_web\.py" 2>/dev/null || true)"
   for sp in $STRAY_PIDS; do
+    if [ "$sp" = "$$" ] || [ "$sp" = "$PPID" ]; then
+      continue
+    fi
     if stop_pid "$sp"; then
       echo "[OK] Proses studio_web.py tambahan dihentikan (PID: $sp)."
       stopped=1
