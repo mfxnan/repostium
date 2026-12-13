@@ -25,3 +25,4 @@ tmp/*
 *.avi
 .DS_Store
 Thumbs.db
+.studio/

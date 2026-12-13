@@ -24,14 +24,21 @@ Pipeline & studio **interaktif** untuk produksi video berita vertikal (`1080×19
 ## 3 Mode Interaktif (Desktop & Termux Android)
 
 ### Mode 1 — Interactive Visual Web Studio (Mouse & Layar Sentuh HP)
-```bash
-python studio_web.py
-```
+- **Termux / Linux / macOS (jalan di background + tampil live log):**
+  ```bash
+  ./start_server.sh    # jalankan di background + tampilkan log (Ctrl+C hanya stop log)
+  ./stop_server.sh     # hentikan proses server background
+  ```
+  *(Shortcut Termux:Widget opsional: `mkdir -p ~/.shortcuts && ln -sf ~/repostium/stop_server.sh ~/.shortcuts/stop_repostium.sh`)*
+- **Windows:** Klik dua kali **`start_studio.bat`** (background + live log, `Ctrl+C` hanya tutup log) dan **`stop_studio.bat`** untuk menghentikan server.
+- Atau jalankan manual di foreground: `python studio_web.py`.
+
 Buka `http://127.0.0.1:8765` di browser (Chrome desktop atau Chrome Android di Termux):
 - Upload/pilih video dari `bahan/`.
 - **Scrub frame & gambar kotak blur sensor pakai mouse atau jari** langsung di atas pratinjau `9:16`.
-- Edit **Label Sumber** (`SUMBER: ...`) dan **Daftar Kartu Teks Keterangan** (Kartu #1 Judul, Kartu #2..N Keterangan) dengan pratinjau langsung + **Live Meta-Safe Word Scanner**.
-- Render 1-klik ke `hasil/` (audio asli utuh!) + pemutar video + pratinjau QC + tombol 1-klik **Bersihkan `bahan/` & `tmp/`**.
+- Edit **Label Sumber** (`SC/<akun>`) dan **Daftar Kartu Teks** (Kartu #1 Judul, Kartu #2..N Keterangan) dengan pratinjau langsung + **Live Meta-Safe Word Scanner**.
+- Pilih **Suasana Backsound Identitas Repostium** (`Berita`, `Kriminal`, `Sedih`, `Bahagia`, `Lucu`, atau `Tanpa Backsound`) + slider volume.
+- Render 1-klik ke `hasil/` + pemutar video + pratinjau QC + tombol 1-klik **Bersihkan `bahan/` & `tmp/`**.
 
 ### Mode 2 — Interactive Terminal Studio (CLI Wizard)
 ```bash

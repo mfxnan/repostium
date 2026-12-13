@@ -44,6 +44,10 @@ from meta_checker import check_meta_safety, auto_soften_text
 from parse_script import parse_timestamped_script
 from cleanup import cleanup_workspace
 
+import atexit
+import signal
+import time
+
 BAHAN_DIR = REPO_ROOT / "bahan"
 HASIL_DIR = REPO_ROOT / "hasil"
 TMP_DIR = REPO_ROOT / "tmp"
@@ -61,6 +65,11 @@ JOB_STATE = {
     "metadata_text": "",
     "error": "",
 }
+
+
+def _log(msg: str):
+    ts = time.strftime("%H:%M:%S")
+    print(f"[{ts}] {msg}", flush=True)
 
 
 def safe_resolve(base: Path, name: str) -> Path | None:
@@ -124,6 +133,7 @@ def run_render_thread(cfg: dict, auto_cleanup: bool):
     if not auto_cleanup:
         cmd.append("--keep-tmp")
 
+    _log(f"[RENDER:{slug}] Mulai render (auto_cleanup={auto_cleanup})")
     with JOB_LOCK:
         JOB_STATE.update({
             "running": True, "status": "rendering", "slug": slug,
@@ -132,7 +142,7 @@ def run_render_thread(cfg: dict, auto_cleanup: bool):
         })
 
     try:
-        env = dict(os.environ, PYTHONIOENCODING="utf-8")
+        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
         proc = subprocess.Popen(
             cmd, cwd=str(REPO_ROOT), env=env,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -140,8 +150,11 @@ def run_render_thread(cfg: dict, auto_cleanup: bool):
         )
         assert proc.stdout is not None
         for line in proc.stdout:
+            clean_line = line.rstrip()
+            if clean_line:
+                _log(f"[RENDER:{slug}] {clean_line}")
             with JOB_LOCK:
-                JOB_STATE["logs"].append(line.rstrip())
+                JOB_STATE["logs"].append(clean_line)
                 if len(JOB_STATE["logs"]) > 200:
                     JOB_STATE["logs"] = JOB_STATE["logs"][-200:]
         ret = proc.wait()
@@ -151,6 +164,7 @@ def run_render_thread(cfg: dict, auto_cleanup: bool):
         vid_name = f"repostium_{slug}_final.mp4"
         meta_path = HASIL_DIR / f"repostium_{slug}_metadata.md"
         qc_path = TMP_DIR / slug / "qc_contact_sheet.jpg"
+        _log(f"[RENDER:{slug}] SELESAI -> hasil/{vid_name}")
         with JOB_LOCK:
             JOB_STATE.update({
                 "running": False,
@@ -160,6 +174,7 @@ def run_render_thread(cfg: dict, auto_cleanup: bool):
                 "metadata_text": meta_path.read_text(encoding="utf-8") if meta_path.exists() else "",
             })
     except Exception as e:
+        _log(f"[ERROR:{slug}] {e}")
         with JOB_LOCK:
             JOB_STATE.update({"running": False, "status": "error", "error": str(e)})
 
@@ -924,6 +939,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                         payload = part.get_payload(decode=True) or b""
                         (BAHAN_DIR / clean_name).write_bytes(payload)
                         saved.append(clean_name)
+            if saved:
+                _log(f"[UPLOAD] Masuk ke bahan/: {', '.join(saved)}")
             self._send_json({"saved": saved})
             return
 
@@ -940,10 +957,15 @@ class StudioHandler(BaseHTTPRequestHandler):
 
         if path == "/api/cleanup":
             stats = cleanup_workspace(clean_bahan=True, clean_tmp=True)
+            _log(f"[CLEANUP] {stats}")
             self._send_json(stats)
             return
 
         self.send_error(HTTPStatus.NOT_FOUND)
+
+
+class ReusableHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
 
 
 def main():
@@ -951,13 +973,42 @@ def main():
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-browser", action="store_true")
+    ap.add_argument("--log-file", default="", help="Write stdout/stderr logs to file (for background mode)")
+    ap.add_argument("--pid-file", default="", help="Write server PID to file and remove on exit")
     args = ap.parse_args()
 
+    if args.log_file:
+        lf = Path(args.log_file)
+        lf.parent.mkdir(parents=True, exist_ok=True)
+        fp = open(lf, "a", encoding="utf-8", buffering=1)
+        sys.stdout = fp
+        sys.stderr = fp
+
+    pid_path = Path(args.pid_file) if args.pid_file else None
+    if pid_path:
+        pid_path.parent.mkdir(parents=True, exist_ok=True)
+        pid_path.write_text(str(os.getpid()), encoding="utf-8")
+
+        def _rm_pid():
+            try:
+                if pid_path.exists() and pid_path.read_text(encoding="utf-8").strip() == str(os.getpid()):
+                    pid_path.unlink()
+            except Exception:
+                pass
+        atexit.register(_rm_pid)
+
     url = f"http://{args.host}:{args.port}"
-    srv = ThreadingHTTPServer((args.host, args.port), StudioHandler)
-    print(f"Repostium Interactive Web Studio berjalan di {url} (Tekan Ctrl+C untuk berhenti)")
+    srv = ReusableHTTPServer((args.host, args.port), StudioHandler)
+
+    def _on_sigterm(_signum, _frame):
+        _log("[SERVER] Menerima sinyal berhenti, menutup server...")
+        threading.Thread(target=srv.shutdown, daemon=True).start()
+
+    signal.signal(signal.SIGTERM, _on_sigterm)
+
+    _log(f"[SERVER] Repostium Interactive Web Studio berjalan di {url} (PID: {os.getpid()})")
     if is_termux():
-        print(f"Tip Termux: Buka {url} di Chrome/browser Android kamu.")
+        _log(f"[SERVER] Tip Termux: Buka {url} di Chrome/browser Android kamu.")
     if not args.no_browser:
         def _open():
             if is_termux():
@@ -973,7 +1024,10 @@ def main():
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
-        print("\nStudio dihentikan.")
+        _log("[SERVER] Studio dihentikan (KeyboardInterrupt).")
+    finally:
+        srv.server_close()
+        _log("[SERVER] Server berhenti.")
 
 
 if __name__ == "__main__":
