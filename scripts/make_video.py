@@ -99,33 +99,28 @@ def write_metadata(cfg: dict, out_md: Path, video_path: Path, duration: float):
     out_md.write_text(md, encoding="utf-8")
 
 
-def main():
-    ap = argparse.ArgumentParser(description="Build no-voiceover Repostium video into hasil/ and auto-clean bahan/ & tmp/.")
-    ap.add_argument("--config", required=True, help="Path to project.json")
-    ap.add_argument("--hasil-dir", default="", help="Override hasil directory (default: hasil/)")
-    ap.add_argument("--keep-tmp", action="store_true", help="Tahan pembersihan tmp/ dan bahan/ sementara untuk QC visual dulu")
-    args = ap.parse_args()
-
-    cfg_path = Path(args.config).resolve()
-    cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
-    slug = cfg.get("slug", cfg_path.parent.name)
-    source_label = cfg.get("source", cfg.get("label", "SC/warga")).strip()
+def run_project_pipeline(cfg: dict, slug: str = "", base_dir: Path | None = None, hasil_dir: Path | None = None, keep_tmp: bool = False) -> dict:
+    root = Path(base_dir) if base_dir else REPO_ROOT
+    slug = (slug or cfg.get("slug") or "berita_repostium").strip()
+    source_label = cfg.get("source", cfg.get("label", "sc/")).strip()
     cards = cfg.get("cards", [])
     if not cards:
-        raise SystemExit("Error: project.json harus memiliki daftar 'cards' (minimal 1 kartu judul/keterangan).")
+        raise ValueError("project.json harus memiliki daftar 'cards' (minimal 1 kartu judul/keterangan).")
 
     bgm_mood, bgm_vol, bgm_src = _parse_bgm(cfg)
-    tmp_dir = REPO_ROOT / "tmp" / slug
-    hasil_dir = Path(args.hasil_dir) if args.hasil_dir else (REPO_ROOT / "hasil")
+    tmp_dir = root / "tmp" / slug
+    hasil_out = Path(hasil_dir) if hasil_dir else (root / "hasil")
     tmp_dir.mkdir(parents=True, exist_ok=True)
-    hasil_dir.mkdir(parents=True, exist_ok=True)
+    hasil_out.mkdir(parents=True, exist_ok=True)
 
     print(f"=== Repostium Media Pipeline (Original Audio + Unified Textbox/Footer): {slug} ===", flush=True)
     print(f"    Label Sumber: {source_label} | Kartu Teks: {len(cards)} | Backsound: {bgm_src or bgm_mood}", flush=True)
 
     # 1. Fill source & centered text directly onto unified template PNG (assets/repostium_textbox.png)
     print("[1/2] Filling text onto unified Repostium template PNG...", flush=True)
-    tpl_path = REPO_ROOT / "assets" / cfg.get("textbox_template", "repostium_textbox.png")
+    tpl_path = root / "assets" / cfg.get("textbox_template", "repostium_textbox.png")
+    if not tpl_path.exists():
+        tpl_path = REPO_ROOT / "assets" / cfg.get("textbox_template", "repostium_textbox.png")
     card_pngs = []
     for i, card in enumerate(cards, 1):
         out_png = tmp_dir / f"card_{i:02d}.png"
@@ -144,10 +139,10 @@ def main():
     final_mp4, qc_jpg = render_project_video(
         clips=cfg["clips"],
         card_pngs=card_pngs,
-        base_dir=REPO_ROOT,
+        base_dir=root,
         censor_notice=cfg.get("censor_notice", ""),
         tmp_dir=tmp_dir,
-        hasil_dir=hasil_dir,
+        hasil_dir=hasil_out,
         out_name=f"repostium_{slug}_final.mp4",
         template_png=tpl_path,
         bgm_mood=bgm_mood,
@@ -171,16 +166,17 @@ def main():
         "-of", "default=noprint_wrappers=1:nokey=1", str(final_mp4),
     ]).decode().strip())
 
-    meta_md = hasil_dir / f"repostium_{slug}_metadata.md"
+    meta_md = hasil_out / f"repostium_{slug}_metadata.md"
     write_metadata(cfg, meta_md, final_mp4, final_dur)
 
-    if args.keep_tmp:
+    if keep_tmp:
         print(
             f"\nDone (mode --keep-tmp aktif untuk QC)!\n"
             f"- Video final : {final_mp4}\n"
             f"- Metadata    : {meta_md}\n"
             f"- QC preview  : {qc_jpg}\n"
-            f"-> Setelah QC lulus, jalankan: python3 scripts/cleanup.py"
+            f"-> Setelah QC lulus, jalankan: python3 scripts/cleanup.py",
+            flush=True,
         )
     else:
         stats = cleanup_workspace(clean_bahan=True, clean_tmp=True)
@@ -188,8 +184,33 @@ def main():
             f"\nDone & Auto-Cleanup selesai ({stats})!\n"
             f"- Video final : {final_mp4}\n"
             f"- Metadata    : {meta_md}\n"
-            f"- bahan/ & tmp/ sudah dibersihkan otomatis."
+            f"- bahan/ & tmp/ sudah dibersihkan otomatis.",
+            flush=True,
         )
+
+    return {
+        "final_mp4": final_mp4,
+        "meta_md": meta_md,
+        "qc_jpg": qc_jpg,
+        "duration": final_dur,
+    }
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Build no-voiceover Repostium video into hasil/ and auto-clean bahan/ & tmp/.")
+    ap.add_argument("--config", required=True, help="Path to project.json")
+    ap.add_argument("--hasil-dir", default="", help="Override hasil directory (default: hasil/)")
+    ap.add_argument("--keep-tmp", action="store_true", help="Tahan pembersihan tmp/ dan bahan/ sementara untuk QC visual dulu")
+    args = ap.parse_args()
+
+    cfg_path = Path(args.config).resolve()
+    cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    slug = cfg.get("slug", cfg_path.parent.name)
+    hasil_dir = Path(args.hasil_dir) if args.hasil_dir else (REPO_ROOT / "hasil")
+    try:
+        run_project_pipeline(cfg, slug=slug, base_dir=REPO_ROOT, hasil_dir=hasil_dir, keep_tmp=args.keep_tmp)
+    except ValueError as exc:
+        raise SystemExit(f"Error: {exc}")
 
 
 if __name__ == "__main__":

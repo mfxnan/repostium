@@ -23,7 +23,12 @@ Pipeline & studio **interaktif** untuk produksi video berita vertikal (`1080×19
 
 ## 3 Mode Interaktif (Desktop & Termux Android)
 
-### Mode 1 — Interactive Visual Web Studio (Mouse & Layar Sentuh HP)
+### Mode 1A — Desktop App Ringan untuk Windows (Tanpa Web Server, ~35–50 MB RAM)
+- Klik dua kali **`start_desktop.bat`** (atau jalankan `python studio_desktop.py`) — langsung membuka jendela aplikasi desktop mandiri, tanpa browser & tanpa port/HTTP.
+- Ingin dijadikan file **`.exe`**? Klik dua kali **`build_exe_windows.bat`** → menghasilkan **`RepostiumStudio.exe`** di folder utama.
+- Panel **Sensor & Potong Manual** tersembunyi rapi secara default (klik **`🎛 Tampilkan Sensor & Potong Manual`** bila perlu), label sumber default **`sc/`** (huruf kecil) dengan tombol **`🔍 Deteksi`** terpisah.
+
+### Mode 1B — Interactive Visual Web Studio (Termux Android & Akses HP Lain via WiFi)
 - **Termux / Linux / macOS (jalan di background + tampil live log):**
   ```bash
   ./start_server.sh    # jalankan di background + tampilkan log (Ctrl+C hanya stop log)

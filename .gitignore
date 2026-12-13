@@ -26,3 +26,7 @@ tmp/*
 .DS_Store
 Thumbs.db
 .studio/
+*.exe
+*.spec
+build/
+dist/

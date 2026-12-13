@@ -1,0 +1,914 @@
+#!/usr/bin/env python3
+"""Repostium Media — Lightweight Native Desktop Studio (Windows / Linux / macOS).
+
+100% tanpa web server (memakai tkinter bawaan Python — hanya ~35-50 MB RAM saat idle).
+Siap dijalankan langsung (`python studio_desktop.py`) maupun dibuild jadi `.exe` (PyInstaller).
+
+Fitur:
+  - Default label sumber huruf kecil (`sc/`), terpisah dari tombol Parse Otomatis (punya tombol Deteksi Sumber sendiri).
+  - Panel Sensor & Potong Manual tersembunyi secara default (bisa di-Show / Hide kapan saja).
+  - Target durasi default ~1 Menit (59.5s) walau jumlah kartu teks singkat.
+  - 5 Suasana Backsound Identitas Repostium bebas hak cipta + tombol Tes Dengar.
+  - Streaming render O(1) RAM ke hasil/ + Putar Video / Buka QC / Salin Metadata / Cleanup.
+"""
+from __future__ import annotations
+
+import json
+import os
+import queue
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import tkinter as tk
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
+from PIL import Image, ImageTk
+
+# Resolve root cleanly for both source execution and frozen PyInstaller .exe
+if getattr(sys, "frozen", False):
+    _EXE_DIR = Path(sys.executable).resolve().parent
+    if (_EXE_DIR / "assets").exists():
+        REPO_ROOT = _EXE_DIR
+    elif (_EXE_DIR.parent / "assets").exists():
+        REPO_ROOT = _EXE_DIR.parent
+    else:
+        REPO_ROOT = Path.cwd()
+    _BUNDLE_ROOT = Path(getattr(sys, "_MEIPASS", REPO_ROOT))
+else:
+    REPO_ROOT = Path(__file__).resolve().parent
+    _BUNDLE_ROOT = REPO_ROOT
+
+for _sub in ("scripts", "assets"):
+    p1 = REPO_ROOT / _sub
+    p2 = _BUNDLE_ROOT / _sub
+    if p1.exists() and str(p1) not in sys.path:
+        sys.path.insert(0, str(p1))
+    elif p2.exists() and str(p2) not in sys.path:
+        sys.path.insert(0, str(p2))
+
+# On Windows GUI (pythonw / .exe), prevent child ffmpeg/ffprobe calls from flashing console windows
+if sys.platform == "win32":
+    _CREATE_NO_WINDOW = 0x08000000
+    _ORIG_POPEN = subprocess.Popen
+
+    class _QuietPopen(_ORIG_POPEN):
+        def __init__(self, *args, **kwargs):
+            kwargs.setdefault("creationflags", 0)
+            if not (kwargs["creationflags"] & _CREATE_NO_WINDOW):
+                kwargs["creationflags"] |= _CREATE_NO_WINDOW
+            super().__init__(*args, **kwargs)
+
+    subprocess.Popen = _QuietPopen  # type: ignore
+
+from cleanup import cleanup_workspace
+from inspect_bahan import AUDIO_EXTS, VIDEO_EXTS, ffprobe_info
+from make_video import _compact_social_post, run_project_pipeline
+from media_backend import extract_single_frame_pil, probe_video_meta
+from meta_checker import auto_soften_text, check_meta_safety
+from parse_script import detect_source_from_text, parse_timestamped_script
+
+BG = "#0B0D12"
+CARD = "#141821"
+FIELD = "#0C0F16"
+LINE = "#252C3B"
+YELLOW = "#FED815"
+TEXT = "#EEF2F8"
+MUTED = "#93A0B8"
+GREEN = "#2ECC71"
+RED = "#FF5A5F"
+
+CANVAS_W, CANVAS_H = 270, 480
+TARGET_OPTIONS = [
+    ("~1 Menit (59.5s — Standar Repostium)", "59.5"),
+    ("45 Detik", "45"),
+    ("30 Detik", "30"),
+    ("Ikuti Total Detik Kartu Teks", "cards"),
+]
+MOOD_OPTIONS = [
+    ("Tanpa Backsound (Audio Asli Murni)", "none"),
+    ("Berita (Tegas & Informatif)", "berita"),
+    ("Kriminal (Tegang & Investigasi)", "kriminal"),
+    ("Sedih (Haru & Empatik)", "sedih"),
+    ("Bahagia (Positif & Hangat)", "bahagia"),
+    ("Lucu (Ceria & Unik)", "lucu"),
+]
+
+
+def _slugify(txt: str) -> str:
+    s = re.sub(r"[^a-z0-9]+", "_", (txt or "").lower()).strip("_")
+    return s[:36] or "berita_repostium"
+
+
+class QueueWriter:
+    def __init__(self, q: queue.Queue):
+        self.q = q
+        self.buf = ""
+
+    def write(self, s: str):
+        self.buf += s
+        while "\n" in self.buf:
+            line, self.buf = self.buf.split("\n", 1)
+            if line:
+                self.q.put(("log", line))
+
+    def flush(self):
+        if self.buf.strip():
+            self.q.put(("log", self.buf.strip()))
+            self.buf = ""
+
+
+class RepostiumDesktopApp:
+    def __init__(self, root: tk.Tk):
+        self.root = root
+        self.root.title("Repostium Studio Desktop — Ringan & Tanpa Web Server")
+        self.root.geometry("1160x780")
+        self.root.minsize(920, 660)
+        self.root.configure(bg=BG)
+
+        self.bahan_items: list[dict] = []
+        self.external_items: list[dict] = []
+        self.active_media: dict | None = None
+        self.clips: list[dict] = []
+        self.clips_auto = False
+        self.last_auto_mode = "highlights"
+        self.cards: list[dict] = [
+            {"text": "JUDUL UTAMA BERITA REPOSTIUM DI SINI", "dur": 5.0},
+            {"text": "KETERANGAN LOKASI & SUDUT PANDANG KEJADIAN BERGANTI DI KOTAK KUNING STATIS INI.", "dur": 5.0},
+            {"text": "MENURUT KAMU BAGAIMANA SOAL PERISTIWA INI? TULIS PENDAPATMU DI KOLOM KOMENTAR!", "dur": 5.0},
+        ]
+        self.selected_card_idx = 0
+        self.drawn_boxes: list[list[float]] = []
+        self.censor_visible = False
+        self.rendering = False
+        self.log_queue: queue.Queue = queue.Queue()
+        self.preview_photo = None
+        self.drag_start = None
+        self.drag_rect = None
+        self.audio_proc: subprocess.Popen | None = None
+        self.last_result: dict | None = None
+
+        self._setup_styles()
+        self._build_ui()
+        self.refresh_bahan()
+        self.refresh_cards_list()
+        self.refresh_clips_list()
+        self.check_meta_live()
+        self.root.after(120, self._poll_queue)
+        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
+
+    def _setup_styles(self):
+        st = ttk.Style()
+        try:
+            st.theme_use("clam")
+        except Exception:
+            pass
+        st.configure("TCombobox", fieldbackground=FIELD, background=CARD, foreground=TEXT)
+
+    def _btn(self, parent, text, cmd, bg="#1C2230", fg=TEXT, width=None):
+        kw = dict(
+            text=text, command=cmd, bg=bg, fg=fg,
+            activebackground=YELLOW if bg == YELLOW else "#2A3244",
+            activeforeground="#0B0D11" if bg == YELLOW else TEXT,
+            relief="flat", bd=0, padx=10, pady=5, cursor="hand2",
+            font=("Segoe UI", 9, "bold"),
+        )
+        if width:
+            kw["width"] = width
+        return tk.Button(parent, **kw)
+
+    def _label_frame(self, parent, title: str):
+        outer = tk.Frame(parent, bg=CARD, highlightbackground=LINE, highlightthickness=1, padx=10, pady=8)
+        hdr = tk.Label(outer, text=title.upper(), bg=CARD, fg=YELLOW, font=("Segoe UI", 9, "bold"), anchor="w")
+        hdr.pack(fill="x", pady=(0, 6))
+        return outer
+
+    def _build_ui(self):
+        # Top Header
+        top = tk.Frame(self.root, bg=CARD, highlightbackground=LINE, highlightthickness=1, padx=12, pady=8)
+        top.pack(fill="x", padx=10, pady=(10, 6))
+        tk.Label(top, text="Repostium", bg="#090B0F", fg=TEXT, font=("Segoe UI", 13, "bold"), padx=10, pady=3).pack(side="left")
+        tk.Label(top, text=" Desktop Studio (Ringan • Tanpa Web Server)", bg=CARD, fg=TEXT, font=("Segoe UI", 11, "bold")).pack(side="left", padx=8)
+        self._btn(top, "🧹 Bersihkan bahan/ & tmp/", self.run_cleanup, bg="#3B1A1E", fg="#FF8A8E").pack(side="right")
+
+        # Main 3-column container (Col 3 hidden by default!)
+        self.body = tk.Frame(self.root, bg=BG)
+        self.body.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+        self.body.grid_rowconfigure(0, weight=1)
+        self.body.grid_columnconfigure(0, weight=0, minsize=310)
+        self.body.grid_columnconfigure(1, weight=1, minsize=460)
+        self.body.grid_columnconfigure(2, weight=0)
+
+        # ---- COLUMN 1: BAHAN & TIMELINE ----
+        col1 = tk.Frame(self.body, bg=BG, width=310)
+        col1.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
+
+        f_bahan = self._label_frame(col1, "1. Bahan Mentah (PC / bahan/)")
+        f_bahan.pack(fill="x", pady=(0, 8))
+        r_b = tk.Frame(f_bahan, bg=CARD)
+        r_b.pack(fill="x", pady=(0, 6))
+        self._btn(r_b, "+ Pilih Video/Foto PC", self.pick_pc_files, bg=YELLOW, fg="#0B0D11").pack(side="left", fill="x", expand=True, padx=(0, 4))
+        self._btn(r_b, "↻ Refresh", self.refresh_bahan).pack(side="right")
+        self.bahan_lb = tk.Listbox(f_bahan, height=5, bg=FIELD, fg=TEXT, selectbackground=YELLOW, selectforeground="#0B0D11", bd=0, highlightthickness=1, highlightbackground=LINE, font=("Segoe UI", 9))
+        self.bahan_lb.pack(fill="x")
+        self.bahan_lb.bind("<<ListboxSelect>>", self._on_bahan_select)
+
+        f_tl = self._label_frame(col1, "2. Timeline Klip (Audio Asli Utuh)")
+        f_tl.pack(fill="both", expand=True)
+        self.clip_pill = tk.Label(f_tl, text="0 klip • 0.0s / 60s", bg="#1E2534", fg=GREEN, font=("Segoe UI", 8, "bold"), padx=8, pady=2)
+        self.clip_pill.pack(anchor="w", pady=(0, 6))
+
+        r_td = tk.Frame(f_tl, bg=CARD)
+        r_td.pack(fill="x", pady=(0, 6))
+        tk.Label(r_td, text="Target:", bg=CARD, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
+        self.target_var = tk.StringVar(value=TARGET_OPTIONS[0][0])
+        self.target_cb = ttk.Combobox(r_td, textvariable=self.target_var, values=[x[0] for x in TARGET_OPTIONS], state="readonly", width=26)
+        self.target_cb.pack(side="right", fill="x", expand=True, padx=(4, 0))
+        self.target_cb.bind("<<ComboboxSelected>>", lambda _e: self._on_target_change())
+
+        self.clips_lb = tk.Listbox(f_tl, height=7, bg=FIELD, fg=TEXT, selectbackground="#252C3B", bd=0, highlightthickness=1, highlightbackground=LINE, font=("Segoe UI", 9))
+        self.clips_lb.pack(fill="both", expand=True, pady=(0, 6))
+
+        r_c1 = tk.Frame(f_tl, bg=CARD)
+        r_c1.pack(fill="x", pady=(0, 4))
+        self._btn(r_c1, "⚡ Highlight ~60s", lambda: self.auto_fill_clips("highlights"), bg=YELLOW, fg="#0B0D11").pack(side="left", fill="x", expand=True, padx=(0, 4))
+        self._btn(r_c1, "▶ 1 Klip Utuh", lambda: self.auto_fill_clips("continuous")).pack(side="left", padx=(0, 4))
+        self._btn(r_c1, "✕", self.clear_clips, bg="#3B1A1E", fg="#FF8A8E").pack(side="right")
+
+        r_c2 = tk.Frame(f_tl, bg=CARD)
+        r_c2.pack(fill="x", pady=(0, 4))
+        self._btn(r_c2, "🕶 Blur Teks Atas Semua Klip", self.blur_top_all).pack(fill="x")
+
+        self.toggle_censor_btn = self._btn(f_tl, "🎛 Tampilkan Sensor & Potong Manual", self.toggle_censor_panel)
+        self.toggle_censor_btn.pack(fill="x", pady=(4, 0))
+
+        # ---- COLUMN 2: SUMBER, SCRIPT, BGM & RENDER ----
+        col2 = tk.Frame(self.body, bg=BG)
+        col2.grid(row=0, column=1, sticky="nsew")
+
+        f_script = self._label_frame(col2, "3. Sumber (sc/) & Kartu Teks Kotak Kuning")
+        f_script.pack(fill="x", pady=(0, 8))
+
+        r_src = tk.Frame(f_script, bg=CARD)
+        r_src.pack(fill="x", pady=(0, 6))
+        tk.Label(r_src, text="Sumber:", bg=CARD, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
+        self.source_var = tk.StringVar(value="sc/")
+        self.source_var.trace_add("write", lambda *_: self.update_card_preview_text())
+        tk.Entry(r_src, textvariable=self.source_var, bg=FIELD, fg=TEXT, insertbackground=YELLOW, bd=0, highlightthickness=1, highlightbackground=LINE, width=18).pack(side="left", padx=4, ipady=4)
+        self._btn(r_src, "🔍 Deteksi", self.detect_source_only).pack(side="left", padx=(0, 3))
+        self._btn(r_src, "↺ sc/", lambda: self.source_var.set("sc/")).pack(side="left", padx=(0, 10))
+        tk.Label(r_src, text="Slug:", bg=CARD, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
+        self.slug_var = tk.StringVar(value="berita_repostium")
+        tk.Entry(r_src, textvariable=self.slug_var, bg=FIELD, fg=TEXT, insertbackground=YELLOW, bd=0, highlightthickness=1, highlightbackground=LINE).pack(side="left", fill="x", expand=True, padx=(4, 0), ipady=4)
+
+        tk.Label(f_script, text="Tempel Format Timestamp (00–05 DETIK Judul, 05–10 DETIK Keterangan...):", bg=CARD, fg=MUTED, font=("Segoe UI", 8), anchor="w").pack(fill="x")
+        self.raw_script_txt = tk.Text(f_script, height=4, bg=FIELD, fg=TEXT, insertbackground=YELLOW, bd=0, highlightthickness=1, highlightbackground=LINE, font=("Segoe UI", 9), wrap="word")
+        self.raw_script_txt.pack(fill="x", pady=(2, 4))
+        r_parse = tk.Frame(f_script, bg=CARD)
+        r_parse.pack(fill="x", pady=(0, 6))
+        self._btn(r_parse, "⚡ Parse Otomatis (Kartu & Judul Saja)", self.parse_raw_script, bg=YELLOW, fg="#0B0D11").pack(side="left")
+        self._btn(r_parse, "✨ Perhalus Kata Meta", self.soften_all_cards).pack(side="right")
+
+        # Cards compact editor
+        r_cards = tk.Frame(f_script, bg=CARD)
+        r_cards.pack(fill="x", pady=(0, 4))
+        self.cards_lb = tk.Listbox(r_cards, height=4, width=38, bg=FIELD, fg=TEXT, selectbackground=YELLOW, selectforeground="#0B0D11", bd=0, highlightthickness=1, highlightbackground=LINE, font=("Segoe UI", 8))
+        self.cards_lb.pack(side="left", fill="both", expand=True, padx=(0, 6))
+        self.cards_lb.bind("<<ListboxSelect>>", self._on_card_select)
+
+        c_edit = tk.Frame(r_cards, bg=CARD)
+        c_edit.pack(side="right", fill="both", expand=True)
+        self.card_edit_txt = tk.Text(c_edit, height=3, bg=FIELD, fg=TEXT, insertbackground=YELLOW, bd=0, highlightthickness=1, highlightbackground=LINE, font=("Segoe UI", 9), wrap="word")
+        self.card_edit_txt.pack(fill="x", pady=(0, 4))
+        self.card_edit_txt.bind("<KeyRelease>", self._on_card_edit)
+        c_btns = tk.Frame(c_edit, bg=CARD)
+        c_btns.pack(fill="x")
+        tk.Label(c_btns, text="Dur(s):", bg=CARD, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
+        self.card_dur_var = tk.StringVar(value="5.0")
+        e_dur = tk.Entry(c_btns, textvariable=self.card_dur_var, width=5, bg=FIELD, fg=TEXT, bd=0, highlightthickness=1, highlightbackground=LINE)
+        e_dur.pack(side="left", padx=4, ipady=2)
+        e_dur.bind("<KeyRelease>", self._on_card_dur_edit)
+        self._btn(c_btns, "+ Kartu", self.add_card).pack(side="left", padx=2)
+        self._btn(c_btns, "✕", self.del_card, bg="#3B1A1E", fg="#FF8A8E").pack(side="left")
+
+        self.meta_lbl = tk.Label(f_script, text="✓ Semua teks kartu aman dari kata pemicu moderasi Meta.", bg="#14291E", fg="#9BF2BE", font=("Segoe UI", 8), anchor="w", padx=8, pady=4, wraplength=540, justify="left")
+        self.meta_lbl.pack(fill="x", pady=(4, 0))
+
+        # Backsound, Metadata & Render
+        f_ren = self._label_frame(col2, "4. Backsound Identitas, Metadata & Render")
+        f_ren.pack(fill="both", expand=True)
+
+        r_bgm = tk.Frame(f_ren, bg=CARD)
+        r_bgm.pack(fill="x", pady=(0, 6))
+        tk.Label(r_bgm, text="Backsound:", bg=CARD, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
+        self.mood_var = tk.StringVar(value=MOOD_OPTIONS[0][0])
+        ttk.Combobox(r_bgm, textvariable=self.mood_var, values=[x[0] for x in MOOD_OPTIONS], state="readonly", width=28).pack(side="left", padx=4)
+        self.bgm_vol_var = tk.IntVar(value=22)
+        tk.Label(r_bgm, text="Vol%:", bg=CARD, fg=MUTED, font=("Segoe UI", 8)).pack(side="left", padx=(6, 2))
+        tk.Scale(r_bgm, from_=8, to=45, orient="horizontal", variable=self.bgm_vol_var, bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, length=90, showvalue=True).pack(side="left")
+        self._btn(r_bgm, "▶ Tes/Stop", self.toggle_test_bgm).pack(side="right")
+
+        r_meta = tk.Frame(f_ren, bg=CARD)
+        r_meta.pack(fill="x", pady=(0, 6))
+        tk.Label(r_meta, text="YT Title:", bg=CARD, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
+        self.yt_var = tk.StringVar()
+        tk.Entry(r_meta, textvariable=self.yt_var, bg=FIELD, fg=TEXT, insertbackground=YELLOW, bd=0, highlightthickness=1, highlightbackground=LINE).pack(side="left", fill="x", expand=True, padx=4, ipady=3)
+        tk.Label(r_meta, text="Tags:", bg=CARD, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
+        self.tags_var = tk.StringVar(value="#Repostium #BeritaTerkini #Viral")
+        tk.Entry(r_meta, textvariable=self.tags_var, bg=FIELD, fg=TEXT, insertbackground=YELLOW, bd=0, highlightthickness=1, highlightbackground=LINE, width=24).pack(side="left", padx=(4, 0), ipady=3)
+
+        r_pin = tk.Frame(f_ren, bg=CARD)
+        r_pin.pack(fill="x", pady=(0, 6))
+        tk.Label(r_pin, text="Pinned Comment:", bg=CARD, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
+        self.pin_var = tk.StringVar(value="Menurut kamu bagaimana soal peristiwa ini? Tulis pendapatmu di kolom komentar 👇")
+        tk.Entry(r_pin, textvariable=self.pin_var, bg=FIELD, fg=TEXT, insertbackground=YELLOW, bd=0, highlightthickness=1, highlightbackground=LINE).pack(side="left", fill="x", expand=True, padx=(4, 0), ipady=3)
+
+        r_act = tk.Frame(f_ren, bg=CARD)
+        r_act.pack(fill="x", pady=(0, 6))
+        self.render_btn = self._btn(r_act, "🎬 Render ke hasil/ (Tahan tmp/ QC)", lambda: self.start_render(False), bg=YELLOW, fg="#0B0D11")
+        self.render_btn.pack(side="left", fill="x", expand=True, padx=(0, 6))
+        self.render_clean_btn = self._btn(r_act, "🚀 Render + Auto-Bersih", lambda: self.start_render(True), bg="#183A27", fg="#65E69B")
+        self.render_clean_btn.pack(side="left")
+
+        self.log_txt = tk.Text(f_ren, height=6, bg="#07090E", fg="#B8C6DE", bd=0, highlightthickness=1, highlightbackground=LINE, font=("Consolas", 8), state="disabled")
+        self.log_txt.pack(fill="both", expand=True, pady=(0, 6))
+
+        r_res = tk.Frame(f_ren, bg=CARD)
+        r_res.pack(fill="x")
+        self.play_btn = self._btn(r_res, "▶ Putar Video", self.play_result_video)
+        self.play_btn.pack(side="left", padx=(0, 4))
+        self.qc_btn = self._btn(r_res, "🖼 Buka QC Sheet", self.open_qc_sheet)
+        self.qc_btn.pack(side="left", padx=(0, 4))
+        self.copy_meta_btn = self._btn(r_res, "📋 Salin Metadata", self.copy_metadata)
+        self.copy_meta_btn.pack(side="left", padx=(0, 4))
+        self._btn(r_res, "📂 Folder hasil/", lambda: self._open_path(REPO_ROOT / "hasil")).pack(side="right")
+
+        # ---- COLUMN 3: HIDDEN MANUAL CENSOR & CLIP EDITOR ----
+        self.col3 = self._label_frame(self.body, "Editor Sensor & Potong Manual")
+        hdr3 = tk.Frame(self.col3, bg=CARD)
+        hdr3.pack(fill="x", pady=(0, 4))
+        self.media_lbl = tk.Label(hdr3, text="Pilih media untuk gambar kotak blur.", bg=CARD, fg=MUTED, font=("Segoe UI", 8), anchor="w")
+        self.media_lbl.pack(side="left", fill="x", expand=True)
+        self._btn(hdr3, "✖ Tutup", lambda: self.toggle_censor_panel(False)).pack(side="right")
+
+        self.canvas = tk.Canvas(self.col3, width=CANVAS_W, height=CANVAS_H, bg="#050608", highlightthickness=1, highlightbackground=LINE, cursor="crosshair")
+        self.canvas.pack(pady=4)
+        self.canvas.bind("<ButtonPress-1>", self._on_canvas_down)
+        self.canvas.bind("<B1-Motion>", self._on_canvas_drag)
+        self.canvas.bind("<ButtonRelease-1>", self._on_canvas_up)
+
+        self.scrub_var = tk.DoubleVar(value=0.0)
+        self.scrub_scale = tk.Scale(self.col3, from_=0.0, to=10.0, resolution=0.2, orient="horizontal", variable=self.scrub_var, command=lambda _v: self._on_scrub(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Scrub Frame (detik)")
+        self.scrub_scale.pack(fill="x")
+
+        r_t = tk.Frame(self.col3, bg=CARD)
+        r_t.pack(fill="x", pady=4)
+        tk.Label(r_t, text="t0:", bg=CARD, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
+        self.t0_var = tk.StringVar(value="0.0")
+        tk.Entry(r_t, textvariable=self.t0_var, width=6, bg=FIELD, fg=TEXT, bd=0, highlightthickness=1, highlightbackground=LINE).pack(side="left", padx=3)
+        tk.Label(r_t, text="t1:", bg=CARD, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
+        self.t1_var = tk.StringVar(value="6.0")
+        tk.Entry(r_t, textvariable=self.t1_var, width=6, bg=FIELD, fg=TEXT, bd=0, highlightthickness=1, highlightbackground=LINE).pack(side="left", padx=3)
+        self.mute_var = tk.BooleanVar(value=False)
+        tk.Checkbutton(r_t, text="Mute", variable=self.mute_var, bg=CARD, fg=TEXT, selectcolor=FIELD, activebackground=CARD).pack(side="right")
+
+        r_cb = tk.Frame(self.col3, bg=CARD)
+        r_cb.pack(fill="x", pady=(4, 2))
+        self._btn(r_cb, "+ Tambah Klip & Sensor", self.add_manual_clip, bg=YELLOW, fg="#0B0D11").pack(side="left", fill="x", expand=True, padx=(0, 4))
+        self._btn(r_cb, "Hapus Kotak", self.clear_boxes, bg="#3B1A1E", fg="#FF8A8E").pack(side="right")
+        self.boxes_lbl = tk.Label(self.col3, text="Kotak sensor: 0 (seret mouse di gambar)", bg=CARD, fg=MUTED, font=("Segoe UI", 8))
+        self.boxes_lbl.pack(anchor="w")
+
+    def toggle_censor_panel(self, force: bool | None = None):
+        show = force if force is not None else (not self.censor_visible)
+        self.censor_visible = show
+        if show:
+            self.col3.grid(row=0, column=2, sticky="nsew", padx=(8, 0))
+            self.body.grid_columnconfigure(2, weight=0, minsize=310)
+            self.toggle_censor_btn.configure(text="✖ Sembunyikan Sensor & Potong Manual")
+            self._redraw_canvas(fetch_frame=True)
+        else:
+            self.col3.grid_forget()
+            self.body.grid_columnconfigure(2, weight=0, minsize=0)
+            self.toggle_censor_btn.configure(text="🎛 Tampilkan Sensor & Potong Manual")
+
+    def _append_log(self, line: str):
+        self.log_txt.configure(state="normal")
+        self.log_txt.insert("end", line + "\n")
+        self.log_txt.see("end")
+        self.log_txt.configure(state="disabled")
+
+    def _poll_queue(self):
+        try:
+            while True:
+                kind, payload = self.log_queue.get_nowait()
+                if kind == "log":
+                    self._append_log(payload)
+                elif kind == "done":
+                    self.rendering = False
+                    self.render_btn.configure(state="normal", text="🎬 Render ke hasil/ (Tahan tmp/ QC)")
+                    self.render_clean_btn.configure(state="normal")
+                    self.last_result = payload
+                    self.refresh_bahan()
+                    messagebox.showinfo("Render Selesai", f"Video selesai!\n{payload['final_mp4']}")
+                elif kind == "error":
+                    self.rendering = False
+                    self.render_btn.configure(state="normal", text="🎬 Render ke hasil/ (Tahan tmp/ QC)")
+                    self.render_clean_btn.configure(state="normal")
+                    self._append_log(f"[ERROR] {payload}")
+                    messagebox.showerror("Render Gagal", str(payload))
+        except queue.Empty:
+            pass
+        self.root.after(120, self._poll_queue)
+
+    def _probe_file(self, p: Path, src_ref: str) -> dict | None:
+        ext = p.suffix.lower()
+        size_mb = round(p.stat().st_size / (1024 * 1024), 2)
+        if ext in VIDEO_EXTS:
+            w, h, dur = probe_video_meta(p)
+            return {"name": p.name, "path": str(p), "src": src_ref, "type": "video", "dur": round(dur, 2), "width": w, "height": h, "size_mb": size_mb}
+        if ext in {".jpg", ".jpeg", ".png", ".webp"}:
+            return {"name": p.name, "path": str(p), "src": src_ref, "type": "image", "dur": 5.0, "width": 0, "height": 0, "size_mb": size_mb}
+        if ext in AUDIO_EXTS:
+            info = ffprobe_info(p)
+            dur = round(float(info.get("format", {}).get("duration", 0)), 2)
+            return {"name": p.name, "path": str(p), "src": src_ref, "type": "audio", "dur": dur, "width": 0, "height": 0, "size_mb": size_mb}
+        return None
+
+    def pick_pc_files(self):
+        paths = filedialog.askopenfilenames(
+            title="Pilih Video / Foto Mentah",
+            filetypes=[("Media Files", "*.mp4 *.mov *.mkv *.avi *.webm *.jpg *.jpeg *.png *.webp"), ("All Files", "*.*")],
+        )
+        if not paths:
+            return
+        added = 0
+        for raw_p in paths:
+            p = Path(raw_p)
+            if any(it["path"] == str(p) for it in self.external_items):
+                continue
+            item = self._probe_file(p, str(p))
+            if item:
+                self.external_items.append(item)
+                added += 1
+        if added:
+            self.refresh_bahan()
+
+    def refresh_bahan(self):
+        bahan_dir = REPO_ROOT / "bahan"
+        bahan_dir.mkdir(exist_ok=True)
+        items = list(self.external_items)
+        for p in sorted(bahan_dir.iterdir()):
+            if not p.is_file() or p.name.startswith("."):
+                continue
+            item = self._probe_file(p, f"bahan/{p.name}")
+            if item:
+                items.append(item)
+        self.bahan_items = items
+        self.bahan_lb.delete(0, "end")
+        for it in items:
+            self.bahan_lb.insert("end", f"[{it['type'][:3].upper()}] {it['name']} ({it['dur']}s, {it['size_mb']}MB)")
+        if items and (not self.active_media or not any(x["path"] == self.active_media["path"] for x in items)):
+            for idx, it in enumerate(items):
+                if it["type"] != "audio":
+                    self.bahan_lb.selection_set(idx)
+                    self._select_media(it)
+                    break
+
+    def _on_bahan_select(self, _evt=None):
+        sel = self.bahan_lb.curselection()
+        if not sel:
+            return
+        it = self.bahan_items[sel[0]]
+        if it["type"] != "audio":
+            self._select_media(it)
+
+    def _select_media(self, it: dict):
+        self.active_media = it
+        self.drawn_boxes = []
+        self.media_lbl.configure(text=f"Aktif: {it['name']} ({it['dur']}s)")
+        self.scrub_scale.configure(to=max(0.5, it["dur"] - 0.1))
+        self.scrub_var.set(0.0)
+        self.t0_var.set("0.0")
+        self.t1_var.set(f"{min(it['dur'], 6.0):.1f}")
+        if self.censor_visible:
+            self._redraw_canvas(fetch_frame=True)
+
+    def _on_scrub(self):
+        t = float(self.scrub_var.get())
+        self.t0_var.set(f"{t:.1f}")
+        if self.active_media:
+            self.t1_var.set(f"{min(self.active_media['dur'], t + 6.0):.1f}")
+        self._redraw_canvas(fetch_frame=True)
+
+    def _redraw_canvas(self, fetch_frame: bool = False):
+        if not self.censor_visible:
+            return
+        self.canvas.delete("all")
+        if fetch_frame and self.active_media:
+            im = extract_single_frame_pil(Path(self.active_media["path"]), float(self.scrub_var.get()))
+            if im is not None:
+                fw, fh = im.size
+                ar = CANVAS_W / CANVAS_H
+                if (fw / fh) > ar:
+                    ch = fh
+                    cw = int(round(ch * ar))
+                else:
+                    cw = fw
+                    ch = int(round(cw / ar))
+                x0 = max(0, (fw - cw) // 2)
+                y0 = max(0, (fh - ch) // 2)
+                crop = im.crop((x0, y0, x0 + cw, y0 + ch)).resize((CANVAS_W, CANVAS_H), Image.Resampling.BILINEAR)
+                self.preview_photo = ImageTk.PhotoImage(crop)
+        if self.preview_photo is not None:
+            self.canvas.create_image(0, 0, anchor="nw", image=self.preview_photo)
+        for g in (0.25, 0.5, 0.75):
+            self.canvas.create_line(CANVAS_W * g, 0, CANVAS_W * g, CANVAS_H, fill="#384050")
+            self.canvas.create_line(0, CANVAS_H * g, CANVAS_W, CANVAS_H * g, fill="#384050")
+        for i, b in enumerate(self.drawn_boxes, 1):
+            x1, y1, x2, y2 = b[0] * CANVAS_W, b[1] * CANVAS_H, b[2] * CANVAS_W, b[3] * CANVAS_H
+            self.canvas.create_rectangle(x1, y1, x2, y2, outline=YELLOW, width=2, stipple="gray25", fill=YELLOW)
+            self.canvas.create_rectangle(x1, y1, x1 + 48, y1 + 14, fill="#0B0D11", outline="")
+            self.canvas.create_text(x1 + 24, y1 + 7, text=f"BLUR #{i}", fill=YELLOW, font=("Segoe UI", 7, "bold"))
+        # Mini preview of bottom Repostium card
+        self.canvas.create_rectangle(10, 360, CANVAS_W - 10, 442, fill="#EAC91B", outline="")
+        self.canvas.create_rectangle(18, 365, 86, 379, fill="#0B0D11", outline="")
+        self.canvas.create_text(52, 372, text=(self.source_var.get().strip() or "sc/")[:14], fill="#FFFFFF", font=("Segoe UI", 7, "bold"))
+        cur_txt = (self.cards[self.selected_card_idx]["text"] if self.cards else "").upper()
+        self.canvas.create_text(CANVAS_W // 2, 410, text=cur_txt[:68], fill="#0B0D11", font=("Segoe UI", 7, "bold"), width=CANVAS_W - 36, justify="center")
+        self.canvas.create_rectangle(10, 446, CANVAS_W - 10, 470, fill="#EAC91B", outline="")
+        self.canvas.create_text(CANVAS_W // 2, 458, text="Repostium MEDIA   |   @repostium.id", fill="#0B0D11", font=("Segoe UI", 7, "bold"))
+        self.boxes_lbl.configure(text=f"Kotak sensor: {len(self.drawn_boxes)} (seret mouse di gambar)")
+
+    def update_card_preview_text(self):
+        if self.censor_visible:
+            self._redraw_canvas(fetch_frame=False)
+
+    def _on_canvas_down(self, ev):
+        self.drag_start = (ev.x, ev.y)
+        self.drag_rect = self.canvas.create_rectangle(ev.x, ev.y, ev.x, ev.y, outline="#FFFFFF", dash=(4, 4))
+
+    def _on_canvas_drag(self, ev):
+        if self.drag_start and self.drag_rect:
+            self.canvas.coords(self.drag_rect, self.drag_start[0], self.drag_start[1], ev.x, ev.y)
+
+    def _on_canvas_up(self, ev):
+        if not self.drag_start:
+            return
+        x0, y0 = self.drag_start
+        self.drag_start = None
+        if self.drag_rect:
+            self.canvas.delete(self.drag_rect)
+            self.drag_rect = None
+        x1 = max(0.0, min(x0, ev.x) / CANVAS_W)
+        y1 = max(0.0, min(y0, ev.y) / CANVAS_H)
+        x2 = min(1.0, max(x0, ev.x) / CANVAS_W)
+        y2 = min(1.0, max(y0, ev.y) / CANVAS_H)
+        if (x2 - x1) > 0.03 and (y2 - y1) > 0.03:
+            self.drawn_boxes.append([round(x1, 3), round(y1, 3), round(x2, 3), round(y2, 3)])
+        self._redraw_canvas(fetch_frame=False)
+
+    def clear_boxes(self):
+        self.drawn_boxes = []
+        self._redraw_canvas(fetch_frame=False)
+
+    def add_manual_clip(self):
+        if not self.active_media:
+            return messagebox.showinfo("Info", "Pilih video/foto dulu di daftar Bahan.")
+        try:
+            t0 = float(self.t0_var.get())
+            t1 = float(self.t1_var.get())
+        except ValueError:
+            return messagebox.showwarning("Input Salah", "t0 dan t1 harus angka.")
+        dur = max(1.0, round(t1 - t0, 2))
+        self.clips_auto = False
+        self.clips.append({
+            "name": f"{len(self.clips)+1:02d}_{Path(self.active_media['name']).stem[:16]}",
+            "src": self.active_media["src"],
+            "t0": t0,
+            "t1": t1,
+            "dur": dur,
+            "zoom": [1.0, 1.03],
+            "mute_audio": bool(self.mute_var.get()),
+            "censors": [{"boxes": [[0.0, b], [1.0, b]], "strong": True, "block": 28} for b in self.drawn_boxes],
+        })
+        self.drawn_boxes = []
+        self._redraw_canvas(fetch_frame=False)
+        self.refresh_clips_list()
+
+    def get_target_dur(self) -> float:
+        label = self.target_var.get()
+        mode = dict(TARGET_OPTIONS).get(label, "59.5")
+        if mode == "cards":
+            s = sum(float(c.get("dur") or 5.0) for c in self.cards)
+            return min(59.5, max(10.0, s or 59.5))
+        return min(59.5, max(10.0, float(mode)))
+
+    def _on_target_change(self):
+        if self.clips_auto:
+            self.auto_fill_clips(self.last_auto_mode)
+        else:
+            self.refresh_clips_list()
+
+    def auto_fill_clips(self, mode: str = "highlights"):
+        visuals = [x for x in self.bahan_items if x["type"] != "audio"]
+        if not visuals:
+            messagebox.showwarning("Bahan Kosong", "Tambahkan video/foto lewat tombol '+ Pilih Video/Foto PC' atau taruh di folder bahan/.")
+            return
+        target = self.get_target_dur()
+        self.clips_auto = True
+        self.last_auto_mode = mode
+        self.clips = []
+        if len(visuals) == 1:
+            v = visuals[0]
+            if mode == "highlights" and v["dur"] > target + 3.0:
+                n_seg = 6
+                seg_dur = round((target + 0.3 * (n_seg - 1)) / n_seg, 2)
+                max_st = max(0.0, v["dur"] - seg_dur)
+                for i in range(n_seg):
+                    t0 = round((max_st * i) / max(1, n_seg - 1), 2)
+                    t1 = round(min(v["dur"], t0 + seg_dur), 2)
+                    self.clips.append({"name": f"{i+1:02d}_hl_{int(round(t0))}s", "src": v["src"], "t0": t0, "t1": t1, "dur": round(t1 - t0, 2), "zoom": [1.0, 1.03], "censors": []})
+            else:
+                span = round(min(v["dur"], target), 2)
+                self.clips.append({"name": f"01_{Path(v['name']).stem[:16]}", "src": v["src"], "t0": 0.0, "t1": span, "dur": span, "zoom": [1.0, 1.03], "censors": []})
+        else:
+            tot_avail = sum(v["dur"] for v in visuals)
+            need_sum = target + 0.3 * max(0, len(visuals) - 1)
+            for idx, v in enumerate(visuals):
+                share = v["dur"] if tot_avail <= need_sum else min(v["dur"], max(2.5, need_sum * (v["dur"] / tot_avail)))
+                span = round(share, 2)
+                self.clips.append({"name": f"{idx+1:02d}_{Path(v['name']).stem[:16]}", "src": v["src"], "t0": 0.0, "t1": span, "dur": span, "zoom": [1.0, 1.03], "censors": []})
+        self.refresh_clips_list()
+
+    def blur_top_all(self):
+        if not self.clips:
+            self.auto_fill_clips("highlights")
+        if not self.clips:
+            return
+        top_box = {"boxes": [[0.0, [0.05, 0.02, 0.95, 0.24]], [1.0, [0.05, 0.02, 0.95, 0.24]]], "strong": True, "block": 24}
+        for c in self.clips:
+            c.setdefault("censors", []).append(top_box)
+        self.refresh_clips_list()
+        messagebox.showinfo("Sensor Ditambahkan", "Blur teks/watermark atas sudah ditambahkan ke semua klip.")
+
+    def clear_clips(self):
+        self.clips = []
+        self.clips_auto = False
+        self.refresh_clips_list()
+
+    def refresh_clips_list(self):
+        self.clips_lb.delete(0, "end")
+        total = max(0.0, sum(c["dur"] for c in self.clips) - 0.3 * max(0, len(self.clips) - 1))
+        target = self.get_target_dur()
+        ok_color = RED if (total > 59.8 or (self.clips and total < target * 0.75)) else GREEN
+        self.clip_pill.configure(text=f"{len(self.clips)} klip • {total:.1f}s / {target:.0f}s", fg=ok_color)
+        for i, c in enumerate(self.clips, 1):
+            nm = Path(c["src"]).name[:22]
+            self.clips_lb.insert("end", f"#{i} {nm} | {c['t0']}→{c['t1']}s ({c['dur']}s) | blur:{len(c.get('censors', []))}")
+
+    def parse_raw_script(self):
+        raw = self.raw_script_txt.get("1.0", "end").strip()
+        if not raw:
+            return messagebox.showinfo("Info", "Tempel teks format 00–05 DETIK terlebih dahulu.")
+        parsed = parse_timestamped_script(raw)
+        if not parsed.get("cards"):
+            return messagebox.showwarning("Gagal", "Tidak ada blok kartu teks yang terdeteksi.")
+        self.cards = [{"text": c["text"], "dur": c["dur"]} for c in parsed["cards"]]
+        self.slug_var.set(parsed["slug"])
+        if not self.yt_var.get().strip():
+            self.yt_var.set((parsed["title"] or "")[:70])
+        self.selected_card_idx = 0
+        if self.clips_auto:
+            self.auto_fill_clips(self.last_auto_mode)
+        self.refresh_cards_list()
+        self.check_meta_live()
+
+    def detect_source_only(self):
+        raw = (self.raw_script_txt.get("1.0", "end") + "\n" + "\n".join(c["text"] for c in self.cards)).strip()
+        if not raw:
+            return messagebox.showinfo("Info", "Isi naskah atau kartu dulu untuk mendeteksi @akun sumber.")
+        src = detect_source_from_text(raw).lower()
+        self.source_var.set(src)
+
+    def refresh_cards_list(self):
+        self.cards_lb.delete(0, "end")
+        for i, c in enumerate(self.cards, 1):
+            tag = "JUDUL" if i == 1 else f"#{i}"
+            self.cards_lb.insert("end", f"[{tag} {c['dur']:.1f}s] {c['text'][:42]}")
+        if self.cards:
+            idx = min(self.selected_card_idx, len(self.cards) - 1)
+            self.selected_card_idx = idx
+            self.cards_lb.selection_set(idx)
+            self.card_edit_txt.delete("1.0", "end")
+            self.card_edit_txt.insert("1.0", self.cards[idx]["text"])
+            self.card_dur_var.set(str(self.cards[idx]["dur"]))
+        self.update_card_preview_text()
+
+    def _on_card_select(self, _evt=None):
+        sel = self.cards_lb.curselection()
+        if not sel:
+            return
+        self.selected_card_idx = sel[0]
+        c = self.cards[self.selected_card_idx]
+        self.card_edit_txt.delete("1.0", "end")
+        self.card_edit_txt.insert("1.0", c["text"])
+        self.card_dur_var.set(str(c["dur"]))
+        self.update_card_preview_text()
+
+    def _on_card_edit(self, _evt=None):
+        if not self.cards:
+            return
+        txt = self.card_edit_txt.get("1.0", "end").strip()
+        self.cards[self.selected_card_idx]["text"] = txt
+        if self.selected_card_idx == 0 and txt:
+            self.slug_var.set(_slugify(txt))
+        self.cards_lb.delete(self.selected_card_idx)
+        tag = "JUDUL" if self.selected_card_idx == 0 else f"#{self.selected_card_idx + 1}"
+        self.cards_lb.insert(self.selected_card_idx, f"[{tag} {self.cards[self.selected_card_idx]['dur']:.1f}s] {txt[:42]}")
+        self.cards_lb.selection_set(self.selected_card_idx)
+        self.check_meta_live()
+        self.update_card_preview_text()
+
+    def _on_card_dur_edit(self, _evt=None):
+        if not self.cards:
+            return
+        try:
+            d = float(self.card_dur_var.get())
+            if d > 0:
+                self.cards[self.selected_card_idx]["dur"] = d
+                if self.clips_auto:
+                    self.auto_fill_clips(self.last_auto_mode)
+                else:
+                    self.refresh_clips_list()
+        except ValueError:
+            pass
+
+    def add_card(self):
+        self.cards.append({"text": "", "dur": 5.0})
+        self.selected_card_idx = len(self.cards) - 1
+        self.refresh_cards_list()
+
+    def del_card(self):
+        if len(self.cards) <= 1:
+            return
+        self.cards.pop(self.selected_card_idx)
+        self.selected_card_idx = max(0, min(self.selected_card_idx, len(self.cards) - 1))
+        self.refresh_cards_list()
+        self.check_meta_live()
+
+    def check_meta_live(self):
+        combined = " ".join(c["text"] for c in self.cards)
+        issues = check_meta_safety(combined)
+        if not issues:
+            self.meta_lbl.configure(text="✓ Semua teks kartu aman dari kata pemicu moderasi Meta.", bg="#14291E", fg="#9BF2BE")
+        else:
+            s = "; ".join(f'"{x["found"]}" → {x["suggestion"]}' for x in issues[:4])
+            self.meta_lbl.configure(text=f"⚠ Kata Sensitif Meta: {s}", bg="#3B1A1E", fg="#FFB3B5")
+
+    def soften_all_cards(self):
+        for c in self.cards:
+            c["text"] = auto_soften_text(c["text"]).upper()
+        self.refresh_cards_list()
+        self.check_meta_live()
+
+    def toggle_test_bgm(self):
+        if self.audio_proc and self.audio_proc.poll() is None:
+            self.audio_proc.terminate()
+            self.audio_proc = None
+            return
+        mood = dict(MOOD_OPTIONS).get(self.mood_var.get(), "none")
+        if mood == "none":
+            return messagebox.showinfo("Info", "Pilih suasana backsound terlebih dahulu.")
+        snd = REPO_ROOT / "assets" / "sounds" / f"repostium_{mood}.m4a"
+        if not snd.exists():
+            snd = _BUNDLE_ROOT / "assets" / "sounds" / f"repostium_{mood}.m4a"
+        if not snd.exists():
+            return messagebox.showwarning("File Hilang", f"Sound {snd.name} tidak ditemukan.")
+        vol = max(10, min(100, int(self.bgm_vol_var.get())))
+        ffplay = shutil.which("ffplay")
+        if ffplay:
+            self.audio_proc = subprocess.Popen([ffplay, "-nodisp", "-autoexit", "-volume", str(vol), str(snd)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            self._open_path(snd)
+
+    def start_render(self, auto_cleanup: bool):
+        if self.rendering:
+            return
+        valid_cards = [{"text": c["text"].strip().upper(), "dur": float(c.get("dur") or 5.0)} for c in self.cards if c["text"].strip()]
+        if not valid_cards:
+            return messagebox.showwarning("Validasi", "Isi minimal 1 kartu teks.")
+        if not self.clips:
+            self.auto_fill_clips("highlights")
+        if not self.clips:
+            return
+        total_clip = max(0.0, sum(c["dur"] for c in self.clips) - 0.3 * max(0, len(self.clips) - 1))
+        target_dur = self.get_target_dur()
+        if total_clip < target_dur * 0.70:
+            if not messagebox.askyesno("Konfirmasi Durasi", f"Total klip baru {total_clip:.1f}s (target {target_dur:.0f}s). Tetap lanjut render?"):
+                return
+
+        slug = _slugify(self.slug_var.get().strip())
+        mood = dict(MOOD_OPTIONS).get(self.mood_var.get(), "none")
+        vol = round(float(self.bgm_vol_var.get()) / 100.0, 2)
+        tags = self.tags_var.get().strip() or "#Repostium #RepostiumMedia"
+        cap = _compact_social_post("\n\n".join(c["text"] for c in valid_cards), tags, limit=500)
+        has_censor = any(c.get("censors") for c in self.clips)
+
+        cfg = {
+            "slug": slug,
+            "source": self.source_var.get().strip() or "sc/",
+            "textbox_template": "repostium_textbox.png",
+            "bgm": {"mood": mood, "volume": vol},
+            "censor_notice": "Sebagian visual & identitas disensor demi privasi dan kenyamanan" if has_censor else "",
+            "cards": valid_cards,
+            "clips": self.clips,
+            "metadata": {
+                "youtube_title": (self.yt_var.get().strip() or valid_cards[0]["text"])[:70],
+                "facebook_caption": cap,
+                "hashtags": tags,
+                "pinned_comment": self.pin_var.get().strip(),
+            },
+        }
+        proj_dir = REPO_ROOT / "projects" / slug
+        proj_dir.mkdir(parents=True, exist_ok=True)
+        (proj_dir / "project.json").write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+
+        self.rendering = True
+        self.render_btn.configure(state="disabled", text="⏳ Sedang merender video...")
+        self.render_clean_btn.configure(state="disabled")
+        self._append_log(f"--- Mulai render: {slug} ---")
+
+        def _worker():
+            old_out, old_err = sys.stdout, sys.stderr
+            w = QueueWriter(self.log_queue)
+            sys.stdout = w  # type: ignore
+            sys.stderr = w  # type: ignore
+            try:
+                res = run_project_pipeline(cfg, slug=slug, base_dir=REPO_ROOT, hasil_dir=REPO_ROOT / "hasil", keep_tmp=not auto_cleanup)
+                w.flush()
+                self.log_queue.put(("done", res))
+            except Exception as exc:
+                w.flush()
+                self.log_queue.put(("error", str(exc)))
+            finally:
+                sys.stdout = old_out
+                sys.stderr = old_err
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _open_path(self, p: Path):
+        if not p.exists():
+            return messagebox.showinfo("Info", f"Belum ada: {p}")
+        if sys.platform == "win32":
+            os.startfile(str(p))  # type: ignore
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", str(p)])
+        else:
+            subprocess.Popen(["xdg-open", str(p)])
+
+    def play_result_video(self):
+        if self.last_result and Path(self.last_result["final_mp4"]).exists():
+            self._open_path(Path(self.last_result["final_mp4"]))
+        else:
+            self._open_path(REPO_ROOT / "hasil")
+
+    def open_qc_sheet(self):
+        if self.last_result and Path(self.last_result["qc_jpg"]).exists():
+            self._open_path(Path(self.last_result["qc_jpg"]))
+        else:
+            messagebox.showinfo("Info", "QC sheet belum tersedia (atau sudah dibersihkan otomatis).")
+
+    def copy_metadata(self):
+        if not self.last_result or not Path(self.last_result["meta_md"]).exists():
+            return messagebox.showinfo("Info", "Metadata hasil render belum tersedia.")
+        txt = Path(self.last_result["meta_md"]).read_text(encoding="utf-8")
+        self.root.clipboard_clear()
+        self.root.clipboard_append(txt)
+        messagebox.showinfo("Tersalin", "Paket metadata upload sudah disalin ke clipboard!")
+
+    def run_cleanup(self):
+        if not messagebox.askyesno("Bersihkan", "Hapus isi folder bahan/ dan tmp/? (Video di hasil/ & file di luar bahan/ tetap aman)"):
+            return
+        stats = cleanup_workspace(clean_bahan=True, clean_tmp=True)
+        self.clips = []
+        self.clips_auto = False
+        self.refresh_bahan()
+        self.refresh_clips_list()
+        messagebox.showinfo("Selesai", f"Dibebaskan: {stats}")
+
+    def _on_close(self):
+        if self.audio_proc and self.audio_proc.poll() is None:
+            self.audio_proc.terminate()
+        self.root.destroy()
+
+
+def main():
+    root = tk.Tk()
+    RepostiumDesktopApp(root)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()

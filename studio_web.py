@@ -41,7 +41,7 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 from inspect_bahan import VIDEO_EXTS, AUDIO_EXTS, ffprobe_info
 from media_backend import extract_single_frame_pil, is_termux, probe_video_meta
 from meta_checker import check_meta_safety, auto_soften_text
-from parse_script import parse_timestamped_script
+from parse_script import detect_source_from_text, parse_timestamped_script
 from cleanup import cleanup_workspace
 
 import atexit
@@ -208,8 +208,9 @@ HTML_UI = r"""<!DOCTYPE html>
   .logo{background:#090b0f;border:1px solid rgba(255,255,255,.12);padding:8px 14px;border-radius:10px;font-weight:900;font-size:20px;letter-spacing:-.5px}
   .logo em{font-style:normal;color:var(--yellow)}
   .badge{font-size:11.5px;color:#0b0d11;background:var(--yellow);padding:4px 10px;border-radius:99px;font-weight:800}
-  .grid{display:grid;grid-template-columns:340px 1fr 370px;gap:16px;align-items:start}
-  @media(max-width:1180px){.grid{grid-template-columns:1fr}}
+  .grid{display:grid;grid-template-columns:340px 1fr;gap:16px;align-items:start}
+  .grid.show-censor{grid-template-columns:340px 1fr 370px}
+  @media(max-width:1180px){.grid,.grid.show-censor{grid-template-columns:1fr}}
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
   h2{font-size:13.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--yellow);margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
   label{display:block;font-size:12px;color:var(--muted);margin:9px 0 4px}
@@ -231,7 +232,7 @@ HTML_UI = r"""<!DOCTYPE html>
   .canvas-wrap{position:relative;width:300px;height:533px;margin:0 auto;border-radius:14px;overflow:hidden;background:#050608;border:2px solid var(--line);user-select:none}
   canvas{display:block;width:300px;height:533px;cursor:crosshair;touch-action:none}
   .preview-banner{position:absolute;left:11px;right:11px;bottom:48px;background:linear-gradient(90deg,#EAC91B,#E0B80B);color:#0b0d11;border-radius:8px;padding:10px;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.45)}
-  .preview-banner .ptab{display:inline-block;background:#0b0d11;color:#fff;font-size:8px;letter-spacing:.18em;padding:3px 7px;border-radius:4px;font-weight:800;margin-bottom:6px}
+  .preview-banner .ptab{display:inline-block;background:#0b0d11;color:#fff;font-size:8px;letter-spacing:.18em;padding:3px 7px;border-radius:4px;font-weight:800;margin-bottom:6px;text-transform:none}
   .preview-banner .ptxt{font-size:12.5px;font-weight:900;line-height:1.15;text-transform:uppercase}
   .preview-footer{position:absolute;left:11px;right:11px;bottom:13px;height:29px;background:linear-gradient(90deg,#EAC91B,#E0B80B);border-radius:6px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;color:#0b0d11;font-size:9px;font-weight:800;pointer-events:none}
   .clip-row,.card-row{padding:9px 10px;background:#0c0f16;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;font-size:12px}
@@ -257,7 +258,7 @@ HTML_UI = r"""<!DOCTYPE html>
   </div>
 </header>
 
-<div class="grid">
+<div class="grid" id="mainGrid">
   <!-- COLUMN 1: BAHAN & CLIPS -->
   <div>
     <div class="card">
@@ -287,6 +288,9 @@ HTML_UI = r"""<!DOCTYPE html>
         <button class="btn btn-ghost btn-sm" onclick="blurTopTextAll()">🕶 Blur Teks Atas</button>
         <button class="btn btn-red btn-sm" onclick="clips=[];clipsAuto=false;renderClipsList()">✕</button>
       </div>
+      <div style="margin-top:8px">
+        <button class="btn btn-ghost btn-sm" id="toggleCensorBtn" style="width:100%" onclick="toggleManualCensor()">🎛 Tampilkan Sensor &amp; Potong Manual</button>
+      </div>
     </div>
   </div>
 
@@ -294,12 +298,16 @@ HTML_UI = r"""<!DOCTYPE html>
   <div>
     <div class="card">
       <h2>3. Sumber &amp; Kartu Teks Kotak Kuning <span id="cardCountPill" class="pill">2 kartu</span></h2>
-      <div class="row">
-        <div style="flex:1">
-          <label>Label Sumber di Tab Gelap (contoh: SC/srirahmaw)</label>
-          <input id="sourceIn" value="SC/warga" oninput="updateLivePreview()">
+      <div class="row" style="align-items:flex-end;flex-wrap:wrap">
+        <div style="flex:1.4;min-width:210px">
+          <label>Label Sumber di Tab Gelap (default: sc/)</label>
+          <div class="row">
+            <input id="sourceIn" value="sc/" oninput="updateLivePreview();saveDraft()">
+            <button class="btn btn-ghost btn-sm" style="white-space:nowrap" onclick="detectSourceOnly()" title="Deteksi @akun dari naskah di bawah">🔍 Deteksi</button>
+            <button class="btn btn-ghost btn-sm" onclick="document.getElementById('sourceIn').value='sc/';updateLivePreview();saveDraft()" title="Reset ke sc/">↺</button>
+          </div>
         </div>
-        <div style="flex:1">
+        <div style="flex:1;min-width:160px">
           <label>Slug Project</label>
           <input id="slugIn" value="berita_repostium">
         </div>
@@ -308,7 +316,7 @@ HTML_UI = r"""<!DOCTYPE html>
       <label>Tempel Cepat Format Timestamp (00–05 DETIK Judul, 05–10 DETIK Keterangan, ...)</label>
       <textarea id="rawScriptIn" style="min-height:92px" placeholder="00–05 DETIK&#10;JUDUL BERITA UTAMA&#10;&#10;05–10 DETIK&#10;Keterangan pertama..."></textarea>
       <div class="row" style="margin-top:6px;margin-bottom:8px">
-        <button class="btn btn-yellow btn-sm" onclick="parseRawScript()">⚡ Parse Otomatis ke Kartu &amp; Deteksi Sumber</button>
+        <button class="btn btn-yellow btn-sm" onclick="parseRawScript()">⚡ Parse Otomatis (Kartu &amp; Judul Saja)</button>
       </div>
 
       <label>Daftar Kartu Teks Keterangan (Kartu #1 = 5 Detik Judul, Kartu #2..N = Keterangan)</label>
@@ -377,14 +385,14 @@ HTML_UI = r"""<!DOCTYPE html>
     </div>
   </div>
 
-  <!-- COLUMN 3: VISUAL CENSOR BOX EDITOR -->
-  <div class="card">
-    <h2>Editor Sensor Visual (Mouse / Jari)</h2>
+  <!-- COLUMN 3: VISUAL CENSOR BOX EDITOR (HIDDEN BY DEFAULT, TOGGLEABLE) -->
+  <div class="card" id="manualCensorCard" style="display:none">
+    <h2>Editor Sensor Manual (Mouse / Jari) <button class="btn btn-ghost btn-sm" onclick="toggleManualCensor(false)">✖ Tutup</button></h2>
     <div style="font-size:12px;color:var(--muted);margin-bottom:8px" id="activeMediaLabel">Pilih video/foto di kolom Bahan untuk menggambar kotak blur sensor.</div>
     <div class="canvas-wrap">
       <canvas id="censorCanvas" width="300" height="533"></canvas>
       <div class="preview-banner" id="prevBanner">
-        <div class="ptab" id="prevSource">SUMBER: WARGA</div>
+        <div class="ptab" id="prevSource">sc/</div>
         <div class="ptxt" id="prevTitle">JUDUL BERITA REPOSTIUM MEDIA</div>
       </div>
       <div class="preview-footer">
@@ -472,7 +480,6 @@ async function parseRawScript() {
   const d = await res.json();
   if (!d.cards || !d.cards.length) return alert('Gagal mem-parse kartu teks.');
   cards = d.cards.map(c => ({ text: c.text, dur: c.dur }));
-  document.getElementById('sourceIn').value = d.source;
   document.getElementById('slugIn').value = d.slug;
   document.getElementById('ytTitleIn').value = (d.title || '').slice(0, 70);
   selectedCardIdx = 0;
@@ -480,6 +487,30 @@ async function parseRawScript() {
   renderCardsEditor();
   checkMetaLive();
   saveDraft();
+}
+
+async function detectSourceOnly() {
+  const raw = (document.getElementById('rawScriptIn').value + '\n' + cards.map(c => c.text).join('\n')).trim();
+  if (!raw) return alert('Isi naskah/kartu dulu untuk mendeteksi akun sumber.');
+  const res = await fetch('/api/detect-source', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ raw_text: raw }),
+  });
+  const d = await res.json();
+  document.getElementById('sourceIn').value = (d.source || 'sc/').toLowerCase();
+  updateLivePreview();
+  saveDraft();
+}
+
+function toggleManualCensor(forceState) {
+  const card = document.getElementById('manualCensorCard');
+  const grid = document.getElementById('mainGrid');
+  const btn = document.getElementById('toggleCensorBtn');
+  const show = (typeof forceState === 'boolean') ? forceState : (card.style.display === 'none');
+  card.style.display = show ? 'block' : 'none';
+  grid.classList.toggle('show-censor', show);
+  btn.textContent = show ? '✖ Sembunyikan Sensor & Potong Manual' : '🎛 Tampilkan Sensor & Potong Manual';
+  if (show && activeMedia) loadFrame(parseFloat(document.getElementById('scrubRange').value) || 0);
 }
 
 function onCardEdit(i, val) {
@@ -493,7 +524,8 @@ function onCardEdit(i, val) {
 }
 
 function updateLivePreview() {
-  document.getElementById('prevSource').textContent = document.getElementById('sourceIn').value.trim() || 'SC/warga';
+  const s = document.getElementById('sourceIn').value.trim();
+  document.getElementById('prevSource').textContent = s || 'sc/';
   const cur = cards[selectedCardIdx] || cards[0] || { text: '' };
   document.getElementById('prevTitle').textContent = (cur.text || 'TEKS KETERANGAN REPOSTIUM').toUpperCase();
 }
@@ -779,7 +811,7 @@ async function startRender(autoCleanup) {
   if (rawCap.length > capBudget) rawCap = rawCap.slice(0, capBudget - 1).replace(/\s+\S*$/, '') + '…';
   const cfg = {
     slug,
-    source: document.getElementById('sourceIn').value.trim() || 'SC/warga',
+    source: document.getElementById('sourceIn').value.trim() || 'sc/',
     textbox_template: 'repostium_textbox.png',
     bgm: { mood: bgmMood, volume: bgmVol },
     censor_notice: hasCensor ? 'Sebagian visual & identitas disensor demi privasi dan kenyamanan' : '',
@@ -1025,6 +1057,11 @@ class StudioHandler(BaseHTTPRequestHandler):
         if path == "/api/parse-script":
             data = self._read_json()
             self._send_json(parse_timestamped_script(data.get("raw_text", "")))
+            return
+
+        if path == "/api/detect-source":
+            data = self._read_json()
+            self._send_json({"source": detect_source_from_text(data.get("raw_text", ""))})
             return
 
         if path == "/api/check-meta":

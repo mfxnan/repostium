@@ -57,36 +57,37 @@ def _strip_any_leading_ts(text: str) -> str:
 
 
 def detect_source_from_text(raw_text: str) -> str:
-    """Extract concise source attribution matching Contoh.PNG style (e.g. SC/kosmetikfanny88, SC/warga)."""
+    """Extract concise lowercase source attribution (e.g. sc/kosmetikfanny88, fallback sc/)."""
     cleaned = _clean_text(raw_text)
-    # 1. Explicit "SC/..." mention
-    m_sc = re.search(r"\b(SC/[A-Za-z0-9._-]+)", cleaned, re.IGNORECASE)
+    # 1. Explicit "sc/..." mention
+    m_sc = re.search(r"\b(sc/[A-Za-z0-9._-]+)", cleaned, re.IGNORECASE)
     if m_sc:
         val = m_sc.group(1).rstrip(".,;:!?)")
-        return "SC/" + val.split("/", 1)[1]
+        handle = val.split("/", 1)[1].lower()
+        return f"sc/{handle}" if handle else "sc/"
 
     # 2. Explicit "Sumber: ..." line
     m_exp = re.search(r"(?:^|\n)\s*sumber\s*:\s*([^\n]+)", cleaned, re.IGNORECASE)
     if m_exp:
-        val = m_exp.group(1).strip().rstrip(".,;:!?)").lstrip("@")
-        return val if val.upper().startswith("SC/") else f"SC/{val}"
+        val = m_exp.group(1).strip().rstrip(".,;:!?)").lstrip("@").lower()
+        return val if val.startswith("sc/") else f"sc/{val}"
 
-    # 3. Platform + @handle mention (Instagram/TikTok/YouTube/Facebook/X)
+    # 3. Platform + @handle mention (Instagram/TikTok/YouTube/Facebook/Threads/X)
     m_plat = re.search(
-        r"(instagram|ig|tiktok|tt|youtube|yt|facebook|fb|twitter|x)\s*(?:akun\s*)?@([A-Za-z0-9._]+)",
+        r"(instagram|ig|tiktok|tt|youtube|yt|facebook|fb|threads|twitter|x)\s*(?:akun\s*)?@([A-Za-z0-9._]+)",
         cleaned,
         re.IGNORECASE,
     )
     if m_plat:
-        handle = m_plat.group(2).rstrip(".,;:!?)")
-        return f"SC/{handle}"
+        handle = m_plat.group(2).rstrip(".,;:!?)").lower()
+        return f"sc/{handle}"
 
     # 4. Bare @handle mention
     m_at = re.search(r"@([A-Za-z0-9._]{3,})", cleaned)
     if m_at:
-        return f"SC/{m_at.group(1).rstrip('.,;:!?)')}"
+        return f"sc/{m_at.group(1).rstrip('.,;:!?)').lower()}"
 
-    return "SC/warga"
+    return "sc/"
 
 
 def slugify(text: str) -> str:

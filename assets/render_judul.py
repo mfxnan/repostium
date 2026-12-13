@@ -86,7 +86,7 @@ def render(text: str, label: str, out_path: Path, template_path: Path | None = N
     draw = ImageDraw.Draw(img)
 
     # 1. Isi label sumber langsung di dalam tab gelap yang sudah kosong (tanpa menggambar ulang tab!)
-    src_text = (label or "SC/warga").strip()
+    src_text = (label if label is not None else "sc/").strip()
     if src_text:
         max_tab_w = TAB_TEXT_X2 - TAB_TEXT_X1
         lbl_size = 15
@@ -146,7 +146,7 @@ def render(text: str, label: str, out_path: Path, template_path: Path | None = N
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="Isi teks & sumber pada template gabungan resmi Repostium Media.")
     ap.add_argument("text", nargs="*", help="Teks judul atau keterangan (otomatis ALL-CAPS, rata tengah)")
-    ap.add_argument("--label", default="SC/warga", help="Label sumber di tab gelap (contoh: SC/srirahmaw)")
+    ap.add_argument("--label", default="sc/", help="Label sumber di tab gelap (contoh: sc/srirahmaw)")
     ap.add_argument("--template", default=str(TEMPLATE_UNIFIED), help="Path template PNG gabungan")
     ap.add_argument("--out", default="", help="Path output PNG")
     a = ap.parse_args()

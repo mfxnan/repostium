@@ -23,8 +23,9 @@ echo [2/2] Menginstall dependensi Python...
 echo.
 echo ======================================================
 echo   SETUP SELESAI!
-echo   Klik dua kali "start_studio.bat" untuk membuka
-echo   Repostium Interactive Web Studio di browser.
+echo   - Aplikasi Desktop Ringan : klik "start_desktop.bat"
+echo   - Build jadi file .exe    : klik "build_exe_windows.bat"
+echo   - Mode Web (akses WiFi)   : klik "start_studio.bat"
 echo ======================================================
 pause
 exit /b 0

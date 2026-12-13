@@ -244,7 +244,8 @@ def main():
                 buf.append(ln)
             raw_script = "\n".join(buf)
         parsed = parse_timestamped_script(raw_script)
-        source = ask("Label sumber di tab gelap kotak kuning (contoh: SC/srirahmaw)", parsed["source"]).strip()
+        print(f"  -> Saran deteksi sumber dari teks: {parsed['source']}")
+        source = ask("Label sumber di tab gelap kotak kuning (kosong/default: sc/)", "sc/").strip() or "sc/"
         title = parsed["title"]
         slug = ask("Slug/nama project", parsed["slug"])
         print(f"  -> Terdeteksi {len(parsed['cards'])} kartu (Kartu #1 = 5 detik judul, Kartu #2..N = keterangan).")
@@ -252,7 +253,7 @@ def main():
             clean_txt = check_and_confirm_text(f"Kartu #{i}", c["text"]).upper()
             cards.append({"text": clean_txt, "dur": c["dur"]})
     else:
-        source = ask("Label sumber di tab gelap kotak kuning (contoh: SC/srirahmaw)", "SC/warga").strip()
+        source = ask("Label sumber di tab gelap kotak kuning (default: sc/, contoh: sc/srirahmaw)", "sc/").strip() or "sc/"
         title = ask("Kartu #1 — JUDUL UTAMA (0-5 detik, ALL-CAPS)")
         title = check_and_confirm_text("Kartu #1 (Judul)", title).upper()
         cards.append({"text": title, "dur": float(ask("  Durasi tampil Kartu #1 (detik)", "5.0"))})
