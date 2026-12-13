@@ -73,16 +73,27 @@ private class VolumeScaleAudioProcessor(private val gain: Float) : BaseAudioProc
 class RepostiumGpuRenderer(private val context: Context) {
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val ioExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val cardRenderer = RepostiumCardRenderer(context)
     private var activeTransformer: Transformer? = null
     private var progressRunnable: Runnable? = null
+    private val activeBitmapsToRecycle = mutableListOf<Bitmap>()
+    private var activeOutFile: File? = null
+    private var activeOnCanceled: (() -> Unit)? = null
 
     fun cancelCurrent() {
         mainHandler.post {
             progressRunnable?.let { mainHandler.removeCallbacks(it) }
             progressRunnable = null
-            activeTransformer?.cancel()
+            runCatching { activeTransformer?.cancel() }
             activeTransformer = null
+            activeBitmapsToRecycle.forEach { if (!it.isRecycled) it.recycle() }
+            activeBitmapsToRecycle.clear()
+            runCatching { activeOutFile?.delete() }
+            activeOutFile = null
+            val cb = activeOnCanceled
+            activeOnCanceled = null
+            cb?.invoke()
         }
     }
 
@@ -91,11 +102,12 @@ class RepostiumGpuRenderer(private val context: Context) {
         onLog: (String) -> Unit,
         onProgress: (Int) -> Unit,
         onSuccess: (mp4File: File, galleryUri: Uri?, durationSec: Float) -> Unit,
-        onError: (String) -> Unit
+        onError: (String) -> Unit,
+        onCanceled: () -> Unit = {}
     ) {
         mainHandler.post {
             runCatching {
-                startOnMainLooper(req, onLog, onProgress, onSuccess, onError)
+                startOnMainLooper(req, onLog, onProgress, onSuccess, onError, onCanceled)
             }.onFailure { err ->
                 onError(err.message ?: err.toString())
             }
@@ -107,7 +119,8 @@ class RepostiumGpuRenderer(private val context: Context) {
         onLog: (String) -> Unit,
         onProgress: (Int) -> Unit,
         onSuccess: (mp4File: File, galleryUri: Uri?, durationSec: Float) -> Unit,
-        onError: (String) -> Unit
+        onError: (String) -> Unit,
+        onCanceled: () -> Unit
     ) {
         if (req.clips.isEmpty()) {
             onError("Tambahkan minimal 1 klip video/foto terlebih dahulu.")
@@ -132,6 +145,11 @@ class RepostiumGpuRenderer(private val context: Context) {
         }
         val totalDurUs = (totalDurSec * 1_000_000f).toLong()
 
+        if (activeTransformer != null) {
+            onError("Render sebelumnya masih berjalan. Tekan Batal terlebih dahulu.")
+            return
+        }
+
         onLog("=== Repostium GPU Render (MediaCodec + OpenGL ES): ${req.slug} ===")
         onLog(
             "Durasi: ${"%.2f".format(totalDurSec)}s | Klip: ${plan.size} | Kartu: ${req.cards.size} | " +
@@ -139,8 +157,9 @@ class RepostiumGpuRenderer(private val context: Context) {
         )
         onLog("[1/2] Menyiapkan overlay kartu resmi (repostium_textbox.png)...")
 
-        val bitmapsToRecycle = mutableListOf<Bitmap>()
-        val schedule = buildCardSchedule(req.cards, req.source, totalDurUs, bitmapsToRecycle)
+        activeBitmapsToRecycle.forEach { if (!it.isRecycled) it.recycle() }
+        activeBitmapsToRecycle.clear()
+        val schedule = buildCardSchedule(req.cards, req.source, totalDurUs, activeBitmapsToRecycle)
         val overlays = listOf<TextureOverlay>(
             RepostiumCardOverlay(
                 schedule = schedule,
@@ -194,6 +213,7 @@ class RepostiumGpuRenderer(private val context: Context) {
         val sequences = mutableListOf(EditedMediaItemSequence(primaryItems))
 
         // Optional BGM sequence looping seamlessly under original clip audio
+        var hasBgm = false
         val mood = req.bgmMood.trim().lowercase()
         val customUriStr = req.bgmUri.trim()
         if (req.bgmVolume > 0.005f) {
@@ -201,11 +221,11 @@ class RepostiumGpuRenderer(private val context: Context) {
                 mood == "custom" && customUriStr.isNotEmpty() -> Uri.parse(customUriStr)
                 mood.isNotEmpty() && mood != "none" && mood != "custom" -> {
                     val assetRel = "sounds/repostium_${mood}.m4a"
-                    val hasBgm = runCatching {
+                    val assetExists = runCatching {
                         context.assets.open(assetRel).close()
                         true
                     }.getOrDefault(false)
-                    if (hasBgm) {
+                    if (assetExists) {
                         Uri.parse("asset:///$assetRel")
                     } else {
                         onLog("Peringatan: asset backsound $assetRel tidak ditemukan, lanjut tanpa BGM.")
@@ -222,16 +242,24 @@ class RepostiumGpuRenderer(private val context: Context) {
                     .setEffects(Effects(listOf<AudioProcessor>(VolumeScaleAudioProcessor(vol)), emptyList()))
                     .build()
                 sequences.add(EditedMediaItemSequence(listOf(bgmEdited), true))
+                hasBgm = true
                 onLog("Backsound aktif: ${if (mood == "custom") "Audio Custom" else mood} (${(vol * 100).toInt()}%)")
             }
         }
 
-        val composition = Composition.Builder(sequences).build()
+        // Force audio track when mixing images/muted clips with BGM or video clips so Media3 never drops audio or fails
+        val needsForceAudio = hasBgm || (plan.size > 1 && plan.any { it.isImage || it.muteAudio })
+        val composition = Composition.Builder(sequences)
+            .experimentalSetForceAudioTrack(needsForceAudio)
+            .build()
 
         val outDir = File(context.cacheDir, "renders").apply { mkdirs() }
+        // Clean stale cached renders so internal storage never bloats across renders
+        outDir.listFiles()?.forEach { runCatching { it.delete() } }
         val safeSlug = req.slug.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifEmpty { "berita_repostium" }
         val outFile = File(outDir, "repostium_${safeSlug}_final.mp4")
-        if (outFile.exists()) outFile.delete()
+        activeOutFile = outFile
+        activeOnCanceled = onCanceled
 
         val progressHolder = ProgressHolder()
         val transformer = Transformer.Builder(context)
@@ -242,13 +270,20 @@ class RepostiumGpuRenderer(private val context: Context) {
                     progressRunnable?.let { mainHandler.removeCallbacks(it) }
                     progressRunnable = null
                     activeTransformer = null
-                    bitmapsToRecycle.forEach { if (!it.isRecycled) it.recycle() }
+                    activeOnCanceled = null
+                    activeBitmapsToRecycle.forEach { if (!it.isRecycled) it.recycle() }
+                    activeBitmapsToRecycle.clear()
 
-                    val actualDur = probeDurationSec(outFile, totalDurSec)
-                    val galleryUri = saveToPublicMovies(outFile, outFile.name)
-                    onProgress(100)
-                    onLog("SELESAI GPU Render (${"%.2f".format(actualDur)}s) -> Movies/Repostium/${outFile.name}")
-                    onSuccess(outFile, galleryUri, actualDur)
+                    onLog("Menyimpan video ke Galeri (Movies/Repostium)...")
+                    ioExecutor.execute {
+                        val actualDur = probeDurationSec(outFile, totalDurSec)
+                        val galleryUri = saveToPublicMovies(outFile, outFile.name)
+                        mainHandler.post {
+                            onProgress(100)
+                            onLog("SELESAI GPU Render (${"%.2f".format(actualDur)}s) -> Movies/Repostium/${outFile.name}")
+                            onSuccess(outFile, galleryUri, actualDur)
+                        }
+                    }
                 }
 
                 override fun onError(
@@ -259,7 +294,11 @@ class RepostiumGpuRenderer(private val context: Context) {
                     progressRunnable?.let { mainHandler.removeCallbacks(it) }
                     progressRunnable = null
                     activeTransformer = null
-                    bitmapsToRecycle.forEach { if (!it.isRecycled) it.recycle() }
+                    activeOnCanceled = null
+                    activeBitmapsToRecycle.forEach { if (!it.isRecycled) it.recycle() }
+                    activeBitmapsToRecycle.clear()
+                    runCatching { outFile.delete() }
+                    activeOutFile = null
                     onError("GPU Export gagal: ${exportException.errorCodeName} - ${exportException.message}")
                 }
             })
@@ -297,7 +336,7 @@ class RepostiumGpuRenderer(private val context: Context) {
         val totalSec = totalDurUs / 1_000_000f
         val c1Raw = max(1.0f, cards[0].dur)
         val c1Dur = if (totalSec <= c1Raw + 1.0f) {
-            min(c1Raw, max(2.0f, totalSec * 0.45f))
+            min(c1Raw, max(0.8f, totalSec * 0.45f))
         } else {
             c1Raw
         }
@@ -309,7 +348,7 @@ class RepostiumGpuRenderer(private val context: Context) {
         result.add(ScheduledCardBitmap(0L, c1EndUs, bmp0))
 
         val rest = cards.drop(1)
-        val remVideoSec = max(1.0f, totalSec - c1Dur)
+        val remVideoSec = max(0.5f, totalSec - c1Dur)
         val restRawSum = rest.sumOf { max(0.5f, it.dur).toDouble() }.toFloat().coerceAtLeast(1e-4f)
         val restScale = remVideoSec / restRawSum
 

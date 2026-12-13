@@ -79,7 +79,12 @@ class MainActivity : AppCompatActivity() {
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
             }
-            val info = probeMediaUri(uri) ?: return@launch
+            val info = probeMediaUri(uri)
+            if (info == null || !info.optBoolean("hasAudio", false)) {
+                val fname = info?.optString("name", "file") ?: "file"
+                jsCall("window.onNativeAudioError", JSONObject.quote("File '$fname' tidak memiliki stream audio yang valid."))
+                return@launch
+            }
             val payload = info.toString()
             runOnUiThread {
                 webView.evaluateJavascript("window.onNativeAudioPicked($payload);", null)
@@ -135,6 +140,7 @@ class MainActivity : AppCompatActivity() {
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
 
+        webView.webChromeClient = android.webkit.WebChromeClient()
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(
                 view: WebView,
@@ -375,7 +381,8 @@ class MainActivity : AppCompatActivity() {
         val sizeBytes = queryFileSize(uri)
         val sizeMb = ((sizeBytes / (1024.0 * 1024.0)) * 100.0).toInt() / 100.0
 
-        var durSec = if (isImg) 6.0f else 0.0f
+        var durSec = if (isImg) 6.0f else if (isAudio) 0.0f else 6.0f
+        var hasAudio = isAudio
         if (!isImg) {
             val mmr = MediaMetadataRetriever()
             runCatching {
@@ -383,6 +390,10 @@ class MainActivity : AppCompatActivity() {
                 val ms = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
                 if (ms != null && ms > 0L) {
                     durSec = ((ms / 1000.0) * 100.0).toInt() / 100f
+                }
+                val hasAudMeta = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)
+                if (hasAudMeta.equals("yes", ignoreCase = true) || (isAudio && ms != null && ms > 0L)) {
+                    hasAudio = true
                 }
             }
             runCatching { mmr.release() }
@@ -397,6 +408,7 @@ class MainActivity : AppCompatActivity() {
                 isAudio -> "audio"
                 else -> "video"
             })
+            put("hasAudio", hasAudio)
             put("dur", durSec.toDouble())
             put("size_mb", sizeMb)
         }
@@ -455,7 +467,7 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun pickAudio() {
             runOnUiThread {
-                pickAudioLauncher.launch(arrayOf("audio/*", "application/ogg"))
+                pickAudioLauncher.launch(arrayOf("audio/*", "application/ogg", "application/x-flac", "application/octet-stream"))
             }
         }
 
@@ -701,6 +713,9 @@ class MainActivity : AppCompatActivity() {
                         },
                         onError = { err ->
                             jsCall("window.onNativeRenderError", JSONObject.quote(err))
+                        },
+                        onCanceled = {
+                            jsCall("window.onNativeRenderCanceled", "true")
                         }
                     )
                 }.onFailure { err ->

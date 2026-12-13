@@ -267,6 +267,10 @@ let cards = [
   { text: 'MENURUT KAMU BAGAIMANA SOAL PERISTIWA INI? TULIS PENDAPATMU DI KOLOM KOMENTAR!', dur: 5.0 },
 ];
 
+function escHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
 function thumbUrl(b) {
   return `https://appassets.androidplatform.net/thumb?uri=${encodeURIComponent(b.uri)}&type=${encodeURIComponent(b.type || 'video')}`;
 }
@@ -304,36 +308,38 @@ window.onNativeDeviceMediaError = function(msg) {
   document.getElementById('deviceMediaStatus').textContent = msg;
 };
 
+let lastFilteredDeviceMedia = [];
 function renderDeviceGrid() {
   const q = (document.getElementById('mediaSearchIn').value || '').trim().toLowerCase();
-  const filtered = deviceMedia.filter(it => {
+  lastFilteredDeviceMedia = deviceMedia.filter(it => {
     if (deviceFilter !== 'all' && it.type !== deviceFilter) return false;
     if (q && !(`${it.name} ${it.album || ''}`.toLowerCase().includes(q))) return false;
     return true;
   });
   const grid = document.getElementById('deviceMediaGrid');
-  if (!filtered.length) {
+  if (!lastFilteredDeviceMedia.length) {
     grid.innerHTML = '<div class="pill" style="grid-column:1/-1">Tidak ada media yang cocok.</div>';
     return;
   }
-  grid.innerHTML = filtered.map((it) => {
+  grid.innerHTML = lastFilteredDeviceMedia.map((it, idx) => {
     const sel = deviceSelected.has(it.uri);
     const durTxt = it.type === 'video' ? `${Math.round(it.dur)}s` : 'FOTO';
-    const escUri = it.uri.replace(/'/g, "\\'");
     return `
-      <div class="m-tile ${sel ? 'sel' : ''}" onclick="toggleDevicePick('${escUri}')">
-        <img loading="lazy" src="${thumbUrl(it)}">
+      <div class="m-tile ${sel ? 'sel' : ''}" onclick="toggleDevicePickIdx(${idx})">
+        <img loading="lazy" src="${thumbUrl(it)}" onerror="this.style.visibility='hidden'">
         <div class="m-dur">${durTxt}</div>
         <div class="m-chk">${sel ? '✓' : ''}</div>
-        <div class="m-badge">${it.album || ''} • ${it.name}</div>
+        <div class="m-badge">${escHtml(it.album || '')} • ${escHtml(it.name)}</div>
       </div>
     `;
   }).join('');
 }
 
-function toggleDevicePick(uri) {
-  if (deviceSelected.has(uri)) deviceSelected.delete(uri);
-  else deviceSelected.add(uri);
+function toggleDevicePickIdx(idx) {
+  const it = lastFilteredDeviceMedia[idx];
+  if (!it) return;
+  if (deviceSelected.has(it.uri)) deviceSelected.delete(it.uri);
+  else deviceSelected.add(it.uri);
   updateConfirmDevBtn();
   renderDeviceGrid();
 }
@@ -378,10 +384,10 @@ function renderBahanList() {
   box.innerHTML = bahan.map((b, i) => `
     <div class="media-item ${activeMedia && activeMedia.uri === b.uri ? 'active' : ''}" onclick="selectMedia(${i})">
       <div class="row" style="flex:1;overflow:hidden;flex-wrap:nowrap">
-        <img src="${thumbUrl(b)}" style="width:36px;height:48px;object-fit:cover;border-radius:6px;flex-shrink:0;background:#0b0d12">
+        <img src="${thumbUrl(b)}" onerror="this.style.visibility='hidden'" style="width:36px;height:48px;object-fit:cover;border-radius:6px;flex-shrink:0;background:#0b0d12">
         <div style="overflow:hidden">
-          <div style="font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${b.name}</div>
-          <div style="font-size:11px;color:var(--muted)">${b.type.toUpperCase()} • ${b.dur}s • ${b.size_mb} MB</div>
+          <div style="font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(b.name)}</div>
+          <div style="font-size:11px;color:var(--muted)">${escHtml((b.type || 'video').toUpperCase())} • ${b.dur}s • ${b.size_mb} MB</div>
         </div>
       </div>
       <span class="pill">Preview</span>
@@ -402,10 +408,12 @@ function selectMedia(idx) {
   loadFrame(parseFloat(range.value) || 0);
 }
 
+let scrubTimer = null;
 function onScrub() {
   const t = parseFloat(document.getElementById('scrubRange').value) || 0;
   document.getElementById('scrubVal').textContent = t.toFixed(1);
-  loadFrame(t);
+  clearTimeout(scrubTimer);
+  scrubTimer = setTimeout(() => loadFrame(t), 120);
 }
 
 function loadFrame(t) {
@@ -450,6 +458,7 @@ function setBoxPreset(pos) {
   else if (pos === 'mid') { boxX = 0.0; boxY = 0.50; }
   else { boxX = 0.0; boxY = 0.864583; boxScale = 1.0; }
   applyBoxPosition();
+  if (typeof saveDraft === 'function') saveDraft();
 }
 
 function onPosSlider() {
@@ -457,6 +466,7 @@ function onPosSlider() {
   boxX = (parseFloat(document.getElementById('boxXIn').value) || 0) / 100.0;
   boxScale = (parseFloat(document.getElementById('boxScaleIn').value) || 100) / 100.0;
   applyBoxPosition();
+  if (typeof saveDraft === 'function') saveDraft();
 }
 
 (function initStageDrag() {
@@ -482,7 +492,10 @@ function onPosSlider() {
     boxY = origBoxY + (p.y - dragStartY) / Math.max(1, rect.height);
     applyBoxPosition();
   }
-  function onEnd() { boxDragging = false; }
+  function onEnd() {
+    if (boxDragging && typeof saveDraft === 'function') saveDraft();
+    boxDragging = false;
+  }
   dragBox.addEventListener('touchstart', onStart, { passive: false });
   window.addEventListener('touchmove', onMove, { passive: false });
   window.addEventListener('touchend', onEnd);
@@ -545,7 +558,7 @@ function renderClipsList() {
   el.innerHTML = clips.map((c, i) => `
     <div class="clip-row">
       <div class="row" style="justify-content:space-between">
-        <b>#${i+1} ${c.name.slice(0,26)}</b>
+        <b>#${i+1} ${escHtml(c.name.slice(0,26))}</b>
         <button class="btn btn-red btn-sm" style="padding:2px 7px" onclick="clips.splice(${i},1);clipsAuto=false;renderClipsList()">✕</button>
       </div>
       <div style="color:var(--muted);margin-top:2px">${c.t0}s → ${c.t1}s (${c.dur}s)</div>
@@ -562,14 +575,16 @@ function renderCardsEditor() {
         <b style="font-size:12px">${i === 0 ? 'Kartu #1 (Judul Utama)' : 'Kartu #' + (i+1)}</b>
         <div class="row" style="gap:5px">
           <span style="font-size:11px;color:var(--muted)">Detik:</span>
-          <input type="number" step="0.5" value="${c.dur}" style="width:54px;padding:3px 6px;font-size:11.5px" oninput="cards[${i}].dur=parseFloat(this.value)||5">
+          <input type="number" step="0.5" value="${c.dur}" style="width:54px;padding:3px 6px;font-size:11.5px" oninput="cards[${i}].dur=parseFloat(this.value)||5;if(clipsAuto&&bahan.length)autoFillClips(lastAutoMode);else renderClipsList();saveDraft();">
           ${cards.length > 1 ? `<button class="btn btn-red btn-sm" style="padding:2px 7px" onclick="event.stopPropagation();cards.splice(${i},1);selectedCardIdx=Math.min(selectedCardIdx,cards.length-1);renderCardsEditor();checkMetaLive()">✕</button>` : ''}
         </div>
       </div>
-      <textarea oninput="onCardEdit(${i}, this.value)">${c.text}</textarea>
+      <textarea oninput="onCardEdit(${i}, this.value)">${escHtml(c.text)}</textarea>
     </div>
   `).join('');
   updateLivePreview();
+  if (typeof renderClipsList === 'function') renderClipsList();
+  if (typeof saveDraft === 'function') saveDraft();
 }
 
 function addCard() {
@@ -586,6 +601,7 @@ function onCardEdit(i, val) {
   }
   updateLivePreview();
   checkMetaLive();
+  saveDraft();
 }
 
 function updateLivePreview() {
@@ -606,6 +622,7 @@ function parseRawScript() {
   if (clipsAuto && bahan.length) autoFillClips(lastAutoMode);
   renderCardsEditor();
   checkMetaLive();
+  saveDraft();
 }
 
 function detectSourceOnly() {
@@ -614,6 +631,7 @@ function detectSourceOnly() {
   const d = JSON.parse(AndroidBridge.detectSource(raw));
   document.getElementById('sourceIn').value = (d.source || 'sc/').toLowerCase();
   updateLivePreview();
+  saveDraft();
 }
 
 function checkMetaLive() {
@@ -625,7 +643,7 @@ function checkMetaLive() {
     box.textContent = '✓ Semua teks kartu aman dari kata pemicu moderasi Meta.';
   } else {
     box.className = 'meta-box meta-warn';
-    box.innerHTML = '<b>⚠ Kata Sensitif Meta Terdeteksi:</b><br>' + d.issues.map(x => `• "${x.found}" → saran: ${x.suggestion}`).join('<br>');
+    box.innerHTML = '<b>⚠ Kata Sensitif Meta Terdeteksi:</b><br>' + d.issues.map(x => `• "${escHtml(x.found)}" → saran: ${escHtml(x.suggestion)}`).join('<br>');
   }
 }
 
@@ -648,6 +666,10 @@ window.onNativeAudioPicked = function(info) {
   onBgmChange();
 };
 
+window.onNativeAudioError = function(msg) {
+  alert(msg || 'Gagal memuat file audio custom.');
+};
+
 window.onNativeAudioPreviewState = function(isPlaying) {
   customAudioPlaying = !!isPlaying;
   const btn = document.getElementById('bgmCustomPlayBtn');
@@ -665,6 +687,7 @@ function clearCustomAudio() {
   AndroidBridge.stopAudioPreview();
   document.getElementById('bgmMoodIn').value = 'none';
   onBgmChange();
+  saveDraft();
 }
 
 function onBgmChange() {
@@ -689,6 +712,7 @@ function onBgmChange() {
       playBtn.style.display = 'none';
       clrBtn.style.display = 'none';
     }
+    if (typeof saveDraft === 'function') saveDraft();
     return;
   }
   wrap.style.display = 'none';
@@ -700,6 +724,7 @@ function onBgmChange() {
     aud.volume = Math.min(1.0, (parseInt(document.getElementById('bgmVolIn').value, 10) || 22) / 100.0);
     aud.style.display = 'block';
   }
+  if (typeof saveDraft === 'function') saveDraft();
 }
 
 function onBgmVolChange() {
@@ -709,6 +734,7 @@ function onBgmVolChange() {
   if (customAudioPlaying) {
     AndroidBridge.setAudioPreviewVolume(Math.min(1.0, v / 100.0));
   }
+  if (typeof saveDraft === 'function') saveDraft();
 }
 
 function startGpuRender() {
@@ -776,6 +802,14 @@ window.onNativeRenderError = function(err) {
   alert('Gagal render GPU: ' + err);
 };
 
+window.onNativeRenderCanceled = function() {
+  document.getElementById('renderBtn').disabled = false;
+  document.getElementById('cancelBtn').style.display = 'none';
+  document.getElementById('progBar').style.width = '0%';
+  document.getElementById('pctPill').textContent = '0%';
+  window.onNativeRenderLog('Render GPU dibatalkan oleh pengguna.');
+};
+
 function copySocial() {
   const el = document.getElementById('resSocial');
   el.select();
@@ -783,6 +817,56 @@ function copySocial() {
   alert('Caption ≤ 500 karakter disalin!');
 }
 
+function saveDraft() {
+  try {
+    localStorage.setItem('repostium_apk_draft_v1', JSON.stringify({
+      rawScript: document.getElementById('rawScriptIn').value,
+      source: document.getElementById('sourceIn').value,
+      slug: document.getElementById('slugIn').value,
+      ytTitle: document.getElementById('ytTitleIn').value,
+      tags: document.getElementById('tagsIn').value,
+      pin: document.getElementById('pinIn').value,
+      bgmMood: document.getElementById('bgmMoodIn').value === 'custom' ? 'none' : document.getElementById('bgmMoodIn').value,
+      bgmVol: document.getElementById('bgmVolIn').value,
+      targetDur: document.getElementById('targetDurIn').value,
+      boxX,
+      boxY,
+      boxScale,
+      cards,
+    }));
+  } catch (e) {}
+}
+
+function restoreDraft() {
+  try {
+    const raw = localStorage.getItem('repostium_apk_draft_v1');
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    if (d.rawScript !== undefined) document.getElementById('rawScriptIn').value = d.rawScript;
+    if (d.source) document.getElementById('sourceIn').value = d.source;
+    if (d.slug) document.getElementById('slugIn').value = d.slug;
+    if (d.ytTitle !== undefined) document.getElementById('ytTitleIn').value = d.ytTitle;
+    if (d.tags) document.getElementById('tagsIn').value = d.tags;
+    if (d.pin) document.getElementById('pinIn').value = d.pin;
+    if (d.targetDur) document.getElementById('targetDurIn').value = d.targetDur;
+    if (typeof d.boxX === 'number') boxX = d.boxX;
+    if (typeof d.boxY === 'number') boxY = d.boxY;
+    if (typeof d.boxScale === 'number') boxScale = d.boxScale;
+    if (Array.isArray(d.cards) && d.cards.length) cards = d.cards;
+    if (d.bgmVol) document.getElementById('bgmVolIn').value = d.bgmVol;
+    if (d.bgmMood && d.bgmMood !== 'custom') document.getElementById('bgmMoodIn').value = d.bgmMood;
+    onBgmVolChange();
+    onBgmChange();
+  } catch (e) {}
+}
+
+['rawScriptIn','sourceIn','slugIn','ytTitleIn','tagsIn','pinIn'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('input', saveDraft);
+});
+
+restoreDraft();
+applyBoxPosition();
 renderCardsEditor();
 checkMetaLive();
 </script>
