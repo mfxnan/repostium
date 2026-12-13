@@ -270,7 +270,9 @@ def main():
             cards.append({"text": txt, "dur": dur})
             idx += 1
 
-    script_target = min(59.5, sum(c["dur"] for c in cards)) if cards else 59.5
+    total_raw_vis = sum(v["dur"] for v in videos)
+    default_target = 59.5 if total_raw_vis >= 59.5 else min(59.5, max(10.0, total_raw_vis))
+    script_target = float(ask("Target durasi video akhir (detik, maks 59.5)", f"{default_target:.1f}"))
     clips = build_clips_interactive(videos, target_dur=script_target)
 
     print("\n=== [4/5] BACKSOUND IDENTITAS & METADATA UPLOAD (YOUTUBE SHORTS & REELS) ===")

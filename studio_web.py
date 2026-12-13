@@ -242,12 +242,21 @@ HTML_UI = r"""<!DOCTYPE html>
 
     <div class="card">
       <h2>2. Timeline Klip (Audio Asli Utuh) <span id="totalClipDur" class="pill">0.0s</span></h2>
+      <div class="row" style="margin-bottom:8px">
+        <label style="margin:0;white-space:nowrap">Target Durasi Akhir:</label>
+        <select id="targetDurIn" onchange="if(clipsAuto)autoFillClips(lastAutoMode);else renderClipsList()" style="padding:5px 8px;font-size:12px">
+          <option value="59.5" selected>~1 Menit (59.5s — Standar Repostium)</option>
+          <option value="45">45 Detik</option>
+          <option value="30">30 Detik</option>
+          <option value="cards">Ikuti Total Detik Kartu Teks</option>
+        </select>
+      </div>
       <div id="clipsList" style="max-height:310px;overflow:auto"></div>
       <div class="row" style="margin-top:8px;flex-wrap:wrap">
         <button class="btn btn-yellow btn-sm" style="flex:1" onclick="autoFillClips('highlights')">⚡ Highlight ~60s</button>
         <button class="btn btn-ghost btn-sm" onclick="autoFillClips('continuous')">▶ 1 Klip Utuh</button>
         <button class="btn btn-ghost btn-sm" onclick="blurTopTextAll()">🕶 Blur Teks Atas</button>
-        <button class="btn btn-red btn-sm" onclick="clips=[];renderClipsList()">✕</button>
+        <button class="btn btn-red btn-sm" onclick="clips=[];clipsAuto=false;renderClipsList()">✕</button>
       </div>
     </div>
   </div>
@@ -382,14 +391,16 @@ HTML_UI = r"""<!DOCTYPE html>
 let bahan = [];
 let activeMedia = null;
 let clips = [];
+let clipsAuto = false;
+let lastAutoMode = 'highlights';
 let drawnBoxes = [];
 let bgImage = null;
 let dragging = false, sx = 0, sy = 0, cx = 0, cy = 0;
 let selectedCardIdx = 0;
 let cards = [
-  { text: 'JUDUL UTAMA BERITA REPOSTIUM DI SINI', dur: 6.0 },
-  { text: 'KETERANGAN LOKASI & KRONOLOGI KEJADIAN BERGANTI DI KOTAK KUNING STATIS INI.', dur: 7.0 },
-  { text: 'MENURUT KAMU BAGAIMANA SOAL PERISTIWA INI? TULIS PENDAPATMU DI KOLOM KOMENTAR!', dur: 7.0 },
+  { text: 'JUDUL UTAMA BERITA REPOSTIUM DI SINI', dur: 5.0 },
+  { text: 'KETERANGAN LOKASI & KRONOLOGI KEJADIAN BERGANTI DI KOTAK KUNING STATIS INI.', dur: 5.0 },
+  { text: 'MENURUT KAMU BAGAIMANA SOAL PERISTIWA INI? TULIS PENDAPATMU DI KOLOM KOMENTAR!', dur: 5.0 },
 ];
 
 const canvas = document.getElementById('censorCanvas');
@@ -404,7 +415,7 @@ function renderCardsEditor() {
         <b>${i === 0 ? 'Kartu #1 (Judul Utama)' : 'Kartu #' + (i+1) + ' (Keterangan)'}</b>
         <div class="row">
           <span style="font-size:11px;color:var(--muted)">Durasi(s):</span>
-          <input type="number" step="0.5" value="${c.dur}" style="width:60px;padding:3px 6px;font-size:12px" oninput="cards[${i}].dur=parseFloat(this.value)||6">
+          <input type="number" step="0.5" value="${c.dur}" style="width:60px;padding:3px 6px;font-size:12px" oninput="cards[${i}].dur=parseFloat(this.value)||5;if(clipsAuto)autoFillClips(lastAutoMode);else renderClipsList()">
           ${cards.length > 1 ? `<button class="btn btn-red btn-sm" style="padding:2px 7px" onclick="event.stopPropagation();cards.splice(${i},1);selectedCardIdx=Math.min(selectedCardIdx,cards.length-1);renderCardsEditor();checkMetaLive()">✕</button>` : ''}
         </div>
       </div>
@@ -412,6 +423,7 @@ function renderCardsEditor() {
     </div>
   `).join('');
   updateLivePreview();
+  if (typeof renderClipsList === 'function') renderClipsList();
 }
 
 function addCard() {
@@ -434,6 +446,7 @@ async function parseRawScript() {
   document.getElementById('slugIn').value = d.slug;
   document.getElementById('ytTitleIn').value = (d.title || '').slice(0, 70);
   selectedCardIdx = 0;
+  if (clipsAuto) autoFillClips(lastAutoMode);
   renderCardsEditor();
   checkMetaLive();
 }
@@ -600,6 +613,7 @@ function addCurrentClip() {
   const t0 = parseFloat(document.getElementById('clipT0').value) || 0;
   const t1 = parseFloat(document.getElementById('clipT1').value) || Math.min(activeMedia.dur, t0 + 6);
   const dur = Math.max(1.0, +(t1 - t0).toFixed(2));
+  clipsAuto = false;
   clips.push({
     name: `${String(clips.length+1).padStart(2,'0')}_${activeMedia.name.slice(0,16)}`,
     src: activeMedia.src, t0, t1, dur, zoom: [1.0, 1.03],
@@ -609,9 +623,14 @@ function addCurrentClip() {
   drawnBoxes = []; redrawCanvas(); renderClipsList();
 }
 
-function getTargetScriptDur() {
-  const sum = cards.reduce((s, c) => s + (parseFloat(c.dur) || 5), 0);
-  return Math.min(59.5, Math.max(10.0, sum || 59.5));
+function getTargetVideoDur() {
+  const sel = document.getElementById('targetDurIn');
+  const mode = sel ? sel.value : '59.5';
+  if (mode === 'cards') {
+    const sum = cards.reduce((s, c) => s + (parseFloat(c.dur) || 5), 0);
+    return Math.min(59.5, Math.max(10.0, sum || 59.5));
+  }
+  return Math.min(59.5, Math.max(10.0, parseFloat(mode) || 59.5));
 }
 
 function blurTopTextAll() {
@@ -625,12 +644,14 @@ function blurTopTextAll() {
 function autoFillClips(mode = 'highlights') {
   const visuals = bahan.filter(b => b.type !== 'audio');
   if (!visuals.length) return alert('Belum ada video/foto di bahan/.');
-  const target = getTargetScriptDur();
+  const target = getTargetVideoDur();
+  clipsAuto = true;
+  lastAutoMode = mode;
   clips = [];
   if (visuals.length === 1) {
     const v = visuals[0];
-    if (mode === 'highlights' && v.dur > target + 15.0) {
-      // Spread 6 highlights evenly across a long raw video (e.g. 9 minutes -> 6 x ~10.17s = 59.5s!)
+    if (mode === 'highlights' && v.dur > target + 3.0) {
+      // Spread 6 highlights evenly across any video longer than target (e.g. 80s or 9m -> 6 x ~10.17s = 59.5s!)
       const nSeg = 6;
       const segDur = +((target + 0.3 * (nSeg - 1)) / nSeg).toFixed(2);
       const maxStart = Math.max(0, v.dur - segDur);
@@ -659,20 +680,20 @@ function autoFillClips(mode = 'highlights') {
 function renderClipsList() {
   const el = document.getElementById('clipsList');
   const total = Math.max(0, clips.reduce((s, c) => s + c.dur, 0) - 0.3 * Math.max(0, clips.length - 1));
-  const target = getTargetScriptDur();
+  const target = getTargetVideoDur();
   const pill = document.getElementById('totalClipDur');
   pill.textContent = `${clips.length} klip • ${total.toFixed(1)}s / ${target.toFixed(0)}s`;
   pill.style.color = (total > 59.8 || (clips.length && total < target * 0.75)) ? '#ff8a8e' : '#65e69b';
   if (!clips.length) {
-    el.innerHTML = '<div class="pill">Belum ada klip. Tambah dari Editor Sensor atau klik Isi Otomatis.</div>';
+    el.innerHTML = `<div class="pill">Belum ada klip. Klik <b>⚡ Highlight ~60s</b> atau tambah manual (target saat ini: ${target.toFixed(1)}s).</div>`;
     return;
   }
-  const warn = (total < target * 0.75) ? `<div class="meta-box meta-warn" style="margin-bottom:8px">⚠ Total klip (${total.toFixed(1)}s) jauh lebih pendek dari durasi naskah (${target.toFixed(0)}s). Kartu keterangan akan berganti terlalu cepat — klik <b>⚡ Highlight ~60s</b> agar pas!</div>` : '';
+  const warn = (total < target * 0.75) ? `<div class="meta-box meta-warn" style="margin-bottom:8px">⚠ Total klip (${total.toFixed(1)}s) lebih pendek dari target (${target.toFixed(0)}s). Klik <b>⚡ Highlight ~60s</b> atau tambah klip lagi agar penuh ~1 menit!</div>` : '';
   el.innerHTML = warn + clips.map((c, i) => `
     <div class="clip-row">
       <div class="row" style="justify-content:space-between">
         <b>#${i+1} ${c.src.replace('bahan/','')}</b>
-        <button class="btn btn-red btn-sm" style="padding:2px 7px" onclick="clips.splice(${i},1);renderClipsList()">✕</button>
+        <button class="btn btn-red btn-sm" style="padding:2px 7px" onclick="clips.splice(${i},1);clipsAuto=false;renderClipsList()">✕</button>
       </div>
       <div style="color:var(--muted);margin-top:3px">${c.t0}s → ${c.t1}s (${c.dur}s, ${c.mute_audio ? 'mute' : 'audio asli'}) • sensor: ${c.censors.length} kotak</div>
     </div>
@@ -706,9 +727,9 @@ async function startRender(autoCleanup) {
   if (!clips.length) autoFillClips('highlights');
   if (!clips.length) return alert('Tambahkan minimal 1 klip video/foto dari bahan/.');
   const totalClip = Math.max(0, clips.reduce((s, c) => s + c.dur, 0) - 0.3 * Math.max(0, clips.length - 1));
-  const scriptDur = Math.min(59.5, validCards.reduce((s, c) => s + c.dur, 0));
-  if (totalClip < scriptDur * 0.65) {
-    if (!confirm(`Total klip (${totalClip.toFixed(1)}s) jauh lebih pendek dari naskah (${scriptDur.toFixed(0)}s), sehingga teks akan berganti cepat. Tetap lanjut render?`)) return;
+  const targetDur = getTargetVideoDur();
+  if (totalClip < targetDur * 0.70) {
+    if (!confirm(`Total klip saat ini baru ${totalClip.toFixed(1)}s (target ${targetDur.toFixed(0)}s). Klik Cancel lalu tekan '⚡ Highlight ~60s' jika ingin penuh ~1 menit, atau OK untuk tetap render ${totalClip.toFixed(1)}s.`)) return;
   }
 
   const slug = document.getElementById('slugIn').value.trim() || 'berita_repostium';
@@ -771,7 +792,7 @@ async function runCleanup() {
   const res = await fetch('/api/cleanup', { method: 'POST' });
   const d = await res.json();
   alert(`Selesai! bahan/ terhapus: ${d.bahan_removed}, tmp/ terhapus: ${d.tmp_removed}.`);
-  activeMedia = null; bgImage = null; clips = []; drawnBoxes = [];
+  activeMedia = null; bgImage = null; clips = []; clipsAuto = false; drawnBoxes = [];
   redrawCanvas(); renderClipsList(); loadBahan();
 }
 
