@@ -1,0 +1,41 @@
+name: RepostiumStudio
+options:
+  bundleIdPrefix: id.repostium
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    PRODUCT_BUNDLE_IDENTIFIER: id.repostium.studio
+    MARKETING_VERSION: "1.0.5"
+    CURRENT_PROJECT_VERSION: "6"
+    INFOPLIST_FILE: RepostiumStudio/Info.plist
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+    ENABLE_BITCODE: "NO"
+    TARGETED_DEVICE_FAMILY: "1,2"
+targets:
+  RepostiumStudio:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: RepostiumStudio
+        excludes:
+          - "Info.plist"
+          - "Resources/**"
+    resources:
+      - path: RepostiumStudio/Resources/studio.html
+      - path: RepostiumStudio/Resources/repostium_textbox.png
+      - path: RepostiumStudio/Resources/fonts
+        type: folder
+      - path: RepostiumStudio/Resources/sounds
+        type: folder
+    settings:
+      base:
+        PRODUCT_NAME: RepostiumStudio
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: "NO"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"

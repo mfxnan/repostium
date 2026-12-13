@@ -40,3 +40,12 @@ android/.idea/
 *.apk
 *.aab
 
+# iOS XcodeGen / build / copied assets
+ios/RepostiumStudio.xcodeproj/
+ios/build/
+ios/Payload/
+ios/*.ipa
+ios/RepostiumStudio/Resources/repostium_textbox.png
+ios/RepostiumStudio/Resources/fonts/
+ios/RepostiumStudio/Resources/sounds/
+

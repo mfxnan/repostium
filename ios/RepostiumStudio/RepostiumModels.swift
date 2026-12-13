@@ -1,0 +1,35 @@
+import Foundation
+
+struct CardItem {
+    let text: String
+    let dur: Double
+    let start: Double
+    let end: Double
+    let isTitle: Bool
+}
+
+struct ClipItem {
+    let name: String
+    let path: String
+    let isImage: Bool
+    let t0: Double
+    let t1: Double
+    let dur: Double
+    let muteAudio: Bool
+}
+
+struct RenderRequest {
+    let slug: String
+    let source: String
+    let bgmMood: String
+    let bgmVolume: Float
+    let bgmPath: String
+    let boxX: Double
+    let boxY: Double
+    let boxScale: Double
+    let cards: [CardItem]
+    let clips: [ClipItem]
+    let youtubeTitle: String
+    let hashtags: String
+    let pinnedComment: String
+}

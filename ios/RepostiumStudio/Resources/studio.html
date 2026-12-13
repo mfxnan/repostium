@@ -1,0 +1,857 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Repostium Studio GPU (iOS)</title>
+<style>
+  :root{--bg:#0b0d12;--card:#141821;--line:#262d3d;--yellow:#fed815;--text:#eef2f8;--muted:#93a0b8;--green:#2ecc71;--red:#ff5a5f}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;padding:12px 12px calc(48px + env(safe-area-inset-bottom))}
+  .hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 4px 12px;border-bottom:1px solid var(--line);margin-bottom:12px}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px}
+  .badge{background:var(--yellow);color:#0b0d11;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800}
+  .gpu-pill{background:#122b1e;color:#65e69b;border:1px solid #1f5c39;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px;margin-bottom:12px}
+  h2{margin:0 0 10px;font-size:14.5px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+  label{display:block;font-size:11.5px;color:var(--muted);margin:10px 0 4px}
+  input,textarea,select{width:100%;background:#0c0f16;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit;font-size:13px}
+  textarea{min-height:84px;resize:vertical}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .btn{border:0;border-radius:10px;padding:10px 13px;font-weight:700;font-size:12.5px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+  .btn-yellow{background:var(--yellow);color:#0b0d11}
+  .btn-green{background:var(--green);color:#07180e}
+  .btn-red{background:var(--red);color:#fff}
+  .btn-ghost{background:#1c2230;color:var(--text);border:1px solid var(--line)}
+  .btn-sm{padding:6px 10px;font-size:11.5px;border-radius:8px}
+  .btn:disabled{opacity:.45}
+  .pill{display:inline-block;background:#1a2030;color:#b7c2d8;padding:3px 9px;border-radius:999px;font-size:11px}
+  .media-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-top:6px;background:#0e121a}
+  .media-item.active{border-color:var(--yellow);background:#1a180d}
+  .clip-row{background:#0e121a;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:6px;font-size:12px}
+  .card-row{background:#0e121a;border:1px solid var(--line);border-radius:10px;padding:9px;margin-top:7px}
+  .card-row.selected{border-color:var(--yellow)}
+  .card-row textarea{min-height:54px;font-size:12.5px}
+  .meta-box{padding:9px 11px;border-radius:10px;font-size:12px;margin-top:9px}
+  .meta-ok{background:#10291c;border:1px solid #1d5738;color:#7df2a8}
+  .meta-warn{background:#2d1616;border:1px solid #6b2626;color:#ff9e9e}
+  .progress-wrap{height:10px;background:#0a0d13;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-top:10px}
+  .progress-bar{height:100%;width:0%;background:linear-gradient(90deg,#fed815,#2ecc71);transition:width .2s}
+  .log-box{background:#090b10;border:1px solid var(--line);border-radius:10px;padding:9px;font-family:ui-monospace,monospace;font-size:11px;line-height:1.45;max-height:160px;overflow:auto;white-space:pre-wrap;color:#b9c6df;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="hdr">
+  <div class="brand"><span class="badge">REPOSTIUM</span> Studio</div>
+  <span class="gpu-pill">⚡ Metal GPU + VideoToolbox</span>
+</div>
+
+<!-- 1. BAHAN MEDIA -->
+<div class="card">
+  <h2>1. Bahan Video / Foto <span class="pill" id="totalClipDur">0 klip • 0.0s</span></h2>
+  <div class="row">
+    <button class="btn btn-yellow" style="flex:1.4" onclick="sendNative('pickGallery')">🖼 Foto &amp; Video iPhone</button>
+    <button class="btn btn-ghost btn-sm" style="flex:1" onclick="sendNative('pickFiles')">📁 Files / iCloud</button>
+    <button class="btn btn-ghost btn-sm" onclick="clearBahan()">🗑 Reset</button>
+  </div>
+  <div id="bahanList" style="margin-top:6px"><div class="pill">Belum ada media dipilih.</div></div>
+
+  <div class="row" style="margin-top:10px">
+    <div style="flex:1;min-width:140px">
+      <label style="margin-top:0">Target Durasi Video</label>
+      <select id="targetDurIn" onchange="if(clipsAuto)autoFillClips(lastAutoMode);else renderClipsList();saveDraft()">
+        <option value="59.5" selected>~1 Menit (59.5s — Direkomendasikan)</option>
+        <option value="45">45 Detik</option>
+        <option value="30">30 Detik</option>
+        <option value="cards">Ikuti Total Kartu Teks</option>
+      </select>
+    </div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button class="btn btn-ghost btn-sm" style="flex:1" onclick="autoFillClips('highlights')">⚡ Highlight ~60s</button>
+    <button class="btn btn-ghost btn-sm" style="flex:1" onclick="autoFillClips('full')">🎞 Pakai Utuh (≤1m)</button>
+  </div>
+  <div id="clipsList" style="margin-top:6px"></div>
+</div>
+
+<!-- 2. NASKAH & SUMBER -->
+<div class="card">
+  <h2>2. Naskah Berita &amp; Sumber <span class="pill" id="cardCountPill">3 kartu</span></h2>
+  <label>Tempel Teks Timestamp (00–05 DETIK ...)</label>
+  <textarea id="rawScriptIn" placeholder="Tempel teks 00–05 DETIK ... 55–60 DETIK di sini lalu klik Parse Otomatis"></textarea>
+  <div class="row" style="margin-top:7px">
+    <button class="btn btn-yellow btn-sm" style="flex:1" onclick="parseRawScript()">⚡ Parse Otomatis</button>
+    <button class="btn btn-ghost btn-sm" onclick="detectSourceOnly()">🔎 Deteksi Sumber</button>
+  </div>
+
+  <div class="row" style="margin-top:4px">
+    <div style="flex:1;min-width:130px">
+      <label>Label Sumber (Tab Gelap)</label>
+      <input id="sourceIn" value="sc/" oninput="updateLivePreview();saveDraft()">
+    </div>
+    <div style="flex:1;min-width:130px">
+      <label>Slug Nama File</label>
+      <input id="slugIn" value="berita_repostium">
+    </div>
+  </div>
+
+  <label>Daftar Kartu Teks (Kartu #1 = Judul 5 Detik Awal)</label>
+  <div id="cardsEditor"></div>
+  <div class="row" style="margin-top:8px">
+    <button class="btn btn-ghost btn-sm" style="flex:1" onclick="addCard()">+ Tambah Kartu</button>
+    <button class="btn btn-ghost btn-sm" style="flex:1" onclick="softenAllCards()">✨ Perhalus Kata Meta</button>
+  </div>
+  <div id="metaBox" class="meta-box meta-ok">✓ Semua teks kartu aman dari kata pemicu moderasi Meta.</div>
+</div>
+
+<!-- 3. POSISI & UKURAN TEXTBOX (LIVE 9:16 PREVIEW) -->
+<div class="card">
+  <h2>3. Posisi &amp; Ukuran Textbox <span class="pill" id="posPill">Bawah (Default)</span></h2>
+  <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px">Seret kotak kuning langsung di preview 9:16, pilih preset cepat, atau atur slider.</div>
+  <div class="row" style="margin-bottom:8px">
+    <button class="btn btn-ghost btn-sm" style="flex:1" onclick="setBoxPreset('top')">⬆ Atas</button>
+    <button class="btn btn-ghost btn-sm" style="flex:1" onclick="setBoxPreset('mid')">◼ Tengah</button>
+    <button class="btn btn-yellow btn-sm" style="flex:1" onclick="setBoxPreset('bottom')">⬇ Bawah (Default)</button>
+  </div>
+
+  <div id="stageWrap" style="position:relative;width:240px;height:426.67px;margin:0 auto;background:#05070b;border:1px solid var(--line);border-radius:12px;overflow:hidden;touch-action:none;user-select:none">
+    <img id="stageBgImg" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;pointer-events:none">
+    <div id="stageEmptyHint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#52607a;font-size:11px;text-align:center;padding:16px;pointer-events:none">Preview Video 9:16<br>(Pilih media untuk melihat frame asli)</div>
+    <div id="dragBox" style="position:absolute;left:50%;top:86.46%;width:100%;height:27.08%;transform:translate(-50%,-50%);cursor:grab;padding:5px 9px 7px;display:flex;flex-direction:column;justify-content:center">
+      <div style="align-self:flex-start;margin-left:10px;background:#11141c;color:#fff;font-size:8px;font-weight:800;padding:2px 7px;border-radius:4px 4px 0 0;border:1px solid #333" id="prevSource">sc/</div>
+      <div style="flex:1;background:var(--yellow);color:#0b0d11;border-radius:0 8px 8px 8px;padding:6px 8px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:900;font-size:9.5px;line-height:1.2;overflow:hidden;box-shadow:0 3px 10px rgba(0,0,0,.45)" id="prevTitle">JUDUL UTAMA BERITA REPOSTIUM DI SINI</div>
+      <div style="display:flex;justify-content:space-between;background:var(--yellow);color:#0b0d11;margin-top:2px;padding:2px 8px;border-radius:5px;font-size:8px;font-weight:800"><span>Repostium MEDIA</span><span>@repostium.id</span></div>
+    </div>
+  </div>
+
+  <div id="frameScrubWrap" style="display:none;margin-top:8px">
+    <label style="margin-top:0">Cek Frame Background (<span id="scrubVal">0.0</span>s)</label>
+    <input type="range" id="scrubRange" min="0" max="10" step="0.5" value="0" oninput="onScrub()">
+  </div>
+
+  <label>Posisi Vertikal (<span id="boxYVal">86</span>%)</label>
+  <input id="boxYIn" type="range" min="14" max="87" step="0.5" value="86.5" oninput="onPosSlider()">
+  <div class="row">
+    <div style="flex:1">
+      <label>Geser Kiri/Kanan (<span id="boxXVal">0</span>%)</label>
+      <input id="boxXIn" type="range" min="-25" max="25" step="1" value="0" oninput="onPosSlider()">
+    </div>
+    <div style="flex:1">
+      <label>Ukuran Box (<span id="boxScaleVal">100</span>%)</label>
+      <input id="boxScaleIn" type="range" min="65" max="105" step="1" value="100" oninput="onPosSlider()">
+    </div>
+  </div>
+</div>
+
+<!-- 4. BACKSOUND & METADATA -->
+<div class="card">
+  <h2>4. Backsound &amp; Metadata Upload</h2>
+  <div class="row">
+    <div style="flex:2;min-width:160px">
+      <label style="margin-top:0">Backsound Identitas Repostium</label>
+      <select id="bgmMoodIn" onchange="onBgmChange()">
+        <option value="none">Tanpa Backsound (Audio Asli Murni)</option>
+        <option value="berita">📰 Berita (Tegas &amp; Informatif)</option>
+        <option value="kriminal">🚨 Kriminal (Tegang &amp; Investigasi)</option>
+        <option value="sedih">😢 Sedih (Haru &amp; Empatik)</option>
+        <option value="bahagia">😊 Bahagia (Positif &amp; Hangat)</option>
+        <option value="lucu">😄 Lucu (Ceria &amp; Unik)</option>
+        <option value="custom">🎵 Audio Custom (Files / iCloud Drive)</option>
+      </select>
+    </div>
+    <div style="flex:1;min-width:110px">
+      <label style="margin-top:0">Vol (<span id="bgmVolVal">22</span>%)</label>
+      <input id="bgmVolIn" type="range" min="8" max="45" step="1" value="22" oninput="onBgmVolChange()">
+    </div>
+  </div>
+  <div id="bgmCustomWrap" style="display:none;margin-top:8px;padding:9px;background:#0c0f16;border:1px solid var(--line);border-radius:10px">
+    <div class="row">
+      <button class="btn btn-yellow btn-sm" onclick="sendNative('pickAudio')">🎵 Pilih File Audio</button>
+      <button class="btn btn-ghost btn-sm" id="bgmCustomPlayBtn" style="display:none" onclick="toggleCustomAudioPreview()">▶ Tes</button>
+      <button class="btn btn-red btn-sm" id="bgmCustomClearBtn" style="display:none" onclick="clearCustomAudio()">✕</button>
+    </div>
+    <div id="bgmCustomName" style="font-size:11.5px;color:var(--muted);margin-top:6px">Mendukung MP3, M4A, AAC, WAV, FLAC, AIFF, CAF dari Files/iCloud.</div>
+  </div>
+  <audio id="bgmPreview" controls playsinline style="display:none;width:100%;height:36px;margin-top:8px"></audio>
+
+  <label>Judul YouTube Shorts (≤ 70 kar)</label>
+  <input id="ytTitleIn" placeholder="Otomatis dari Kartu #1 jika kosong">
+  <label>Hashtag</label>
+  <input id="tagsIn" value="#Repostium #RepostiumMedia #BeritaTerkini #KabarDaerah">
+  <label>Pinned Comment</label>
+  <input id="pinIn" value="Menurut kamu bagaimana soal peristiwa ini? Tulis pendapatmu di kolom komentar 👇">
+</div>
+
+<!-- 5. GPU RENDER -->
+<div class="card">
+  <h2>5. Render Video GPU <span class="pill" id="pctPill">0%</span></h2>
+  <div class="row">
+    <button class="btn btn-green" style="flex:1" id="renderBtn" onclick="startGpuRender()">⚡ Render Video GPU (H.264 Metal)</button>
+    <button class="btn btn-red btn-sm" id="cancelBtn" style="display:none" onclick="sendNative('cancelRender')">⏹ Batal</button>
+  </div>
+  <div class="progress-wrap"><div class="progress-bar" id="progBar"></div></div>
+  <div class="log-box" id="logBox">Siap merender 1080x1920 via iOS Metal + VideoToolbox H.264...</div>
+</div>
+
+<!-- 6. HASIL -->
+<div class="card" id="resultCard" style="display:none">
+  <h2>6. Hasil Tersimpan di Foto iPhone</h2>
+  <div class="pill" id="savedPathPill" style="margin-bottom:8px">Foto iPhone</div>
+  <div class="row">
+    <button class="btn btn-yellow" style="flex:1" onclick="sendNative('openLastVideo')">▶ Putar Video</button>
+    <button class="btn btn-green" style="flex:1" onclick="sendNative('shareLastVideo')">📤 Bagikan / Simpan Files</button>
+  </div>
+  <label>Caption IG / FB / Threads (≤ 500 kar)</label>
+  <textarea id="resSocial" style="min-height:95px;font-size:12px"></textarea>
+  <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:6px" onclick="copySocial()">📋 Salin Caption 500 Karakter</button>
+  <label>Paket Metadata Lengkap</label>
+  <textarea id="resMeta" style="min-height:110px;font-size:11.5px"></textarea>
+</div>
+
+<script>
+function sendNative(action, extra) {
+  window.webkit.messageHandlers.repostium.postMessage(Object.assign({ action }, extra || {}));
+}
+
+let bahan = [];
+let activeMedia = null;
+let clips = [];
+let clipsAuto = false;
+let lastAutoMode = 'highlights';
+let selectedCardIdx = 0;
+let boxX = 0.0;
+let boxY = 0.864583;
+let boxScale = 1.0;
+let boxDragging = false, dragStartX = 0, dragStartY = 0, origBoxX = 0, origBoxY = 0;
+let customBgm = null;
+let customAudioPlaying = false;
+let cards = [
+  { text: 'JUDUL UTAMA BERITA REPOSTIUM DI SINI', dur: 5.0 },
+  { text: 'KETERANGAN LOKASI & KRONOLOGI KEJADIAN BERGANTI DI KOTAK KUNING STATIS INI.', dur: 5.0 },
+  { text: 'MENURUT KAMU BAGAIMANA SOAL PERISTIWA INI? TULIS PENDAPATMU DI KOLOM KOMENTAR!', dur: 5.0 },
+];
+
+function escHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+window.onNativeMediaPicked = function(items) {
+  if (!Array.isArray(items) || !items.length) return;
+  for (const it of items) {
+    if (!bahan.some(x => x.path === it.path)) bahan.push(it);
+  }
+  renderBahanList();
+  if (!activeMedia && bahan.length) selectMedia(0);
+  if (!clips.length || clipsAuto) autoFillClips(lastAutoMode);
+};
+
+function clearBahan() {
+  bahan = [];
+  activeMedia = null;
+  clips = [];
+  document.getElementById('stageBgImg').style.display = 'none';
+  document.getElementById('stageEmptyHint').style.display = 'flex';
+  document.getElementById('frameScrubWrap').style.display = 'none';
+  renderBahanList();
+  renderClipsList();
+}
+
+function renderBahanList() {
+  const box = document.getElementById('bahanList');
+  if (!bahan.length) {
+    box.innerHTML = '<div class="pill">Belum ada media dipilih.</div>';
+    return;
+  }
+  box.innerHTML = bahan.map((b, i) => `
+    <div class="media-item ${activeMedia && activeMedia.path === b.path ? 'active' : ''}" onclick="selectMedia(${i})">
+      <div class="row" style="flex:1;overflow:hidden;flex-wrap:nowrap">
+        ${b.thumb ? `<img src="${b.thumb}" style="width:36px;height:48px;object-fit:cover;border-radius:6px;flex-shrink:0;background:#0b0d12">` : '<div style="width:36px;height:48px;border-radius:6px;flex-shrink:0;background:#1c2230"></div>'}
+        <div style="overflow:hidden">
+          <div style="font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(b.name)}</div>
+          <div style="font-size:11px;color:var(--muted)">${escHtml((b.type || 'video').toUpperCase())} • ${b.dur}s • ${b.size_mb} MB</div>
+        </div>
+      </div>
+      <span class="pill">Preview</span>
+    </div>
+  `).join('');
+}
+
+function selectMedia(idx) {
+  const m = bahan[idx];
+  if (!m) return;
+  activeMedia = m;
+  const range = document.getElementById('scrubRange');
+  range.max = Math.max(0.5, m.dur - 0.1).toFixed(1);
+  range.value = Math.min(1.0, m.dur * 0.2).toFixed(1);
+  document.getElementById('scrubVal').textContent = range.value;
+  document.getElementById('frameScrubWrap').style.display = (m.type === 'video') ? 'block' : 'none';
+  renderBahanList();
+  loadFrame(parseFloat(range.value) || 0);
+}
+
+let scrubTimer = null;
+function onScrub() {
+  const t = parseFloat(document.getElementById('scrubRange').value) || 0;
+  document.getElementById('scrubVal').textContent = t.toFixed(1);
+  clearTimeout(scrubTimer);
+  scrubTimer = setTimeout(() => loadFrame(t), 120);
+}
+
+function loadFrame(t) {
+  if (!activeMedia) return;
+  sendNative('requestFramePreview', { path: activeMedia.path, timeSec: t, isImage: activeMedia.type === 'image' });
+}
+
+window.onNativeFrameReady = function(dataUrl) {
+  if (!dataUrl) return;
+  const img = document.getElementById('stageBgImg');
+  img.src = dataUrl;
+  img.style.display = 'block';
+  document.getElementById('stageEmptyHint').style.display = 'none';
+};
+
+function applyBoxPosition() {
+  boxX = Math.max(-0.25, Math.min(0.25, boxX));
+  boxY = Math.max(0.14, Math.min(0.87, boxY));
+  boxScale = Math.max(0.65, Math.min(1.05, boxScale));
+
+  const dragBox = document.getElementById('dragBox');
+  dragBox.style.left = ((0.5 + boxX) * 100).toFixed(2) + '%';
+  dragBox.style.top = (boxY * 100).toFixed(2) + '%';
+  dragBox.style.transform = `translate(-50%, -50%) scale(${boxScale.toFixed(3)})`;
+
+  document.getElementById('boxYIn').value = (boxY * 100).toFixed(1);
+  document.getElementById('boxYVal').textContent = Math.round(boxY * 100);
+  document.getElementById('boxXIn').value = Math.round(boxX * 100);
+  document.getElementById('boxXVal').textContent = Math.round(boxX * 100);
+  document.getElementById('boxScaleIn').value = Math.round(boxScale * 100);
+  document.getElementById('boxScaleVal').textContent = Math.round(boxScale * 100);
+
+  let label = `Y=${Math.round(boxY * 100)}%`;
+  if (Math.abs(boxY - 0.864583) < 0.015 && Math.abs(boxX) < 0.015 && Math.abs(boxScale - 1.0) < 0.02) label = 'Bawah (Default)';
+  else if (Math.abs(boxY - 0.19) < 0.02 && Math.abs(boxX) < 0.015) label = 'Atas';
+  else if (Math.abs(boxY - 0.50) < 0.02 && Math.abs(boxX) < 0.015) label = 'Tengah';
+  document.getElementById('posPill').textContent = label;
+}
+
+function setBoxPreset(pos) {
+  if (pos === 'top') { boxX = 0.0; boxY = 0.19; }
+  else if (pos === 'mid') { boxX = 0.0; boxY = 0.50; }
+  else { boxX = 0.0; boxY = 0.864583; boxScale = 1.0; }
+  applyBoxPosition();
+  saveDraft();
+}
+
+function onPosSlider() {
+  boxY = (parseFloat(document.getElementById('boxYIn').value) || 86.5) / 100.0;
+  boxX = (parseFloat(document.getElementById('boxXIn').value) || 0) / 100.0;
+  boxScale = (parseFloat(document.getElementById('boxScaleIn').value) || 100) / 100.0;
+  applyBoxPosition();
+  saveDraft();
+}
+
+(function initStageDrag() {
+  const dragBox = document.getElementById('dragBox');
+  const stage = document.getElementById('stageWrap');
+  function pt(e) {
+    const t = e.touches && e.touches.length ? e.touches[0] : (e.changedTouches && e.changedTouches.length ? e.changedTouches[0] : e);
+    return { x: t.clientX, y: t.clientY };
+  }
+  function onStart(e) {
+    if (e.cancelable) e.preventDefault();
+    const p = pt(e);
+    boxDragging = true;
+    dragStartX = p.x; dragStartY = p.y;
+    origBoxX = boxX; origBoxY = boxY;
+  }
+  function onMove(e) {
+    if (!boxDragging) return;
+    if (e.cancelable) e.preventDefault();
+    const p = pt(e);
+    const rect = stage.getBoundingClientRect();
+    boxX = origBoxX + (p.x - dragStartX) / Math.max(1, rect.width);
+    boxY = origBoxY + (p.y - dragStartY) / Math.max(1, rect.height);
+    applyBoxPosition();
+  }
+  function onEnd() {
+    if (boxDragging) saveDraft();
+    boxDragging = false;
+  }
+  dragBox.addEventListener('touchstart', onStart, { passive: false });
+  window.addEventListener('touchmove', onMove, { passive: false });
+  window.addEventListener('touchend', onEnd);
+  dragBox.addEventListener('mousedown', onStart);
+  window.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup', onEnd);
+})();
+
+function getTargetVideoDur() {
+  const mode = document.getElementById('targetDurIn').value;
+  if (mode === 'cards') {
+    const sum = cards.reduce((s, c) => s + (parseFloat(c.dur) || 5), 0);
+    return Math.min(59.5, Math.max(10.0, sum || 59.5));
+  }
+  return Math.min(59.5, Math.max(10.0, parseFloat(mode) || 59.5));
+}
+
+function autoFillClips(mode = 'highlights') {
+  if (!bahan.length) return alert('Pilih minimal 1 video/foto dari iPhone dulu.');
+  const target = getTargetVideoDur();
+  clipsAuto = true;
+  lastAutoMode = mode;
+  clips = [];
+  if (bahan.length === 1) {
+    const v = bahan[0];
+    if (v.type !== 'image' && mode === 'highlights' && v.dur > target + 3.0) {
+      const nSeg = 6;
+      const segDur = +(target / nSeg).toFixed(2);
+      const maxStart = Math.max(0, v.dur - segDur);
+      for (let i = 0; i < nSeg; i++) {
+        const t0 = +((maxStart * i) / Math.max(1, nSeg - 1)).toFixed(2);
+        const t1 = +Math.min(v.dur, t0 + segDur).toFixed(2);
+        clips.push({ name: v.name, path: v.path, isImage: false, t0, t1, dur: +(t1 - t0).toFixed(2), muteAudio: false });
+      }
+    } else {
+      const span = v.type === 'image' ? target : +Math.min(v.dur, target).toFixed(2);
+      clips.push({ name: v.name, path: v.path, isImage: v.type === 'image', t0: 0, t1: span, dur: span, muteAudio: false });
+    }
+  } else {
+    const totalAvail = bahan.reduce((s, v) => s + (parseFloat(v.dur) || 6), 0);
+    for (const v of bahan) {
+      const share = totalAvail <= target ? v.dur : Math.min(v.dur, Math.max(2.5, target * (v.dur / totalAvail)));
+      const span = +share.toFixed(2);
+      clips.push({ name: v.name, path: v.path, isImage: v.type === 'image', t0: 0, t1: span, dur: span, muteAudio: false });
+    }
+  }
+  renderClipsList();
+}
+
+function renderClipsList() {
+  const el = document.getElementById('clipsList');
+  const total = clips.reduce((s, c) => s + c.dur, 0);
+  const target = getTargetVideoDur();
+  document.getElementById('totalClipDur').textContent = `${clips.length} klip • ${total.toFixed(1)}s / ${target.toFixed(0)}s`;
+  if (!clips.length) { el.innerHTML = ''; return; }
+  el.innerHTML = clips.map((c, i) => `
+    <div class="clip-row">
+      <div class="row" style="justify-content:space-between">
+        <b>#${i+1} ${escHtml(c.name.slice(0,26))}</b>
+        <button class="btn btn-red btn-sm" style="padding:2px 7px" onclick="clips.splice(${i},1);clipsAuto=false;renderClipsList()">✕</button>
+      </div>
+      <div style="color:var(--muted);margin-top:2px">${c.t0}s → ${c.t1}s (${c.dur}s)</div>
+    </div>
+  `).join('');
+}
+
+function cleanScriptStr(s) {
+  return String(s || '')
+    .replace(/[\u200b\u200c\u200d\ufeff\u2060]/g, '')
+    .replace(/\u00a0/g, ' ')
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D~]/g, '-');
+}
+
+function stripLeadingTs(s) {
+  return cleanScriptStr(s).trim()
+    .replace(/^\s*[\*\[\(]*\s*(?:\d{1,2}:)?\d{1,2}\s*-\s*(?:\d{1,2}:)?\d{1,2}\s*(?:detik|dtk|sec|s)\b[\*\]\)]*\s*[:\-|]?\s*/i, '')
+    .replace(/\s+/g, ' ').trim();
+}
+
+function detectSourceJS(raw) {
+  const c = cleanScriptStr(raw);
+  let m = c.match(/\b(sc\/[A-Za-z0-9._-]+)/i);
+  if (m) {
+    const h = m[1].replace(/[.,;:!?)]+$/, '').split('/')[1] || '';
+    return h ? 'sc/' + h.toLowerCase() : 'sc/';
+  }
+  m = c.match(/(?:^|\n)\s*sumber\s*:\s*([^\n]+)/i);
+  if (m) {
+    const v = m[1].trim().replace(/[.,;:!?)]+$/, '').replace(/^@/, '').toLowerCase();
+    return v.startsWith('sc/') ? v : 'sc/' + v;
+  }
+  m = c.match(/(instagram|ig|tiktok|tt|youtube|yt|facebook|fb|threads|twitter|x)\s*(?:akun\s*)?@([A-Za-z0-9._]+)/i);
+  if (m) return 'sc/' + m[2].replace(/[.,;:!?)]+$/, '').toLowerCase();
+  m = c.match(/@([A-Za-z0-9._]{3,})/);
+  if (m) return 'sc/' + m[1].replace(/[.,;:!?)]+$/, '').toLowerCase();
+  return 'sc/';
+}
+
+function parseRawScript() {
+  const raw = document.getElementById('rawScriptIn').value.trim();
+  if (!raw) return alert('Tempel teks 00–05 DETIK dulu di kotak atas.');
+  const cleaned = cleanScriptStr(raw);
+  const lines = cleaned.split('\n');
+  const tsRe = /^\s*[\*\[\(\-•]*\s*(?:(\d{1,2}):)?(\d{1,2})\s*-\s*(?:(\d{1,2}):)?(\d{1,2})\s*(?:detik|dtk|sec|s)?\b[\*\]\)]*\s*[:\-|]?\s*(.*)$/i;
+  const rawCards = [], preHeader = [];
+  let cur = null;
+  for (const ln of lines) {
+    const s = ln.trim();
+    const m = s.match(tsRe);
+    let isTs = false, st = 0, en = 0, rest = '';
+    if (m) {
+      st = (parseInt(m[1] || '0', 10) * 60) + parseInt(m[2], 10);
+      en = (parseInt(m[3] || '0', 10) * 60) + parseInt(m[4], 10);
+      rest = (m[5] || '').trim();
+      const hasUnit = /(detik|dtk|sec|s|:)/i.test(s.slice(0, 24));
+      if (en > st && en <= 300 && (hasUnit || !rest)) isTs = true;
+    }
+    if (isTs) {
+      if (cur && cur.lines.length) rawCards.push(cur);
+      cur = { st, en, dur: Math.max(1.0, en - st), lines: rest ? [rest] : [] };
+    } else if (s) {
+      if (!cur) preHeader.push(s);
+      else cur.lines.push(s);
+    }
+  }
+  if (cur && cur.lines.length) rawCards.push(cur);
+  if (!rawCards.length) {
+    const blocks = cleaned.trim().split(/\n\s*\n+/).map(b => stripLeadingTs(b)).filter(Boolean);
+    blocks.forEach((b, idx) => rawCards.push({ st: idx * 5, en: (idx + 1) * 5, dur: 5.0, lines: [b] }));
+  }
+  const out = rawCards.map(c => ({ text: stripLeadingTs(c.lines.join(' ')).toUpperCase(), dur: Math.max(1.0, c.dur), st: c.st })).filter(c => c.text);
+  if (preHeader.length && out.length && out[0].st >= 5.0) {
+    const hdr = stripLeadingTs(preHeader.join(' ')).toUpperCase();
+    if (hdr && hdr !== out[0].text) out.unshift({ text: hdr, dur: 5.0, st: 0 });
+  }
+  if (!out.length) return alert('Tidak ada kartu teks yang terdeteksi.');
+  cards = out.map(c => ({ text: c.text, dur: c.dur }));
+  const title = cards[0].text;
+  document.getElementById('slugIn').value = title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 36) || 'berita_repostium';
+  document.getElementById('ytTitleIn').value = title.slice(0, 70);
+  selectedCardIdx = 0;
+  if (clipsAuto && bahan.length) autoFillClips(lastAutoMode);
+  renderCardsEditor();
+  checkMetaLive();
+  saveDraft();
+}
+
+function detectSourceOnly() {
+  const raw = (document.getElementById('rawScriptIn').value + '\n' + cards.map(c => c.text).join('\n')).trim();
+  if (!raw) return alert('Isi naskah/kartu dulu.');
+  document.getElementById('sourceIn').value = detectSourceJS(raw);
+  updateLivePreview();
+  saveDraft();
+}
+
+const META_RULES = [
+  [/\btabrak\s+lari\b/gi, 'diduga terserempet dan langsung meninggalkan lokasi'],
+  [/\bkecelakaan\s+maut\b/gi, 'insiden lalu lintas'],
+  [/\bkecelakaan\b/gi, 'insiden lalu lintas'],
+  [/\bterkapar\b/gi, 'terjatuh di jalan'],
+  [/\bsekarat\b/gi, 'membutuhkan penanganan medis segera'],
+  [/\bberdarah\b/gi, '(hapus detail grafis; fokus ke evakuasi medis)'],
+  [/\bdarah\b/gi, '(hapus detail grafis)'],
+  [/\bluka\s+parah\b/gi, 'mendapatkan penanganan medis'],
+  [/\btewas\b/gi, 'dinyatakan tidak tertolong (jika resmi)'],
+  [/\bmati\b/gi, 'meninggal dunia / tidak tertolong'],
+  [/\bkabur\b/gi, 'meninggalkan lokasi tanpa berhenti'],
+  [/\bpelaku\b/gi, 'pihak yang diduga terlibat'],
+  [/\bkorban\b/gi, 'pengendara / warga terdampak'],
+  [/\bmengerikan\b/gi, 'memicu keprihatinan warga'],
+  [/\btragis\b/gi, 'memprihatinkan'],
+  [/\bbunuh\b|\bmembunuh\b/gi, '(hindari kata kekerasan eksplisit)'],
+  [/\bbacok\b|\bmembacok\b/gi, 'tindakan kekerasan fisik']
+];
+
+const AUTO_SOFTEN = [
+  [/\btabrak\s+lari\b/gi, 'meninggalkan lokasi usai insiden'],
+  [/\bkecelakaan\s+maut\b/gi, 'insiden lalu lintas'],
+  [/\bkecelakaan\b/gi, 'insiden lalu lintas'],
+  [/\bterkapar\b/gi, 'terjatuh'],
+  [/\bsekarat\b/gi, 'membutuhkan penanganan medis'],
+  [/\bluka\s+parah\b/gi, 'membutuhkan penanganan medis'],
+  [/\bkabur\b/gi, 'meninggalkan lokasi'],
+  [/\bpelaku\b/gi, 'pihak yang diduga terlibat'],
+  [/\bkorban\b/gi, 'pengendara'],
+  [/\bmengerikan\b/gi, 'memprihatinkan']
+];
+
+function checkMetaLive() {
+  const txt = document.getElementById('sourceIn').value + ' ' + cards.map(c => c.text).join(' ');
+  const issues = [];
+  const seen = new Set();
+  for (const [re, sug] of META_RULES) {
+    re.lastIndex = 0;
+    let m;
+    while ((m = re.exec(txt)) !== null) {
+      const k = m[0].toLowerCase();
+      if (!seen.has(k)) { seen.add(k); issues.push({ found: m[0], suggestion: sug }); }
+    }
+  }
+  const box = document.getElementById('metaBox');
+  if (!issues.length) {
+    box.className = 'meta-box meta-ok';
+    box.textContent = '✓ Semua teks kartu aman dari kata pemicu moderasi Meta.';
+  } else {
+    box.className = 'meta-box meta-warn';
+    box.innerHTML = '<b>⚠ Kata Sensitif Meta Terdeteksi:</b><br>' + issues.map(x => `• "${escHtml(x.found)}" → saran: ${escHtml(x.suggestion)}`).join('<br>');
+  }
+}
+
+function softenAllCards() {
+  for (let i = 0; i < cards.length; i++) {
+    let s = cards[i].text;
+    for (const [re, rep] of AUTO_SOFTEN) s = s.replace(re, rep);
+    cards[i].text = s.toUpperCase();
+  }
+  renderCardsEditor();
+  checkMetaLive();
+}
+
+function renderCardsEditor() {
+  const wrap = document.getElementById('cardsEditor');
+  document.getElementById('cardCountPill').textContent = `${cards.length} kartu`;
+  wrap.innerHTML = cards.map((c, i) => `
+    <div class="card-row ${i === selectedCardIdx ? 'selected' : ''}" onclick="selectedCardIdx=${i};updateLivePreview()">
+      <div class="row" style="justify-content:space-between;margin-bottom:4px">
+        <b style="font-size:12px">${i === 0 ? 'Kartu #1 (Judul Utama)' : 'Kartu #' + (i+1)}</b>
+        <div class="row" style="gap:5px">
+          <span style="font-size:11px;color:var(--muted)">Detik:</span>
+          <input type="number" step="0.5" value="${c.dur}" style="width:54px;padding:3px 6px;font-size:11.5px" oninput="cards[${i}].dur=parseFloat(this.value)||5;if(clipsAuto&&bahan.length)autoFillClips(lastAutoMode);else renderClipsList();saveDraft();">
+          ${cards.length > 1 ? `<button class="btn btn-red btn-sm" style="padding:2px 7px" onclick="event.stopPropagation();cards.splice(${i},1);selectedCardIdx=Math.min(selectedCardIdx,cards.length-1);renderCardsEditor();checkMetaLive()">✕</button>` : ''}
+        </div>
+      </div>
+      <textarea oninput="onCardEdit(${i}, this.value)">${escHtml(c.text)}</textarea>
+    </div>
+  `).join('');
+  updateLivePreview();
+  renderClipsList();
+  saveDraft();
+}
+
+function addCard() {
+  cards.push({ text: '', dur: 5.0 });
+  selectedCardIdx = cards.length - 1;
+  renderCardsEditor();
+}
+
+function onCardEdit(i, val) {
+  cards[i].text = val;
+  selectedCardIdx = i;
+  if (i === 0) {
+    document.getElementById('slugIn').value = val.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,36) || 'berita_repostium';
+  }
+  updateLivePreview();
+  checkMetaLive();
+  saveDraft();
+}
+
+function updateLivePreview() {
+  document.getElementById('prevSource').textContent = document.getElementById('sourceIn').value.trim() || 'sc/';
+  const cur = cards[selectedCardIdx] || cards[0] || { text: '' };
+  document.getElementById('prevTitle').textContent = (cur.text || 'TEKS REPOSTIUM').toUpperCase();
+}
+
+window.onNativeAudioPicked = function(info) {
+  if (!info || !info.path) return;
+  customBgm = info;
+  document.getElementById('bgmMoodIn').value = 'custom';
+  onBgmChange();
+};
+
+window.onNativeAudioError = function(msg) {
+  alert(msg || 'Gagal memuat file audio custom.');
+};
+
+window.onNativeAudioPreviewState = function(isPlaying) {
+  customAudioPlaying = !!isPlaying;
+  const btn = document.getElementById('bgmCustomPlayBtn');
+  if (btn) btn.textContent = customAudioPlaying ? '⏹ Stop' : '▶ Tes';
+};
+
+function toggleCustomAudioPreview() {
+  if (!customBgm || !customBgm.path) return alert('Pilih file audio custom terlebih dahulu.');
+  const vol = Math.min(1.0, (parseInt(document.getElementById('bgmVolIn').value, 10) || 22) / 100.0);
+  sendNative('toggleAudioPreview', { path: customBgm.path, vol });
+}
+
+function clearCustomAudio() {
+  customBgm = null;
+  sendNative('stopAudioPreview');
+  document.getElementById('bgmMoodIn').value = 'none';
+  onBgmChange();
+  saveDraft();
+}
+
+function onBgmChange() {
+  const mood = document.getElementById('bgmMoodIn').value;
+  const aud = document.getElementById('bgmPreview');
+  const wrap = document.getElementById('bgmCustomWrap');
+  if (mood === 'custom') {
+    aud.pause(); aud.removeAttribute('src'); aud.style.display = 'none';
+    wrap.style.display = 'block';
+    const nameEl = document.getElementById('bgmCustomName');
+    const playBtn = document.getElementById('bgmCustomPlayBtn');
+    const clrBtn = document.getElementById('bgmCustomClearBtn');
+    if (customBgm && customBgm.path) {
+      const durTxt = customBgm.dur > 0 ? ` (${customBgm.dur}s)` : '';
+      nameEl.textContent = `🎵 ${customBgm.name}${durTxt}`;
+      nameEl.style.color = 'var(--text)';
+      playBtn.style.display = 'inline-flex';
+      clrBtn.style.display = 'inline-flex';
+    } else {
+      nameEl.textContent = 'Mendukung MP3, M4A, AAC, WAV, FLAC, AIFF, CAF dari Files/iCloud.';
+      nameEl.style.color = 'var(--muted)';
+      playBtn.style.display = 'none';
+      clrBtn.style.display = 'none';
+    }
+    saveDraft();
+    return;
+  }
+  wrap.style.display = 'none';
+  sendNative('stopAudioPreview');
+  if (mood === 'none') {
+    aud.pause(); aud.removeAttribute('src'); aud.style.display = 'none';
+  } else {
+    aud.src = `sounds/repostium_${mood}.m4a`;
+    aud.volume = Math.min(1.0, (parseInt(document.getElementById('bgmVolIn').value, 10) || 22) / 100.0);
+    aud.style.display = 'block';
+  }
+  saveDraft();
+}
+
+function onBgmVolChange() {
+  const v = parseInt(document.getElementById('bgmVolIn').value, 10) || 22;
+  document.getElementById('bgmVolVal').textContent = v;
+  document.getElementById('bgmPreview').volume = Math.min(1.0, v / 100.0);
+  if (customAudioPlaying) {
+    sendNative('setAudioPreviewVolume', { vol: Math.min(1.0, v / 100.0) });
+  }
+  saveDraft();
+}
+
+function startGpuRender() {
+  const validCards = cards.filter(c => c.text.trim()).map(c => ({ text: c.text.trim().toUpperCase(), dur: parseFloat(c.dur) || 5.0 }));
+  if (!validCards.length) return alert('Isi minimal 1 kartu teks.');
+  const bgmMood = document.getElementById('bgmMoodIn').value || 'none';
+  if (bgmMood === 'custom' && (!customBgm || !customBgm.path)) {
+    return alert('Pilih file audio custom terlebih dahulu atau ubah pilihan backsound.');
+  }
+  if (!clips.length && bahan.length) autoFillClips('highlights');
+  if (!clips.length) return alert('Pilih minimal 1 video/foto dari iPhone.');
+
+  const payload = {
+    slug: document.getElementById('slugIn').value.trim() || 'berita_repostium',
+    source: document.getElementById('sourceIn').value.trim() || 'sc/',
+    bgmMood,
+    bgmVolume: (parseInt(document.getElementById('bgmVolIn').value, 10) || 22) / 100.0,
+    bgmPath: (bgmMood === 'custom' && customBgm) ? customBgm.path : '',
+    boxX,
+    boxY,
+    boxScale,
+    cards: validCards,
+    clips,
+    youtubeTitle: (document.getElementById('ytTitleIn').value.trim() || validCards[0].text).slice(0, 70),
+    hashtags: document.getElementById('tagsIn').value.trim(),
+    pinnedComment: document.getElementById('pinIn').value.trim(),
+  };
+
+  document.getElementById('renderBtn').disabled = true;
+  document.getElementById('cancelBtn').style.display = 'inline-flex';
+  document.getElementById('resultCard').style.display = 'none';
+  document.getElementById('progBar').style.width = '0%';
+  document.getElementById('pctPill').textContent = '0%';
+  document.getElementById('logBox').textContent = 'Memulai Metal GPU + VideoToolbox...';
+  sendNative('startGpuRender', { payload });
+}
+
+window.onNativeRenderLog = function(msg) {
+  const box = document.getElementById('logBox');
+  box.textContent += '\n' + msg;
+  box.scrollTop = box.scrollHeight;
+};
+
+window.onNativeRenderProgress = function(pct) {
+  document.getElementById('progBar').style.width = pct + '%';
+  document.getElementById('pctPill').textContent = pct + '%';
+};
+
+window.onNativeRenderSuccess = function(res) {
+  document.getElementById('renderBtn').disabled = false;
+  document.getElementById('cancelBtn').style.display = 'none';
+  document.getElementById('progBar').style.width = '100%';
+  document.getElementById('pctPill').textContent = '100%';
+  document.getElementById('savedPathPill').textContent = `${res.savedPath} (${res.duration}s)`;
+  document.getElementById('resSocial').value = res.socialPost || '';
+  document.getElementById('resMeta').value = res.metaText || '';
+  document.getElementById('resultCard').style.display = 'block';
+  document.getElementById('resultCard').scrollIntoView({ behavior: 'smooth' });
+};
+
+window.onNativeRenderError = function(err) {
+  document.getElementById('renderBtn').disabled = false;
+  document.getElementById('cancelBtn').style.display = 'none';
+  window.onNativeRenderLog('ERROR: ' + err);
+  alert('Gagal render GPU: ' + err);
+};
+
+window.onNativeRenderCanceled = function() {
+  document.getElementById('renderBtn').disabled = false;
+  document.getElementById('cancelBtn').style.display = 'none';
+  document.getElementById('progBar').style.width = '0%';
+  document.getElementById('pctPill').textContent = '0%';
+  window.onNativeRenderLog('Render GPU dibatalkan oleh pengguna.');
+};
+
+function copySocial() {
+  const el = document.getElementById('resSocial');
+  el.select();
+  navigator.clipboard?.writeText(el.value).catch(() => document.execCommand('copy'));
+  alert('Caption ≤ 500 karakter disalin!');
+}
+
+function saveDraft() {
+  try {
+    localStorage.setItem('repostium_ios_draft_v1', JSON.stringify({
+      rawScript: document.getElementById('rawScriptIn').value,
+      source: document.getElementById('sourceIn').value,
+      slug: document.getElementById('slugIn').value,
+      ytTitle: document.getElementById('ytTitleIn').value,
+      tags: document.getElementById('tagsIn').value,
+      pin: document.getElementById('pinIn').value,
+      bgmMood: document.getElementById('bgmMoodIn').value === 'custom' ? 'none' : document.getElementById('bgmMoodIn').value,
+      bgmVol: document.getElementById('bgmVolIn').value,
+      targetDur: document.getElementById('targetDurIn').value,
+      boxX,
+      boxY,
+      boxScale,
+      cards,
+    }));
+  } catch (e) {}
+}
+
+function restoreDraft() {
+  try {
+    const raw = localStorage.getItem('repostium_ios_draft_v1');
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    if (d.rawScript !== undefined) document.getElementById('rawScriptIn').value = d.rawScript;
+    if (d.source) document.getElementById('sourceIn').value = d.source;
+    if (d.slug) document.getElementById('slugIn').value = d.slug;
+    if (d.ytTitle !== undefined) document.getElementById('ytTitleIn').value = d.ytTitle;
+    if (d.tags) document.getElementById('tagsIn').value = d.tags;
+    if (d.pin) document.getElementById('pinIn').value = d.pin;
+    if (d.targetDur) document.getElementById('targetDurIn').value = d.targetDur;
+    if (typeof d.boxX === 'number') boxX = d.boxX;
+    if (typeof d.boxY === 'number') boxY = d.boxY;
+    if (typeof d.boxScale === 'number') boxScale = d.boxScale;
+    if (Array.isArray(d.cards) && d.cards.length) cards = d.cards;
+    if (d.bgmVol) document.getElementById('bgmVolIn').value = d.bgmVol;
+    if (d.bgmMood && d.bgmMood !== 'custom') document.getElementById('bgmMoodIn').value = d.bgmMood;
+    onBgmVolChange();
+    onBgmChange();
+  } catch (e) {}
+}
+
+['rawScriptIn','sourceIn','slugIn','ytTitleIn','tagsIn','pinIn'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('input', saveDraft);
+});
+
+restoreDraft();
+applyBoxPosition();
+renderCardsEditor();
+checkMetaLive();
+</script>
+</body>
+</html>
