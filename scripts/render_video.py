@@ -6,7 +6,9 @@ above the slim yellow footer, with keyframed visual censoring and single-pass H.
 Works natively on desktop (OpenCV/Pillow) AND Termux/Android (FFmpeg + Pillow + NumPy).
 """
 import argparse
+from functools import lru_cache
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -36,6 +38,97 @@ _yy = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None]
 _top_v = np.clip(_yy / 0.14, 0.0, 1.0) * 0.30 + 0.70
 _bot_v = np.clip((1.0 - _yy) / 0.28, 0.0, 1.0) * 0.35 + 0.65
 VIGNETTE = np.minimum(_top_v, _bot_v)[:, :, None]
+
+
+@lru_cache(maxsize=1)
+def _available_ffmpeg_encoders() -> set[str]:
+    try:
+        out = subprocess.check_output(
+            ["ffmpeg", "-hide_banner", "-encoders"],
+            stderr=subprocess.STDOUT,
+            timeout=5,
+        ).decode("utf-8", errors="replace")
+        names = set()
+        for line in out.splitlines():
+            parts = line.strip().split()
+            if len(parts) >= 2 and len(parts[0]) == 6 and parts[0].startswith("V"):
+                names.add(parts[1])
+        return names
+    except Exception:
+        return set()
+
+
+def _probe_rawvideo_encoder(enc_args: list[str]) -> bool:
+    """Verify hardware encoder opens and encodes 2 rawvideo 128x128 rgb24 frames cleanly."""
+    try:
+        blank_frames = b"\x00" * (128 * 128 * 3) * 2
+        proc = subprocess.run(
+            [
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-f", "rawvideo", "-vcodec", "rawvideo",
+                "-s", "128x128", "-pix_fmt", "rgb24", "-r", "30",
+                "-i", "-",
+                *enc_args,
+                "-f", "null", "-",
+            ],
+            input=blank_frames,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=6,
+        )
+        return proc.returncode == 0
+    except Exception:
+        return False
+
+
+@lru_cache(maxsize=1)
+def select_video_encoder_args() -> tuple[str, list[str]]:
+    """Auto-detect fastest hardware H.264 GPU encoder (NVIDIA/AMD/Intel/Apple), falling back to libx264."""
+    x264_preset = "veryfast" if is_termux() else "fast"
+    cpu_args = [
+        "-c:v", "libx264", "-profile:v", "high", "-level", "4.1",
+        "-preset", x264_preset, "-crf", "19", "-pix_fmt", "yuv420p",
+    ]
+
+    forced = os.environ.get("REPOSTIUM_VIDEO_ENCODER", "").strip().lower()
+    if forced == "libx264" or is_termux():
+        return f"libx264 ({x264_preset} CPU)", cpu_args
+
+    avail = _available_ffmpeg_encoders()
+    candidates: list[tuple[str, str, list[str]]] = []
+
+    if sys.platform == "darwin":
+        candidates.append((
+            "h264_videotoolbox",
+            "h264_videotoolbox (Apple GPU)",
+            ["-c:v", "h264_videotoolbox", "-profile:v", "high", "-b:v", "6M", "-pix_fmt", "yuv420p"],
+        ))
+    candidates.extend([
+        (
+            "h264_nvenc",
+            "h264_nvenc (NVIDIA GPU)",
+            ["-c:v", "h264_nvenc", "-preset", "p4", "-rc", "vbr", "-cq", "20", "-b:v", "0", "-profile:v", "high", "-pix_fmt", "yuv420p"],
+        ),
+        (
+            "h264_amf",
+            "h264_amf (AMD GPU)",
+            ["-c:v", "h264_amf", "-quality", "balanced", "-rc", "cqp", "-qp_i", "20", "-qp_p", "20", "-profile:v", "high", "-pix_fmt", "yuv420p"],
+        ),
+        (
+            "h264_qsv",
+            "h264_qsv (Intel QuickSync GPU)",
+            ["-c:v", "h264_qsv", "-preset", "medium", "-global_quality", "20", "-pix_fmt", "nv12"],
+        ),
+    ])
+
+    if forced:
+        candidates.sort(key=lambda item: 0 if item[0] == forced else 1)
+
+    for codec_name, label, args in candidates:
+        if codec_name in avail and _probe_rawvideo_encoder(args):
+            return label, args
+
+    return f"libx264 ({x264_preset} CPU)", cpu_args
 
 
 def _has_audio_stream(path: Path) -> bool:
@@ -421,7 +514,8 @@ def render_project_video(
     blank_arr = np.asarray(blank_text_crop, dtype=np.float32)
     blank_rgb, blank_alpha = blank_arr[:, :, :3], blank_arr[:, :, 3:4] / 255.0
 
-    x264_preset = "veryfast" if is_termux() else "fast"
+    enc_label, enc_args = select_video_encoder_args()
+    print(f"Video Encoder: {enc_label}", flush=True)
     xfade_frames = int(round(XFADE * FPS))
 
     cmd_final = [
@@ -431,8 +525,7 @@ def render_project_video(
         "-i", "-",
         "-i", str(audio_m4a),
         "-map", "0:v", "-map", "1:a",
-        "-c:v", "libx264", "-profile:v", "high", "-level", "4.1",
-        "-preset", x264_preset, "-crf", "19", "-pix_fmt", "yuv420p",
+        *enc_args,
         "-c:a", "copy",
         "-movflags", "+faststart",
         "-shortest",
