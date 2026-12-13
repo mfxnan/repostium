@@ -50,6 +50,7 @@ jobs:
           test -f "$APP_PATH/studio.html"
           test -f "$APP_PATH/fonts/PlusJakartaSans-ExtraBold.ttf"
           test -f "$APP_PATH/sounds/repostium_berita.m4a"
+          test -f "$APP_PATH/Assets.car"
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           zip -qry RepostiumStudio-iOS.ipa Payload
