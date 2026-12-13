@@ -7,7 +7,7 @@ Saat pengguna menaruh **video/foto/audio mentah di folder `bahan/`** beserta **k
 ## Konsep Format Utama (WAJIB DIPATUHI)
 1. **TANPA Voiceover — Audio Asli Video Bawaan Utuh (+ Opsional Backsound Identitas Repostium):**
    - **Jangan** buat TTS/voiceover. Pertahankan suara lapangan asli dari klip video bawaan (`1.0x`, disambung halus dengan `acrossfade` + `loudnorm`).
-   - Opsional: aktifkan `"bgm": {"mood": "<berita|kriminal|sedih|bahagia|lucu|none>", "volume": 0.22}` di `project.json` untuk memadukan track identitas Repostium bebas hak cipta (`assets/sounds/repostium_<mood>.m4a`, disintesis via `scripts/generate_bgm.py`) secara halus di bawah audio asli.
+   - Opsional: aktifkan `"bgm": {"mood": "<berita|kriminal|sedih|bahagia|lucu|custom|none>", "volume": 0.22, "src": ""}` di `project.json` untuk memadukan track identitas Repostium bebas hak cipta (`assets/sounds/repostium_<mood>.m4a`) atau file audio custom apa saja (`.mp3`, `.wav`, `.m4a`, `.aac`, `.ogg`, `.opus`, `.flac`, `.amr`, dll.) via `src` secara halus di bawah audio asli.
    - Hanya gunakan `mute_audio: true` pada klip tertentu jika ada kata kasar/melanggar Meta.
 2. **WAJIB Gunakan 1 Template Gabungan PNG Asli (JANGAN Buat Ulang Kotak/Footer):**
    - Gunakan langsung file PNG gabungan resmi **`assets/repostium_textbox.png`** (sudah menyatukan kotak kuning ornamen, tab gelap kosong, 3 slash, dan footer `@repostium.id` dalam 1 file — lihat contoh di `assets/contoh_penggunaan.png`), lalu **hanya isi teks di atasnya** lewat `assets/render_judul.py` — **jangan membuat ulang kotak, tab, maupun footer dari nol**.

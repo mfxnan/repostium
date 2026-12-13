@@ -137,12 +137,13 @@ def resolve_bgm_source(bgm_mood: str = "none", bgm_src: str = "", base_dir: Path
     """Resolve Repostium mood backsound or custom audio file path."""
     if bgm_src:
         p = Path(bgm_src)
-        if not p.is_absolute():
-            p = (base_dir / p).resolve()
-        if p.exists():
-            return p
+        candidates = [p] if p.is_absolute() else [(base_dir / p).resolve(), (REPO_ROOT / p).resolve()]
+        for cand in candidates:
+            if cand.exists() and cand.is_file():
+                return cand
+        print(f"Warning: file audio custom tidak ditemukan: {bgm_src}", flush=True)
     mood = (bgm_mood or "none").strip().lower()
-    if not mood or mood == "none":
+    if not mood or mood in ("none", "custom"):
         return None
     preset = REPO_ROOT / "assets" / "sounds" / f"repostium_{mood}.m4a"
     if preset.exists():
@@ -158,20 +159,21 @@ def resolve_bgm_source(bgm_mood: str = "none", bgm_src: str = "", base_dir: Path
 
 
 def mix_original_with_bgm(orig_m4a: Path, bgm_path: Path, out_m4a: Path, orig_dur: float, bgm_volume: float = 0.22) -> float:
-    """Blend subtle Repostium mood backsound beneath original clip audio without drowning field sound."""
+    """Blend subtle Repostium mood or custom audio backsound beneath original clip audio."""
     vol = max(0.02, min(1.0, float(bgm_volume)))
     fade_st = max(0.2, orig_dur - 0.80)
     fc = (
         f"[0:a]aformat=sample_rates=48000:channel_layouts=stereo[orig];"
         f"[1:a]aformat=sample_rates=48000:channel_layouts=stereo,"
-        f"aloop=loop=-1:size=3200000,atrim=0:{orig_dur:.3f},asetpts=PTS-STARTPTS,"
+        f"atrim=0:{orig_dur:.3f},asetpts=PTS-STARTPTS,"
         f"afade=t=in:st=0:d=0.30,afade=t=out:st={fade_st:.2f}:d=0.80,"
         f"volume={vol:.3f}[bgm];"
         f"[orig][bgm]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,"
         f"alimiter=limit=0.92:attack=5:release=60[aout]"
     )
     subprocess.run([
-        "ffmpeg", "-y", "-i", str(orig_m4a), "-i", str(bgm_path),
+        "ffmpeg", "-y", "-i", str(orig_m4a),
+        "-vn", "-stream_loop", "-1", "-i", str(bgm_path),
         "-filter_complex", fc, "-map", "[aout]",
         "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", str(out_m4a),
     ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

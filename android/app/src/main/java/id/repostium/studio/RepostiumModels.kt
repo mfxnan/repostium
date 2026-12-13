@@ -24,6 +24,7 @@ data class RenderRequest(
     val source: String,
     val bgmMood: String,
     val bgmVolume: Float,
+    val bgmUri: String = "",
     val boxX: Float = 0f,
     val boxY: Float = 0.864583f,
     val boxScale: Float = 1.0f,

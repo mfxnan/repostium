@@ -5,12 +5,12 @@ Pipeline & studio **interaktif** untuk produksi video berita vertikal (`1080×19
 ## Format Visual & Audio Resmi
 - **1 Template Gabungan Asli Tanpa Buat Ulang:**
   - Memakai langsung file PNG gabungan resmi **`assets/repostium_textbox.png`** (textbox kuning ornamen + tab sumber gelap kosong + footer `@repostium.id` sudah jadi 1 file; acuan visual di `assets/contoh_penggunaan.png`), lalu hanya diisi teks sumber & keterangannya via `assets/render_judul.py`.
-- **Audio Asli Utuh + Backsound Identitas Repostium (Opsional):** Tidak menggunakan voiceover/TTS — suara lapangan asli dari klip video dipertahankan natural (`1.0x`, `acrossfade`, `loudnorm`, `afade`), dan bisa dipadukan secara halus dengan 5 **backsound identitas bebas hak cipta** di `assets/sounds/` (**Berita**, **Kriminal**, **Sedih**, **Bahagia**, **Lucu**) hasil sintesis lokal `scripts/generate_bgm.py`.
+- **Audio Asli Utuh + Backsound Identitas / Custom Audio (Opsional):** Tidak menggunakan voiceover/TTS — suara lapangan asli dari klip video dipertahankan natural (`1.0x`, `acrossfade`, `loudnorm`, `afade`), dan bisa dipadukan secara halus dengan 5 **backsound identitas bebas hak cipta** di `assets/sounds/` (**Berita**, **Kriminal**, **Sedih**, **Bahagia**, **Lucu**) atau **file audio custom apa saja** (MP3, WAV, M4A, AAC, OGG, OPUS, FLAC, AMR, WMA, dll.).
 - **Teks Rata Tengah Berganti-Ganti & Input Timestamp (`00–05 DETIK`):**
   - **Tab label gelap di kiri atas** menampilkan sumber format **`SC/<akun>`** (otomatis terdeteksi dari naskah via `scripts/parse_script.py`, contoh: `SC/srirahmaw`, `SC/kosmetikfanny88`, `SC/warga`).
   - **5 detik pertama (`00–05 DETIK`):** Judul berita utama (terkunci 5 detik).
   - **Selanjutnya (`05–10 DETIK`, `10–15 DETIK`, dst.):** Teks keterangan ALL-CAPS rata tengah berganti halus tanpa tumpukan/bayangan, otomatis menyesuaikan durasi sisa video (`≤ 1 menit`).
-- **Sensor Aman Meta:** Potong cuplikan grafis, sensor blur/mosaic keyframed untuk sosok sensitif/plat nomor/wajah dekat, dan pengecekan otomatis kata sensitif Meta.
+- **Sensor & Diksi Aman Meta:** Potong cuplikan grafis, sensor otomatis bila diperlukan, dan pengecekan kata sensitif Meta.
 
 ## Konsep Folder Utama
 - **`bahan/`** — Tempat menaruh video/foto mentah. **Otomatis dihapus isinya** setelah video selesai dibuat.
@@ -21,12 +21,12 @@ Pipeline & studio **interaktif** untuk produksi video berita vertikal (`1080×19
 
 ---
 
-## 3 Mode Interaktif (Desktop & Termux Android)
+## 3 Mode Interaktif (Desktop, Termux Android & APK GPU)
 
 ### Mode 1A — Desktop App Ringan untuk Windows (Tanpa Web Server, ~35–50 MB RAM)
 - Klik dua kali **`start_desktop.bat`** (atau jalankan `python studio_desktop.py`) — langsung membuka jendela aplikasi desktop mandiri, tanpa browser & tanpa port/HTTP.
 - Ingin dijadikan file **`.exe`**? Klik dua kali **`build_exe_windows.bat`** → menghasilkan **`RepostiumStudio.exe`** di folder utama.
-- Panel **Sensor & Potong Manual** tersembunyi rapi secara default (klik **`🎛 Tampilkan Sensor & Potong Manual`** bila perlu), label sumber default **`sc/`** (huruf kecil) dengan tombol **`🔍 Deteksi`** terpisah.
+- Dilengkapi panel **Posisi & Ukuran Textbox (9:16)** (seret langsung atau preset `Atas` / `Tengah` / `Bawah`), label sumber default **`sc/`** dengan tombol **`🔍 Deteksi`** terpisah, serta pemilih **Audio Custom (semua format audio)** + preview `ffplay`.
 
 ### Mode 1B — Interactive Visual Web Studio (Termux Android & Akses HP Lain via WiFi)
 - **Termux / Linux / macOS (jalan di background + tampil live log):**
@@ -39,10 +39,10 @@ Pipeline & studio **interaktif** untuk produksi video berita vertikal (`1080×19
 - Atau jalankan manual di foreground: `python studio_web.py`.
 
 Buka `http://127.0.0.1:8765` di browser perangkat ini, **atau buka alamat WiFi/LAN** (`http://<IP-WiFi-Perangkat>:8765`, otomatis tampil di log startup) dari **HP/laptop lain di WiFi yang sama**:
-- Upload/pilih video dari `bahan/`.
-- **Scrub frame & gambar kotak blur sensor pakai mouse atau jari** langsung di atas pratinjau `9:16`.
+- Upload/pilih video, foto, & audio dari `bahan/` (mendukung `video/*,image/*,audio/*`).
+- **Atur Posisi & Ukuran Textbox (`9:16`) pakai mouse atau jari** langsung di atas frame asli + tombol preset cepat.
 - Edit **Label Sumber** (`SC/<akun>`) dan **Daftar Kartu Teks** (Kartu #1 Judul, Kartu #2..N Keterangan) dengan pratinjau langsung + **Live Meta-Safe Word Scanner**.
-- Pilih **Suasana Backsound Identitas Repostium** (`Berita`, `Kriminal`, `Sedih`, `Bahagia`, `Lucu`, atau `Tanpa Backsound`) + slider volume.
+- Pilih **Suasana Backsound Identitas Repostium** (`Berita`, `Kriminal`, `Sedih`, `Bahagia`, `Lucu`, `Audio Custom` upload/bahan, atau `Tanpa Backsound`) + slider volume & pemutar preview.
 - Render 1-klik ke `hasil/` + pemutar video + pratinjau QC + tombol 1-klik **Bersihkan `bahan/` & `tmp/`**.
 
 ### Mode 2 — Interactive Terminal Studio (CLI Wizard)

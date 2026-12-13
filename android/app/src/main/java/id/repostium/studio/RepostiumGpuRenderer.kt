@@ -37,11 +37,15 @@ import kotlin.math.min
 @UnstableApi
 private class VolumeScaleAudioProcessor(private val gain: Float) : BaseAudioProcessor() {
 
+    private var encoding: Int = C.ENCODING_PCM_16BIT
+
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        return if (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT) {
-            inputAudioFormat
-        } else {
-            AudioProcessor.AudioFormat.NOT_SET
+        return when (inputAudioFormat.encoding) {
+            C.ENCODING_PCM_16BIT, C.ENCODING_PCM_FLOAT -> {
+                encoding = inputAudioFormat.encoding
+                inputAudioFormat
+            }
+            else -> AudioProcessor.AudioFormat.NOT_SET
         }
     }
 
@@ -49,10 +53,17 @@ private class VolumeScaleAudioProcessor(private val gain: Float) : BaseAudioProc
         val remaining = inputBuffer.remaining()
         if (remaining == 0) return
         val out = replaceOutputBuffer(remaining)
-        while (inputBuffer.hasRemaining()) {
-            val s = inputBuffer.short.toFloat() * gain
-            val clamped = s.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
-            out.putShort(clamped)
+        if (encoding == C.ENCODING_PCM_FLOAT) {
+            while (inputBuffer.remaining() >= 4) {
+                val s = (inputBuffer.float * gain).coerceIn(-1.0f, 1.0f)
+                out.putFloat(s)
+            }
+        } else {
+            while (inputBuffer.remaining() >= 2) {
+                val s = inputBuffer.short.toFloat() * gain
+                val clamped = s.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+                out.putShort(clamped)
+            }
         }
         out.flip()
     }
@@ -184,22 +195,34 @@ class RepostiumGpuRenderer(private val context: Context) {
 
         // Optional BGM sequence looping seamlessly under original clip audio
         val mood = req.bgmMood.trim().lowercase()
-        if (mood.isNotEmpty() && mood != "none" && req.bgmVolume > 0.005f) {
-            val assetRel = "sounds/repostium_${mood}.m4a"
-            val hasBgm = runCatching {
-                context.assets.open(assetRel).close()
-                true
-            }.getOrDefault(false)
-            if (hasBgm) {
-                val bgmUri = Uri.parse("asset:///$assetRel")
+        val customUriStr = req.bgmUri.trim()
+        if (req.bgmVolume > 0.005f) {
+            val bgmUri: Uri? = when {
+                mood == "custom" && customUriStr.isNotEmpty() -> Uri.parse(customUriStr)
+                mood.isNotEmpty() && mood != "none" && mood != "custom" -> {
+                    val assetRel = "sounds/repostium_${mood}.m4a"
+                    val hasBgm = runCatching {
+                        context.assets.open(assetRel).close()
+                        true
+                    }.getOrDefault(false)
+                    if (hasBgm) {
+                        Uri.parse("asset:///$assetRel")
+                    } else {
+                        onLog("Peringatan: asset backsound $assetRel tidak ditemukan, lanjut tanpa BGM.")
+                        null
+                    }
+                }
+                else -> null
+            }
+            if (bgmUri != null) {
                 val bgmItem = MediaItem.Builder().setUri(bgmUri).build()
                 val vol = min(1.0f, max(0.02f, req.bgmVolume))
                 val bgmEdited = EditedMediaItem.Builder(bgmItem)
+                    .setRemoveVideo(true)
                     .setEffects(Effects(listOf<AudioProcessor>(VolumeScaleAudioProcessor(vol)), emptyList()))
                     .build()
                 sequences.add(EditedMediaItemSequence(listOf(bgmEdited), true))
-            } else {
-                onLog("Peringatan: asset backsound $assetRel tidak ditemukan, lanjut tanpa BGM.")
+                onLog("Backsound aktif: ${if (mood == "custom") "Audio Custom" else mood} (${(vol * 100).toInt()}%)")
             }
         }
 

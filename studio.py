@@ -284,10 +284,14 @@ def main():
     print("  3. Sedih    (haru & empatik)")
     print("  4. Bahagia  (positif & hangat)")
     print("  5. Lucu     (ceria & unik)")
-    mood_map = {"0": "none", "1": "berita", "2": "kriminal", "3": "sedih", "4": "bahagia", "5": "lucu"}
+    print("  6. Audio Custom (file audio mp3/wav/m4a/ogg/flac/aac/opus/dll)")
+    mood_map = {"0": "none", "1": "berita", "2": "kriminal", "3": "sedih", "4": "bahagia", "5": "lucu", "6": "custom"}
     m_choice = ask("Pilih nomor suasana backsound", "0")
     bgm_mood = mood_map.get(m_choice.strip(), m_choice.strip().lower() if m_choice.strip().lower() in mood_map.values() else "none")
-    bgm_vol = 0.22 if bgm_mood == "none" else float(ask("Volume backsound (0.10 - 0.45, saran 0.22)", "0.22"))
+    bgm_src = ""
+    if bgm_mood == "custom":
+        bgm_src = ask("Path file audio custom (misal bahan/music.mp3 atau path lengkap)")
+    bgm_vol = 0.22 if (bgm_mood == "none" or (bgm_mood == "custom" and not bgm_src)) else float(ask("Volume backsound (0.10 - 0.45, saran 0.22)", "0.22"))
 
     yt_title = ask("Judul YouTube Shorts (maks 70 karakter)", title.title()[:70])
     hashtags = ask("Hashtag", "#Repostium #RepostiumMedia #BeritaTerkini #KabarDaerah")
@@ -303,7 +307,7 @@ def main():
         "slug": slug,
         "source": source,
         "textbox_template": "repostium_textbox.png",
-        "bgm": {"mood": bgm_mood, "volume": bgm_vol},
+        "bgm": {"mood": bgm_mood, "volume": bgm_vol, "src": bgm_src},
         "censor_notice": notice,
         "cards": cards,
         "clips": clips,

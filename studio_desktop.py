@@ -93,6 +93,7 @@ MOOD_OPTIONS = [
     ("Sedih (Haru & Empatik)", "sedih"),
     ("Bahagia (Positif & Hangat)", "bahagia"),
     ("Lucu (Ceria & Unik)", "lucu"),
+    ("Audio Custom (Semua Format Audio)", "custom"),
 ]
 
 
@@ -142,6 +143,7 @@ class RepostiumDesktopApp:
         self.box_x = 0.0
         self.box_y = 0.864583
         self.box_scale = 1.0
+        self.bgm_src_path = ""
         self.rendering = False
         self.log_queue: queue.Queue = queue.Queue()
         self.preview_photo = None
@@ -213,6 +215,7 @@ class RepostiumDesktopApp:
         self.bahan_lb = tk.Listbox(f_bahan, height=5, bg=FIELD, fg=TEXT, selectbackground=YELLOW, selectforeground="#0B0D11", bd=0, highlightthickness=1, highlightbackground=LINE, font=("Segoe UI", 9))
         self.bahan_lb.pack(fill="x")
         self.bahan_lb.bind("<<ListboxSelect>>", self._on_bahan_select)
+        self.bahan_lb.bind("<Double-Button-1>", self._on_bahan_double_click)
 
         f_tl = self._label_frame(col1, "2. Timeline Klip (Audio Asli Utuh)")
         f_tl.pack(fill="both", expand=True)
@@ -293,14 +296,23 @@ class RepostiumDesktopApp:
         f_ren.pack(fill="both", expand=True)
 
         r_bgm = tk.Frame(f_ren, bg=CARD)
-        r_bgm.pack(fill="x", pady=(0, 6))
+        r_bgm.pack(fill="x", pady=(0, 4))
         tk.Label(r_bgm, text="Backsound:", bg=CARD, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
         self.mood_var = tk.StringVar(value=MOOD_OPTIONS[0][0])
-        ttk.Combobox(r_bgm, textvariable=self.mood_var, values=[x[0] for x in MOOD_OPTIONS], state="readonly", width=28).pack(side="left", padx=4)
+        self.mood_cb = ttk.Combobox(r_bgm, textvariable=self.mood_var, values=[x[0] for x in MOOD_OPTIONS], state="readonly", width=28)
+        self.mood_cb.pack(side="left", padx=4)
+        self.mood_cb.bind("<<ComboboxSelected>>", lambda _e: self._on_mood_change())
         self.bgm_vol_var = tk.IntVar(value=22)
         tk.Label(r_bgm, text="Vol%:", bg=CARD, fg=MUTED, font=("Segoe UI", 8)).pack(side="left", padx=(6, 2))
         tk.Scale(r_bgm, from_=8, to=45, orient="horizontal", variable=self.bgm_vol_var, bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, length=90, showvalue=True).pack(side="left")
         self._btn(r_bgm, "▶ Tes/Stop", self.toggle_test_bgm).pack(side="right")
+
+        r_bgm_c = tk.Frame(f_ren, bg=CARD)
+        r_bgm_c.pack(fill="x", pady=(0, 6))
+        self._btn(r_bgm_c, "🎵 Pilih Audio Custom...", self.pick_custom_bgm, bg="#1C2230").pack(side="left")
+        self.bgm_custom_var = tk.StringVar(value="Belum ada audio custom (klik Pilih Audio atau klik 2x file [AUD])")
+        tk.Label(r_bgm_c, textvariable=self.bgm_custom_var, bg=CARD, fg=MUTED, font=("Segoe UI", 8), anchor="w").pack(side="left", fill="x", expand=True, padx=6)
+        self._btn(r_bgm_c, "✕", self.clear_custom_bgm, bg="#3B1A1E", fg="#FF8A8E").pack(side="right")
 
         r_meta = tk.Frame(f_ren, bg=CARD)
         r_meta.pack(fill="x", pady=(0, 6))
@@ -436,8 +448,11 @@ class RepostiumDesktopApp:
 
     def pick_pc_files(self):
         paths = filedialog.askopenfilenames(
-            title="Pilih Video / Foto Mentah",
-            filetypes=[("Media Files", "*.mp4 *.mov *.mkv *.avi *.webm *.jpg *.jpeg *.png *.webp"), ("All Files", "*.*")],
+            title="Pilih Video / Foto / Audio Mentah",
+            filetypes=[
+                ("Media & Audio", "*.mp4 *.mov *.mkv *.avi *.webm *.jpg *.jpeg *.png *.webp *.mp3 *.wav *.m4a *.aac *.ogg *.oga *.opus *.flac *.wma *.mka *.amr *.3gp *.aiff"),
+                ("All Files", "*.*"),
+            ],
         )
         if not paths:
             return
@@ -481,6 +496,14 @@ class RepostiumDesktopApp:
         it = self.bahan_items[sel[0]]
         if it["type"] != "audio":
             self._select_media(it)
+
+    def _on_bahan_double_click(self, _evt=None):
+        sel = self.bahan_lb.curselection()
+        if not sel:
+            return
+        it = self.bahan_items[sel[0]]
+        if it["type"] == "audio":
+            self._set_custom_bgm_path(it["path"], it["name"], it["dur"])
 
     def _select_media(self, it: dict):
         self.active_media = it
@@ -718,6 +741,49 @@ class RepostiumDesktopApp:
         self.refresh_cards_list()
         self.check_meta_live()
 
+    def _on_mood_change(self):
+        mood = dict(MOOD_OPTIONS).get(self.mood_var.get(), "none")
+        if mood == "custom" and not self.bgm_src_path:
+            self.pick_custom_bgm()
+
+    def _set_custom_bgm_path(self, path_str: str, label_name: str = "", dur: float | None = None):
+        self.bgm_src_path = str(path_str)
+        disp = label_name or Path(path_str).name
+        if dur and dur > 0:
+            self.bgm_custom_var.set(f"🎵 {disp[:34]} ({dur:.1f}s)")
+        else:
+            self.bgm_custom_var.set(f"🎵 {disp[:38]}")
+        for label, code in MOOD_OPTIONS:
+            if code == "custom":
+                self.mood_var.set(label)
+                break
+
+    def pick_custom_bgm(self):
+        p = filedialog.askopenfilename(
+            title="Pilih File Audio Backsound Custom (Semua Format Audio)",
+            filetypes=[
+                ("Semua File Audio", "*.mp3 *.wav *.m4a *.aac *.ogg *.oga *.opus *.flac *.wma *.mka *.amr *.3gp *.3gpp *.aiff *.aif *.alac *.mp2 *.ac3 *.caf"),
+                ("Video / Ekstrak Audio", "*.mp4 *.webm *.mkv *.mov"),
+                ("Semua File", "*.*"),
+            ],
+        )
+        if not p:
+            return
+        fp = Path(p)
+        dur = None
+        try:
+            info = ffprobe_info(fp)
+            dur = round(float(info.get("format", {}).get("duration", 0)), 2)
+        except Exception:
+            pass
+        self._set_custom_bgm_path(str(fp), fp.name, dur)
+
+    def clear_custom_bgm(self):
+        self.bgm_src_path = ""
+        self.bgm_custom_var.set("Belum ada audio custom (klik Pilih Audio atau klik 2x file [AUD])")
+        if dict(MOOD_OPTIONS).get(self.mood_var.get()) == "custom":
+            self.mood_var.set(MOOD_OPTIONS[0][0])
+
     def toggle_test_bgm(self):
         if self.audio_proc and self.audio_proc.poll() is None:
             self.audio_proc.terminate()
@@ -725,16 +791,21 @@ class RepostiumDesktopApp:
             return
         mood = dict(MOOD_OPTIONS).get(self.mood_var.get(), "none")
         if mood == "none":
-            return messagebox.showinfo("Info", "Pilih suasana backsound terlebih dahulu.")
-        snd = REPO_ROOT / "assets" / "sounds" / f"repostium_{mood}.m4a"
-        if not snd.exists():
-            snd = _BUNDLE_ROOT / "assets" / "sounds" / f"repostium_{mood}.m4a"
-        if not snd.exists():
-            return messagebox.showwarning("File Hilang", f"Sound {snd.name} tidak ditemukan.")
+            return messagebox.showinfo("Info", "Pilih suasana backsound atau Audio Custom terlebih dahulu.")
+        if mood == "custom":
+            if not self.bgm_src_path or not Path(self.bgm_src_path).exists():
+                return messagebox.showinfo("Info", "Pilih file audio custom terlebih dahulu.")
+            snd = Path(self.bgm_src_path)
+        else:
+            snd = REPO_ROOT / "assets" / "sounds" / f"repostium_{mood}.m4a"
+            if not snd.exists():
+                snd = _BUNDLE_ROOT / "assets" / "sounds" / f"repostium_{mood}.m4a"
+            if not snd.exists():
+                return messagebox.showwarning("File Hilang", f"Sound {snd.name} tidak ditemukan.")
         vol = max(10, min(100, int(self.bgm_vol_var.get())))
         ffplay = shutil.which("ffplay")
         if ffplay:
-            self.audio_proc = subprocess.Popen([ffplay, "-nodisp", "-autoexit", "-volume", str(vol), str(snd)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.audio_proc = subprocess.Popen([ffplay, "-vn", "-nodisp", "-autoexit", "-volume", str(vol), str(snd)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         else:
             self._open_path(snd)
 
@@ -744,6 +815,9 @@ class RepostiumDesktopApp:
         valid_cards = [{"text": c["text"].strip().upper(), "dur": float(c.get("dur") or 5.0)} for c in self.cards if c["text"].strip()]
         if not valid_cards:
             return messagebox.showwarning("Validasi", "Isi minimal 1 kartu teks.")
+        mood = dict(MOOD_OPTIONS).get(self.mood_var.get(), "none")
+        if mood == "custom" and (not self.bgm_src_path or not Path(self.bgm_src_path).exists()):
+            return messagebox.showwarning("Validasi Backsound", "Mode Audio Custom dipilih, silakan pilih file audio terlebih dahulu.")
         if not self.clips:
             self.auto_fill_clips("highlights")
         if not self.clips:
@@ -755,7 +829,6 @@ class RepostiumDesktopApp:
                 return
 
         slug = _slugify(self.slug_var.get().strip())
-        mood = dict(MOOD_OPTIONS).get(self.mood_var.get(), "none")
         vol = round(float(self.bgm_vol_var.get()) / 100.0, 2)
         tags = self.tags_var.get().strip() or "#Repostium #RepostiumMedia"
         cap = _compact_social_post("\n\n".join(c["text"] for c in valid_cards), tags, limit=500)
@@ -764,7 +837,7 @@ class RepostiumDesktopApp:
             "slug": slug,
             "source": self.source_var.get().strip() or "sc/",
             "textbox_template": "repostium_textbox.png",
-            "bgm": {"mood": mood, "volume": vol},
+            "bgm": {"mood": mood, "volume": vol, "src": self.bgm_src_path if mood == "custom" else ""},
             "box_x": round(float(self.box_x), 4),
             "box_y": round(float(self.box_y), 6),
             "box_scale": round(float(self.box_scale), 3),

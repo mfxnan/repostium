@@ -19,7 +19,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from media_backend import probe_video_meta, save_contact_sheet
 
 VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v"}
-AUDIO_EXTS = {".m4a", ".mp3", ".wav", ".ogg", ".aac", ".opus"}
+AUDIO_EXTS = {
+    ".m4a", ".mp3", ".wav", ".ogg", ".oga", ".aac", ".opus", ".flac",
+    ".wma", ".mka", ".amr", ".3gp", ".3gpp", ".aiff", ".aif", ".aifc",
+    ".alac", ".mp2", ".mp1", ".ac3", ".eac3", ".dts", ".caf", ".wv",
+    ".ape", ".tta", ".spx", ".au", ".snd", ".mid", ".midi", ".ra", ".rm",
+    ".weba",
+}
 
 
 def ffprobe_info(path: Path) -> dict:

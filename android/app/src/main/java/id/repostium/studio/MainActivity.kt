@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -45,6 +46,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var gpuRenderer: RepostiumGpuRenderer
     private var lastRenderedFile: File? = null
     private var lastGalleryUri: Uri? = null
+    private var bgmPreviewPlayer: MediaPlayer? = null
+    private var bgmPreviewPlayingUri: String? = null
 
     private fun handlePickedUris(uris: List<Uri>?) {
         if (uris.isNullOrEmpty()) return
@@ -67,6 +70,23 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun handlePickedAudioUri(uri: Uri?) {
+        if (uri == null) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            val info = probeMediaUri(uri) ?: return@launch
+            val payload = info.toString()
+            runOnUiThread {
+                webView.evaluateJavascript("window.onNativeAudioPicked($payload);", null)
+            }
+        }
+    }
+
     private val pickGalleryLauncher = registerForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(20)
     ) { uris ->
@@ -77,6 +97,12 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
         handlePickedUris(uris)
+    }
+
+    private val pickAudioLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        handlePickedAudioUri(uri)
     }
 
     private val mediaPermLauncher = registerForActivityResult(
@@ -131,6 +157,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        runCatching {
+            bgmPreviewPlayer?.release()
+            bgmPreviewPlayer = null
+        }
         gpuRenderer.cancelCurrent()
         webView.destroy()
         super.onDestroy()
@@ -328,14 +358,24 @@ class MainActivity : AppCompatActivity() {
     private fun probeMediaUri(uri: Uri): JSONObject? {
         val mime = contentResolver.getType(uri) ?: ""
         val name = queryDisplayName(uri) ?: uri.lastPathSegment ?: "media"
+        val lower = name.lowercase(Locale.ROOT)
         val isImg = mime.startsWith("image/") ||
-            name.lowercase(Locale.ROOT).let {
+            lower.let {
                 it.endsWith(".jpg") || it.endsWith(".jpeg") || it.endsWith(".png") || it.endsWith(".webp")
             }
+        val isAudio = !isImg && (mime.startsWith("audio/") || mime == "application/ogg" ||
+            lower.let {
+                it.endsWith(".mp3") || it.endsWith(".wav") || it.endsWith(".m4a") ||
+                    it.endsWith(".aac") || it.endsWith(".ogg") || it.endsWith(".oga") ||
+                    it.endsWith(".opus") || it.endsWith(".flac") || it.endsWith(".wma") ||
+                    it.endsWith(".mka") || it.endsWith(".amr") || it.endsWith(".3gp") ||
+                    it.endsWith(".aiff") || it.endsWith(".aif") || it.endsWith(".alac") ||
+                    it.endsWith(".mp2") || it.endsWith(".ac3") || it.endsWith(".caf")
+            })
         val sizeBytes = queryFileSize(uri)
         val sizeMb = ((sizeBytes / (1024.0 * 1024.0)) * 100.0).toInt() / 100.0
 
-        var durSec = 6.0f
+        var durSec = if (isImg) 6.0f else 0.0f
         if (!isImg) {
             val mmr = MediaMetadataRetriever()
             runCatching {
@@ -352,7 +392,11 @@ class MainActivity : AppCompatActivity() {
             put("name", name)
             put("uri", uri.toString())
             put("mime", mime)
-            put("type", if (isImg) "image" else "video")
+            put("type", when {
+                isImg -> "image"
+                isAudio -> "audio"
+                else -> "video"
+            })
             put("dur", durSec.toDouble())
             put("size_mb", sizeMb)
         }
@@ -370,6 +414,18 @@ class MainActivity : AppCompatActivity() {
             if (c.moveToFirst()) return c.getLong(0)
         }
         return 0L
+    }
+
+    private fun stopBgmPlayerInternal() {
+        runCatching {
+            bgmPreviewPlayer?.stop()
+        }
+        runCatching {
+            bgmPreviewPlayer?.release()
+        }
+        bgmPreviewPlayer = null
+        bgmPreviewPlayingUri = null
+        jsCall("window.onNativeAudioPreviewState", "false")
     }
 
     private fun jsCall(fn: String, jsonPayload: String) {
@@ -393,6 +449,64 @@ class MainActivity : AppCompatActivity() {
         fun pickFiles() {
             runOnUiThread {
                 pickFilesLauncher.launch(arrayOf("video/*", "image/*"))
+            }
+        }
+
+        @JavascriptInterface
+        fun pickAudio() {
+            runOnUiThread {
+                pickAudioLauncher.launch(arrayOf("audio/*", "application/ogg"))
+            }
+        }
+
+        @JavascriptInterface
+        fun toggleAudioPreview(uriStr: String, vol: Float) {
+            runOnUiThread {
+                if (uriStr.isBlank()) {
+                    stopBgmPlayerInternal()
+                    return@runOnUiThread
+                }
+                if (bgmPreviewPlayer != null && bgmPreviewPlayingUri == uriStr) {
+                    stopBgmPlayerInternal()
+                    return@runOnUiThread
+                }
+                stopBgmPlayerInternal()
+                runCatching {
+                    val v = vol.coerceIn(0.02f, 1.0f)
+                    val mp = MediaPlayer().apply {
+                        setDataSource(this@MainActivity, Uri.parse(uriStr))
+                        isLooping = true
+                        setVolume(v, v)
+                        setOnPreparedListener {
+                            it.start()
+                            jsCall("window.onNativeAudioPreviewState", "true")
+                        }
+                        setOnErrorListener { _, _, _ ->
+                            stopBgmPlayerInternal()
+                            true
+                        }
+                        prepareAsync()
+                    }
+                    bgmPreviewPlayer = mp
+                    bgmPreviewPlayingUri = uriStr
+                }.onFailure {
+                    stopBgmPlayerInternal()
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun setAudioPreviewVolume(vol: Float) {
+            runOnUiThread {
+                val v = vol.coerceIn(0.02f, 1.0f)
+                runCatching { bgmPreviewPlayer?.setVolume(v, v) }
+            }
+        }
+
+        @JavascriptInterface
+        fun stopAudioPreview() {
+            runOnUiThread {
+                stopBgmPlayerInternal()
             }
         }
 
@@ -504,6 +618,7 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun startGpuRender(payloadJson: String) {
+            runOnUiThread { stopBgmPlayerInternal() }
             lifecycleScope.launch(Dispatchers.Default) {
                 runCatching {
                     val obj = JSONObject(payloadJson)
@@ -543,6 +658,7 @@ class MainActivity : AppCompatActivity() {
                         source = obj.optString("source", "sc/"),
                         bgmMood = obj.optString("bgmMood", "none"),
                         bgmVolume = obj.optDouble("bgmVolume", 0.22).toFloat(),
+                        bgmUri = obj.optString("bgmUri", ""),
                         boxX = obj.optDouble("boxX", 0.0).toFloat(),
                         boxY = obj.optDouble("boxY", 0.864583).toFloat(),
                         boxScale = obj.optDouble("boxScale", 1.0).toFloat(),

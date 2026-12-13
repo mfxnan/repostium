@@ -29,7 +29,7 @@ import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 from PIL import Image
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -54,6 +54,7 @@ HASIL_DIR = REPO_ROOT / "hasil"
 TMP_DIR = REPO_ROOT / "tmp"
 PROJECTS_DIR = REPO_ROOT / "projects"
 SOUNDS_DIR = REPO_ROOT / "assets" / "sounds"
+BGM_CUSTOM_DIR = REPO_ROOT / ".studio" / "bgm_custom"
 
 JOB_LOCK = threading.Lock()
 JOB_STATE = {
@@ -257,8 +258,8 @@ HTML_UI = r"""<!DOCTYPE html>
     <div class="card">
       <h2>1. Bahan Mentah (bahan/) <button class="btn btn-ghost btn-sm" onclick="loadBahan()">Refresh</button></h2>
       <div class="dropzone" onclick="document.getElementById('fileIn').click()">
-        + Pilih / Upload video &amp; foto ke <b>bahan/</b>
-        <input id="fileIn" type="file" multiple accept="video/*,image/*,audio/*" style="display:none" onchange="uploadFiles(this.files)">
+        + Pilih / Upload video, foto &amp; audio ke <b>bahan/</b>
+        <input id="fileIn" type="file" multiple accept="video/*,image/*,audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.wma,.mka,.amr,.3gp,.aiff" style="display:none" onchange="uploadFiles(this.files)">
       </div>
       <div id="bahanList"><div class="pill">Memuat...</div></div>
     </div>
@@ -330,12 +331,24 @@ HTML_UI = r"""<!DOCTYPE html>
             <option value="sedih">😢 Sedih (Haru &amp; Empatik)</option>
             <option value="bahagia">😊 Bahagia (Positif &amp; Hangat)</option>
             <option value="lucu">😄 Lucu (Ceria &amp; Unik)</option>
+            <option value="custom">🎵 Audio Custom (Upload / Pilih dari bahan/)</option>
           </select>
         </div>
         <div style="flex:1;min-width:120px">
           <label>Volume Backsound (<span id="bgmVolVal">22</span>%)</label>
           <input id="bgmVolIn" type="range" min="8" max="45" step="1" value="22" oninput="onBgmVolChange()">
         </div>
+      </div>
+      <div id="bgmCustomWrap" style="display:none;margin-top:8px;padding:10px;background:#0c0f16;border:1px solid var(--line);border-radius:10px">
+        <div class="row" style="flex-wrap:wrap">
+          <button class="btn btn-yellow btn-sm" onclick="document.getElementById('bgmFileIn').click()">+ Upload File Audio Custom</button>
+          <input id="bgmFileIn" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.wma,.mka,.amr,.3gp,.3gpp,.aiff,.aif,.alac,.mp2,.ac3,.caf" style="display:none" onchange="uploadCustomBgm(this.files)">
+          <select id="bgmBahanSelect" onchange="onPickBahanAudio(this.value)" style="flex:1;min-width:160px;padding:6px 8px;font-size:12px">
+            <option value="">-- Atau pilih audio di bahan/ --</option>
+          </select>
+          <button class="btn btn-red btn-sm" onclick="clearCustomBgm()" title="Hapus audio custom">✕</button>
+        </div>
+        <div id="bgmCustomName" style="font-size:11.5px;color:var(--muted);margin-top:6px">Mendukung semua format audio: MP3, WAV, M4A, AAC, OGG, OPUS, FLAC, AMR, dll.</div>
       </div>
       <audio id="bgmPreview" controls style="display:none;width:100%;height:34px;margin-top:8px"></audio>
 
@@ -424,6 +437,9 @@ let selectedCardIdx = 0;
 let boxX = 0.0;
 let boxY = 0.864583;
 let boxScale = 1.0;
+let bgmCustomSrc = '';
+let bgmCustomName = '';
+let bgmCustomUrl = '';
 let boxDragging = false, dragStartX = 0, dragStartY = 0, origBoxX = 0, origBoxY = 0;
 let cards = [
   { text: 'JUDUL UTAMA BERITA REPOSTIUM DI SINI', dur: 5.0 },
@@ -541,22 +557,34 @@ async function softenAllCards() {
   checkMetaLive();
 }
 
+function refreshBahanAudioSelect() {
+  const sel = document.getElementById('bgmBahanSelect');
+  if (!sel) return;
+  const audios = bahan.filter(b => b.type === 'audio');
+  sel.innerHTML = '<option value="">-- Atau pilih audio di bahan/ --</option>' +
+    audios.map(a => `<option value="${a.src}">${a.name} (${a.dur}s)</option>`).join('');
+  if (bgmCustomSrc && audios.some(a => a.src === bgmCustomSrc)) {
+    sel.value = bgmCustomSrc;
+  }
+}
+
 function renderBahanList() {
+  refreshBahanAudioSelect();
   const box = document.getElementById('bahanList');
   if (!bahan.length) {
     box.innerHTML = '<div class="pill">Folder bahan/ kosong. Upload file atau taruh di bahan/.</div>';
     return;
   }
   box.innerHTML = bahan.map((b, i) => `
-    <div class="media-item ${activeMedia && activeMedia.name === b.name ? 'active' : ''}" onclick="selectMedia(${i})">
+    <div class="media-item ${(activeMedia && activeMedia.name === b.name) || (b.type === 'audio' && bgmCustomSrc === b.src) ? 'active' : ''}" onclick="selectMedia(${i})">
       <div class="row" style="flex:1;overflow:hidden">
-        ${b.type === 'audio' ? '' : `<img src="/api/frame?file=${encodeURIComponent(b.name)}&t=0.5" style="width:36px;height:48px;object-fit:cover;border-radius:6px;flex-shrink:0;background:#0b0d12">`}
+        ${b.type === 'audio' ? '<div style="width:36px;height:48px;border-radius:6px;flex-shrink:0;background:#1c2230;display:flex;align-items:center;justify-content:center;font-size:18px">🎵</div>' : `<img src="/api/frame?file=${encodeURIComponent(b.name)}&t=0.5" style="width:36px;height:48px;object-fit:cover;border-radius:6px;flex-shrink:0;background:#0b0d12">`}
         <div style="overflow:hidden">
           <div style="font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${b.name}</div>
           <div style="font-size:11px;color:var(--muted)">${b.type.toUpperCase()} • ${b.dur}s • ${b.size_mb} MB</div>
         </div>
       </div>
-      <span class="pill">${b.type === 'audio' ? 'Ref Audio' : 'Preview'}</span>
+      <span class="pill">${b.type === 'audio' ? 'Jadikan BGM' : 'Preview'}</span>
     </div>
   `).join('');
 }
@@ -582,7 +610,12 @@ async function uploadFiles(files) {
 
 function selectMedia(idx) {
   const m = bahan[idx];
-  if (!m || m.type === 'audio') return;
+  if (!m) return;
+  if (m.type === 'audio') {
+    onPickBahanAudio(m.src);
+    renderBahanList();
+    return;
+  }
   activeMedia = m;
   const range = document.getElementById('scrubRange');
   range.max = Math.max(0.5, m.dur - 0.1).toFixed(1);
@@ -753,15 +786,86 @@ function renderClipsList() {
 function onBgmChange() {
   const mood = document.getElementById('bgmMoodIn').value;
   const aud = document.getElementById('bgmPreview');
+  const wrap = document.getElementById('bgmCustomWrap');
+  const vol = Math.min(1.0, (parseInt(document.getElementById('bgmVolIn').value, 10) || 22) / 100.0);
+  if (mood === 'custom') {
+    wrap.style.display = 'block';
+    const nameEl = document.getElementById('bgmCustomName');
+    if (bgmCustomSrc && bgmCustomUrl) {
+      nameEl.textContent = `🎵 Aktif: ${bgmCustomName || bgmCustomSrc}`;
+      nameEl.style.color = 'var(--text)';
+      aud.src = bgmCustomUrl;
+      aud.volume = vol;
+      aud.style.display = 'block';
+    } else {
+      nameEl.textContent = 'Mendukung semua format audio: MP3, WAV, M4A, AAC, OGG, OPUS, FLAC, AMR, dll.';
+      nameEl.style.color = 'var(--muted)';
+      aud.pause();
+      aud.removeAttribute('src');
+      aud.style.display = 'none';
+    }
+    return;
+  }
+  wrap.style.display = 'none';
   if (mood === 'none') {
     aud.pause();
     aud.removeAttribute('src');
     aud.style.display = 'none';
   } else {
     aud.src = `/files/sounds/repostium_${mood}.m4a`;
-    aud.volume = Math.min(1.0, (parseInt(document.getElementById('bgmVolIn').value, 10) || 22) / 100.0);
+    aud.volume = vol;
     aud.style.display = 'block';
   }
+}
+
+async function uploadCustomBgm(files) {
+  if (!files || !files.length) return;
+  const f = files[0];
+  const nameEl = document.getElementById('bgmCustomName');
+  nameEl.textContent = `⏳ Mengunggah ${f.name}...`;
+  const fd = new FormData();
+  fd.append('file', f);
+  const res = await fetch('/api/upload-bgm', { method: 'POST', body: fd });
+  const d = await res.json();
+  if (!res.ok || !d.src) {
+    alert(d.error || 'Gagal mengunggah file audio custom.');
+    onBgmChange();
+    return;
+  }
+  bgmCustomSrc = d.src;
+  bgmCustomUrl = d.url;
+  bgmCustomName = d.dur > 0 ? `${d.name} (${d.dur}s)` : d.name;
+  document.getElementById('bgmMoodIn').value = 'custom';
+  onBgmChange();
+  saveDraft();
+}
+
+function onPickBahanAudio(src) {
+  if (!src) return;
+  const m = bahan.find(b => b.src === src);
+  if (!m) return;
+  bgmCustomSrc = m.src;
+  bgmCustomUrl = `/files/bahan/${encodeURIComponent(m.name)}`;
+  bgmCustomName = m.dur > 0 ? `${m.name} (${m.dur}s)` : m.name;
+  document.getElementById('bgmMoodIn').value = 'custom';
+  const sel = document.getElementById('bgmBahanSelect');
+  if (sel) sel.value = m.src;
+  onBgmChange();
+  saveDraft();
+}
+
+function clearCustomBgm() {
+  bgmCustomSrc = '';
+  bgmCustomUrl = '';
+  bgmCustomName = '';
+  const sel = document.getElementById('bgmBahanSelect');
+  if (sel) sel.value = '';
+  const fin = document.getElementById('bgmFileIn');
+  if (fin) fin.value = '';
+  document.getElementById('bgmMoodIn').value = 'none';
+  onBgmChange();
+  renderBahanList();
+  saveDraft();
 }
 
 function onBgmVolChange() {
@@ -774,6 +878,10 @@ function onBgmVolChange() {
 async function startRender(autoCleanup) {
   const validCards = cards.filter(c => c.text.trim()).map(c => ({ text: c.text.trim().toUpperCase(), dur: parseFloat(c.dur) || 5.0 }));
   if (!validCards.length) return alert('Isi minimal 1 kartu teks.');
+  const bgmMood = document.getElementById('bgmMoodIn').value || 'none';
+  if (bgmMood === 'custom' && !bgmCustomSrc) {
+    return alert('Mode Audio Custom dipilih. Upload file audio custom atau pilih audio dari bahan/ terlebih dahulu.');
+  }
   if (!clips.length) autoFillClips('highlights');
   if (!clips.length) return alert('Tambahkan minimal 1 klip video/foto dari bahan/.');
   const totalClip = Math.max(0, clips.reduce((s, c) => s + c.dur, 0) - 0.3 * Math.max(0, clips.length - 1));
@@ -783,7 +891,6 @@ async function startRender(autoCleanup) {
   }
 
   const slug = document.getElementById('slugIn').value.trim() || 'berita_repostium';
-  const bgmMood = document.getElementById('bgmMoodIn').value || 'none';
   const bgmVol = (parseInt(document.getElementById('bgmVolIn').value, 10) || 22) / 100.0;
   const tagsStr = document.getElementById('tagsIn').value.trim() || '#Repostium #RepostiumMedia';
   const capBudget = Math.max(120, 495 - tagsStr.length - 2);
@@ -793,7 +900,7 @@ async function startRender(autoCleanup) {
     slug,
     source: document.getElementById('sourceIn').value.trim() || 'sc/',
     textbox_template: 'repostium_textbox.png',
-    bgm: { mood: bgmMood, volume: bgmVol },
+    bgm: { mood: bgmMood, volume: bgmVol, src: bgmMood === 'custom' ? bgmCustomSrc : '' },
     box_x: +boxX.toFixed(4),
     box_y: +boxY.toFixed(6),
     box_scale: +boxScale.toFixed(3),
@@ -873,6 +980,9 @@ function saveDraft() {
       pin: document.getElementById('pinIn').value,
       bgmMood: document.getElementById('bgmMoodIn').value,
       bgmVol: document.getElementById('bgmVolIn').value,
+      bgmCustomSrc,
+      bgmCustomName,
+      bgmCustomUrl,
       targetDur: document.getElementById('targetDurIn').value,
       boxX,
       boxY,
@@ -896,6 +1006,9 @@ function restoreDraft() {
     if (d.ytTitle !== undefined) document.getElementById('ytTitleIn').value = d.ytTitle;
     if (d.tags) document.getElementById('tagsIn').value = d.tags;
     if (d.pin) document.getElementById('pinIn').value = d.pin;
+    if (d.bgmCustomSrc) bgmCustomSrc = d.bgmCustomSrc;
+    if (d.bgmCustomName) bgmCustomName = d.bgmCustomName;
+    if (d.bgmCustomUrl) bgmCustomUrl = d.bgmCustomUrl;
     if (d.bgmMood) { document.getElementById('bgmMoodIn').value = d.bgmMood; onBgmChange(); }
     if (d.bgmVol) { document.getElementById('bgmVolIn').value = d.bgmVol; onBgmVolChange(); }
     if (d.targetDur) document.getElementById('targetDurIn').value = d.targetDur;
@@ -996,20 +1109,42 @@ class StudioHandler(BaseHTTPRequestHandler):
             self._safe_write(jpg)
             return
 
-        if path.startswith("/files/hasil/") or path.startswith("/files/tmp/") or path.startswith("/files/sounds/"):
+        if (
+            path.startswith("/files/hasil/")
+            or path.startswith("/files/tmp/")
+            or path.startswith("/files/sounds/")
+            or path.startswith("/files/bgm/")
+            or path.startswith("/files/bahan/")
+        ):
             if path.startswith("/files/hasil/"):
-                base, rel = HASIL_DIR, path[len("/files/hasil/"):]
+                base, rel = HASIL_DIR, unquote(path[len("/files/hasil/"):])
             elif path.startswith("/files/tmp/"):
-                base, rel = TMP_DIR, path[len("/files/tmp/"):]
+                base, rel = TMP_DIR, unquote(path[len("/files/tmp/"):])
+            elif path.startswith("/files/sounds/"):
+                base, rel = SOUNDS_DIR, unquote(path[len("/files/sounds/"):])
+            elif path.startswith("/files/bgm/"):
+                base, rel = BGM_CUSTOM_DIR, unquote(path[len("/files/bgm/"):])
             else:
-                base, rel = SOUNDS_DIR, path[len("/files/sounds/"):]
+                base, rel = BAHAN_DIR, unquote(path[len("/files/bahan/"):])
             target = safe_resolve(base, rel)
             if not target or not target.exists() or not target.is_file():
                 self.send_error(HTTPStatus.NOT_FOUND)
                 return
             ctype, _ = mimetypes.guess_type(str(target))
-            if target.suffix.lower() == ".m4a":
-                ctype = "audio/mp4"
+            ext_map = {
+                ".m4a": "audio/mp4",
+                ".mp3": "audio/mpeg",
+                ".wav": "audio/wav",
+                ".ogg": "audio/ogg",
+                ".oga": "audio/ogg",
+                ".opus": "audio/opus",
+                ".flac": "audio/flac",
+                ".aac": "audio/aac",
+                ".amr": "audio/amr",
+                ".weba": "audio/webm",
+                ".webm": "audio/webm",
+            }
+            ctype = ext_map.get(target.suffix.lower(), ctype)
             size = target.stat().st_size
             rng = self.headers.get("Range", "")
             if rng.startswith("bytes="):
@@ -1089,6 +1224,49 @@ class StudioHandler(BaseHTTPRequestHandler):
             if saved:
                 _log(f"[UPLOAD] Masuk ke bahan/: {', '.join(saved)}")
             self._send_json({"saved": saved})
+            return
+
+        if path == "/api/upload-bgm":
+            BGM_CUSTOM_DIR.mkdir(parents=True, exist_ok=True)
+            ctype = self.headers.get("Content-Type", "")
+            clen = int(self.headers.get("Content-Length", "0"))
+            body = self.rfile.read(clen)
+            raw_msg = f"Content-Type: {ctype}\r\nMIME-Version: 1.0\r\n\r\n".encode("utf-8") + body
+            msg = BytesParser(policy=email_default_policy).parsebytes(raw_msg)
+            saved_path = None
+            if msg.is_multipart():
+                for part in msg.iter_parts():
+                    fname = part.get_filename()
+                    if fname:
+                        clean_name = Path(fname).name
+                        payload = part.get_payload(decode=True) or b""
+                        dest = BGM_CUSTOM_DIR / clean_name
+                        dest.write_bytes(payload)
+                        saved_path = dest
+                        break
+            if not saved_path:
+                self._send_json({"error": "Tidak ada file audio yang diterima."}, code=400)
+                return
+            dur = 0.0
+            has_audio = False
+            try:
+                info = ffprobe_info(saved_path)
+                streams = info.get("streams", [])
+                has_audio = any(s.get("codec_type") == "audio" for s in streams)
+                dur = round(float(info.get("format", {}).get("duration", 0)), 2)
+            except Exception:
+                has_audio = False
+            if not has_audio:
+                saved_path.unlink(missing_ok=True)
+                self._send_json({"error": f"File '{saved_path.name}' tidak memiliki stream audio yang valid."}, code=400)
+                return
+            _log(f"[BGM CUSTOM] {saved_path.name} ({dur}s)")
+            self._send_json({
+                "src": f".studio/bgm_custom/{saved_path.name}",
+                "url": f"/files/bgm/{quote(saved_path.name)}",
+                "name": saved_path.name,
+                "dur": dur,
+            })
             return
 
         if path == "/api/render":

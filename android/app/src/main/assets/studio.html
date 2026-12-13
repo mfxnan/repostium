@@ -175,12 +175,21 @@
         <option value="sedih">😢 Sedih (Haru &amp; Empatik)</option>
         <option value="bahagia">😊 Bahagia (Positif &amp; Hangat)</option>
         <option value="lucu">😄 Lucu (Ceria &amp; Unik)</option>
+        <option value="custom">🎵 Audio Custom (Semua File Audio)</option>
       </select>
     </div>
     <div style="flex:1;min-width:110px">
       <label style="margin-top:0">Vol (<span id="bgmVolVal">22</span>%)</label>
       <input id="bgmVolIn" type="range" min="8" max="45" step="1" value="22" oninput="onBgmVolChange()">
     </div>
+  </div>
+  <div id="bgmCustomWrap" style="display:none;margin-top:8px;padding:9px;background:#0c0f16;border:1px solid var(--line);border-radius:10px">
+    <div class="row">
+      <button class="btn btn-yellow btn-sm" onclick="AndroidBridge.pickAudio()">🎵 Pilih File Audio</button>
+      <button class="btn btn-ghost btn-sm" id="bgmCustomPlayBtn" style="display:none" onclick="toggleCustomAudioPreview()">▶ Tes</button>
+      <button class="btn btn-red btn-sm" id="bgmCustomClearBtn" style="display:none" onclick="clearCustomAudio()">✕</button>
+    </div>
+    <div id="bgmCustomName" style="font-size:11.5px;color:var(--muted);margin-top:6px">Mendukung MP3, WAV, M4A, AAC, OGG, OPUS, FLAC, AMR, dll.</div>
   </div>
   <audio id="bgmPreview" controls style="display:none;width:100%;height:36px;margin-top:8px"></audio>
 
@@ -629,9 +638,61 @@ function softenAllCards() {
   checkMetaLive();
 }
 
+let customBgm = null;
+let customAudioPlaying = false;
+
+window.onNativeAudioPicked = function(info) {
+  if (!info || !info.uri) return;
+  customBgm = info;
+  document.getElementById('bgmMoodIn').value = 'custom';
+  onBgmChange();
+};
+
+window.onNativeAudioPreviewState = function(isPlaying) {
+  customAudioPlaying = !!isPlaying;
+  const btn = document.getElementById('bgmCustomPlayBtn');
+  if (btn) btn.textContent = customAudioPlaying ? '⏹ Stop' : '▶ Tes';
+};
+
+function toggleCustomAudioPreview() {
+  if (!customBgm || !customBgm.uri) return alert('Pilih file audio custom terlebih dahulu.');
+  const vol = Math.min(1.0, (parseInt(document.getElementById('bgmVolIn').value, 10) || 22) / 100.0);
+  AndroidBridge.toggleAudioPreview(customBgm.uri, vol);
+}
+
+function clearCustomAudio() {
+  customBgm = null;
+  AndroidBridge.stopAudioPreview();
+  document.getElementById('bgmMoodIn').value = 'none';
+  onBgmChange();
+}
+
 function onBgmChange() {
   const mood = document.getElementById('bgmMoodIn').value;
   const aud = document.getElementById('bgmPreview');
+  const wrap = document.getElementById('bgmCustomWrap');
+  if (mood === 'custom') {
+    aud.pause(); aud.removeAttribute('src'); aud.style.display = 'none';
+    wrap.style.display = 'block';
+    const nameEl = document.getElementById('bgmCustomName');
+    const playBtn = document.getElementById('bgmCustomPlayBtn');
+    const clrBtn = document.getElementById('bgmCustomClearBtn');
+    if (customBgm && customBgm.uri) {
+      const durTxt = customBgm.dur > 0 ? ` (${customBgm.dur}s)` : '';
+      nameEl.textContent = `🎵 ${customBgm.name}${durTxt}`;
+      nameEl.style.color = 'var(--text)';
+      playBtn.style.display = 'inline-flex';
+      clrBtn.style.display = 'inline-flex';
+    } else {
+      nameEl.textContent = 'Mendukung MP3, WAV, M4A, AAC, OGG, OPUS, FLAC, AMR, dll.';
+      nameEl.style.color = 'var(--muted)';
+      playBtn.style.display = 'none';
+      clrBtn.style.display = 'none';
+    }
+    return;
+  }
+  wrap.style.display = 'none';
+  AndroidBridge.stopAudioPreview();
   if (mood === 'none') {
     aud.pause(); aud.removeAttribute('src'); aud.style.display = 'none';
   } else {
@@ -645,19 +706,27 @@ function onBgmVolChange() {
   const v = parseInt(document.getElementById('bgmVolIn').value, 10) || 22;
   document.getElementById('bgmVolVal').textContent = v;
   document.getElementById('bgmPreview').volume = Math.min(1.0, v / 100.0);
+  if (customAudioPlaying) {
+    AndroidBridge.setAudioPreviewVolume(Math.min(1.0, v / 100.0));
+  }
 }
 
 function startGpuRender() {
   const validCards = cards.filter(c => c.text.trim()).map(c => ({ text: c.text.trim().toUpperCase(), dur: parseFloat(c.dur) || 5.0 }));
   if (!validCards.length) return alert('Isi minimal 1 kartu teks.');
+  const bgmMood = document.getElementById('bgmMoodIn').value || 'none';
+  if (bgmMood === 'custom' && (!customBgm || !customBgm.uri)) {
+    return alert('Pilih file audio custom terlebih dahulu atau ubah pilihan backsound.');
+  }
   if (!clips.length && bahan.length) autoFillClips('highlights');
   if (!clips.length) return alert('Pilih minimal 1 video/foto dari HP.');
 
   const payload = {
     slug: document.getElementById('slugIn').value.trim() || 'berita_repostium',
     source: document.getElementById('sourceIn').value.trim() || 'sc/',
-    bgmMood: document.getElementById('bgmMoodIn').value || 'none',
+    bgmMood,
     bgmVolume: (parseInt(document.getElementById('bgmVolIn').value, 10) || 22) / 100.0,
+    bgmUri: (bgmMood === 'custom' && customBgm) ? customBgm.uri : '',
     boxX,
     boxY,
     boxScale,
