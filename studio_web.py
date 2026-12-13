@@ -342,7 +342,7 @@ HTML_UI = r"""<!DOCTYPE html>
       </div>
       <div class="row" style="margin-top:12px">
         <button class="btn btn-yellow" style="flex:1" id="renderBtn" onclick="startRender(false)">🎬 Render ke hasil/ &amp; Tahan tmp/ untuk QC</button>
-        <button class="btn btn-green" onclick="startRender(true)">🚀 Render + Auto-Bersih</button>
+        <button class="btn btn-green" id="renderCleanBtn" onclick="startRender(true)">🚀 Render + Auto-Bersih</button>
       </div>
       <div style="margin-top:10px">
         <div class="log-box" id="logBox">Siap merender video Repostium (audio asli utuh + kotak teks statis)...</div>
@@ -770,7 +770,8 @@ async function startRender(autoCleanup) {
       pinned_comment: document.getElementById('pinIn').value.trim(),
     },
   };
-  document.getElementById('renderBtn').disabled = true;
+  const rBtns = [document.getElementById('renderBtn'), document.getElementById('renderCleanBtn')].filter(Boolean);
+  rBtns.forEach(b => b.disabled = true);
   document.getElementById('resultCard').style.display = 'none';
   await fetch('/api/render', {
     method: 'POST', headers: {'Content-Type':'application/json'},
@@ -783,15 +784,25 @@ async function pollStatus() {
   const res = await fetch('/api/status');
   const st = await res.json();
   const lb = document.getElementById('logBox');
-  lb.textContent = (st.logs || []).join('\n') + (st.error ? `\nERROR: ${st.error}` : '');
-  lb.scrollTop = lb.scrollHeight;
+  const rBtns = [document.getElementById('renderBtn'), document.getElementById('renderCleanBtn')].filter(Boolean);
+  if (st.logs && st.logs.length) {
+    lb.textContent = st.logs.join('\n') + (st.error ? `\nERROR: ${st.error}` : '');
+    lb.scrollTop = lb.scrollHeight;
+  }
   if (st.running) {
+    rBtns.forEach(b => b.disabled = true);
+    document.getElementById('renderBtn').textContent = '⏳ Sedang merender di server (aman refresh)...';
     setTimeout(pollStatus, 1000);
   } else {
-    document.getElementById('renderBtn').disabled = false;
-    if (st.status === 'done') {
+    rBtns.forEach(b => b.disabled = false);
+    document.getElementById('renderBtn').textContent = '🎬 Render ke hasil/ & Tahan tmp/ untuk QC';
+    if (st.status === 'done' && st.video_url) {
       document.getElementById('resultCard').style.display = 'block';
-      document.getElementById('resVideo').src = st.video_url + '?_=' + Date.now();
+      const curSrc = document.getElementById('resVideo').getAttribute('data-url') || '';
+      if (curSrc !== st.video_url) {
+        document.getElementById('resVideo').setAttribute('data-url', st.video_url);
+        document.getElementById('resVideo').src = st.video_url + '?_=' + Date.now();
+      }
       if (st.qc_url) {
         document.getElementById('qcImg').src = st.qc_url + '?_=' + Date.now();
         document.getElementById('qcLink').href = st.qc_url;
@@ -814,6 +825,7 @@ async function runCleanup() {
 renderCardsEditor();
 loadBahan();
 renderClipsList();
+pollStatus();
 </script>
 </body>
 </html>
