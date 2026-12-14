@@ -1,0 +1,165 @@
+name: Release Android APK & iOS IPA
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (contoh: v1.0.6)'
+        required: false
+        default: 'v1.0.6'
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Ensure Android SDK 35 & Build Tools
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+
+      - name: Set up Gradle 8.8
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+
+      - name: Build & verify Release APK
+        working-directory: android
+        run: |
+          gradle assembleRelease
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk
+          cp app/build/outputs/apk/release/app-release.apk ../RepostiumStudio-GPU.apk
+          ls -lh ../RepostiumStudio-GPU.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RepostiumStudio-GPU-apk
+          path: RepostiumStudio-GPU.apk
+          retention-days: 14
+
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare shared Repostium assets
+        run: bash ios/prepare_assets.sh
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build unsigned Release iOS app
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project RepostiumStudio.xcodeproj \
+            -scheme RepostiumStudio \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            ONLY_ACTIVE_ARCH=NO \
+            build
+
+      - name: Package & verify RepostiumStudio-iOS.ipa
+        working-directory: ios
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/RepostiumStudio.app"
+          test -d "$APP_PATH"
+          test -f "$APP_PATH/repostium_textbox.png"
+          test -f "$APP_PATH/studio.html"
+          test -f "$APP_PATH/fonts/PlusJakartaSans-ExtraBold.ttf"
+          test -f "$APP_PATH/sounds/repostium_berita.m4a"
+          test -f "$APP_PATH/Assets.car"
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry RepostiumStudio-iOS.ipa Payload
+          ls -lh RepostiumStudio-iOS.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RepostiumStudio-iOS-ipa
+          path: ios/RepostiumStudio-iOS.ipa
+          retention-days: 14
+
+  publish-release:
+    needs: [build-android, build-ios]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: RepostiumStudio-GPU-apk
+
+      - name: Download IPA artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: RepostiumStudio-iOS-ipa
+
+      - name: Publish GitHub Release with APK & IPA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_INPUT: ${{ github.event.inputs.tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" = "tag" ]; then
+            TAG="$REF_NAME"
+          elif [ -n "$TAG_INPUT" ]; then
+            TAG="$TAG_INPUT"
+          else
+            TAG="v1.0.6"
+          fi
+          cat << 'EOF' > /tmp/release_notes.md
+          ## Repostium Studio Mobile GPU
+
+          ### Unduhan Langsung
+          - **Android (`RepostiumStudio-GPU.apk`):** Rendering full GPU (`MediaCodec H.264 + OpenGL ES + Media3 Transformer`).
+          - **iPhone / iPad (`RepostiumStudio-iOS.ipa`, unsigned):** Rendering full GPU (`Metal CoreImage + VideoToolbox H.264` + AppIcon resmi Repostium).
+
+          ### Cara Pemasangan
+          - **Android:** Unduh dan instal langsung file `RepostiumStudio-GPU.apk`.
+          - **iOS (.ipa unsigned):** Unduh `RepostiumStudio-iOS.ipa`, pasang lewat **Sideloadly / AltStore / SideStore**, lalu aktifkan **Trust** di *Settings → General → VPN & Device Management*.
+
+          ### Fitur Utama
+          - Template gabungan resmi `repostium_textbox.png`, label sumber `SC/<akun>`, dan teks ALL-CAPS rata tengah berganti-ganti.
+          - Audio asli video utuh (tanpa voiceover) + 5 backsound identitas Repostium + **Audio Custom** (MP3, WAV, M4A, AAC, FLAC, dll.).
+          - Pengaturan posisi & skala textbox `9:16` (drag langsung + preset Atas/Tengah/Bawah).
+          - Live Meta Word Scanner & ringkasan caption IG/FB/Threads ≤ 500 karakter.
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" RepostiumStudio-GPU.apk RepostiumStudio-iOS.ipa --clobber
+          else
+            gh release create "$TAG" RepostiumStudio-GPU.apk RepostiumStudio-iOS.ipa \
+              --target main \
+              --title "Repostium Studio Mobile GPU ($TAG)" \
+              --notes-file /tmp/release_notes.md
+          fi
+          gh release view "$TAG" --json url,assets --jq '{url, assets: [.assets[] | {name, size}]}'
