@@ -53,7 +53,8 @@ BAHAN_DIR = REPO_ROOT / "bahan"
 HASIL_DIR = REPO_ROOT / "hasil"
 TMP_DIR = REPO_ROOT / "tmp"
 PROJECTS_DIR = REPO_ROOT / "projects"
-SOUNDS_DIR = REPO_ROOT / "assets" / "sounds"
+ASSETS_DIR = REPO_ROOT / "assets"
+SOUNDS_DIR = ASSETS_DIR / "sounds"
 BGM_CUSTOM_DIR = REPO_ROOT / ".studio" / "bgm_custom"
 
 JOB_LOCK = threading.Lock()
@@ -201,9 +202,17 @@ HTML_UI = r"""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Repostium Studio — Original Audio + Textbox</title>
 <style>
+  @font-face{font-family:"RepostiumTitle";src:url("/files/assets/fonts/PlusJakartaSans-ExtraBold.ttf") format("truetype");font-weight:800;font-style:normal}
+  @font-face{font-family:"RepostiumLabel";src:url("/files/assets/fonts/NotoSans-Bold.ttf") format("truetype");font-weight:700;font-style:normal}
   :root{--bg:#0b0d12;--card:#141821;--line:#252c3b;--yellow:#FED815;--y2:#E0B80B;--text:#eef2f8;--muted:#93a0b8;--red:#ff5a5f;--green:#2ecc71;}
   *{box-sizing:border-box;margin:0;padding:0;font-family:Inter,system-ui,-apple-system,sans-serif}
-  body{background:var(--bg);color:var(--text);min-height:100vh;padding:16px}
+  body{background:var(--bg);color:var(--text);min-height:100vh;padding:16px;-webkit-text-size-adjust:none}
+  .tpl-canvas{position:absolute;left:0;top:0;width:1080px;height:520px;transform-origin:top left;pointer-events:none;overflow:hidden}
+  .tpl-bg{position:absolute;left:0;bottom:0;width:1080px;height:1920px;object-fit:fill;display:block;pointer-events:none;user-select:none}
+  .tpl-tab-box{position:absolute;left:118px;top:59px;width:119px;height:36px;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none}
+  #prevSource{color:#ffffff;font-family:"RepostiumLabel","Noto Sans",sans-serif;font-weight:700;font-size:16px;line-height:1;white-space:nowrap;text-align:center}
+  .tpl-title-box{position:absolute;left:88px;top:116px;width:904px;height:228px;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none}
+  #prevTitle{display:block;width:100%;text-align:center;color:#0b0d11;font-family:"RepostiumTitle","Plus Jakarta Sans",sans-serif;font-weight:800;font-size:52px;line-height:1.18;word-break:break-word}
   header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:14px 18px;background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:16px}
   .brand{display:flex;align-items:center;gap:12px}
   .logo{background:#090b0f;border:1px solid rgba(255,255,255,.12);padding:8px 14px;border-radius:10px;font-weight:900;font-size:20px;letter-spacing:-.5px}
@@ -400,10 +409,12 @@ HTML_UI = r"""<!DOCTYPE html>
     <div id="stageWrap" style="position:relative;width:240px;height:426.67px;margin:0 auto;background:#05070b;border:1px solid var(--line);border-radius:12px;overflow:hidden;touch-action:none;user-select:none">
       <img id="stageBgImg" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;pointer-events:none">
       <div id="stageEmptyHint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#52607a;font-size:11px;text-align:center;padding:16px;pointer-events:none">Preview Video 9:16<br>(Upload / pilih media untuk melihat frame asli)</div>
-      <div id="dragBox" style="position:absolute;left:50%;top:86.46%;width:100%;height:27.08%;transform:translate(-50%,-50%);cursor:grab;padding:5px 9px 7px;display:flex;flex-direction:column;justify-content:center">
-        <div style="align-self:flex-start;margin-left:10px;background:#11141c;color:#fff;font-size:8px;font-weight:800;padding:2px 7px;border-radius:4px 4px 0 0;border:1px solid #333" id="prevSource">sc/</div>
-        <div style="flex:1;background:var(--yellow);color:#0b0d11;border-radius:0 8px 8px 8px;padding:6px 8px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:900;font-size:9.5px;line-height:1.2;overflow:hidden;box-shadow:0 3px 10px rgba(0,0,0,.45)" id="prevTitle">JUDUL UTAMA BERITA REPOSTIUM DI SINI</div>
-        <div style="display:flex;justify-content:space-between;background:var(--yellow);color:#0b0d11;margin-top:2px;padding:2px 8px;border-radius:5px;font-size:8px;font-weight:800"><span>Repostium MEDIA</span><span>@repostium.id</span></div>
+      <div id="dragBox" style="position:absolute;left:50%;top:86.4583%;width:100%;height:27.0833%;transform:translate(-50%,-50%);transform-origin:center center;overflow:hidden;cursor:grab;touch-action:none;user-select:none">
+        <div class="tpl-canvas" id="tplCanvas">
+          <img class="tpl-bg" src="/files/assets/repostium_textbox.png" alt="" draggable="false">
+          <div class="tpl-tab-box"><span id="prevSource">sc/</span></div>
+          <div class="tpl-title-box"><span id="prevTitle">JUDUL UTAMA BERITA REPOSTIUM DI SINI</span></div>
+        </div>
       </div>
     </div>
 
@@ -516,11 +527,43 @@ function onCardEdit(i, val) {
   checkMetaLive();
 }
 
+function syncTemplateScale() {
+  const stage = document.getElementById('stageWrap');
+  const cvs = document.getElementById('tplCanvas');
+  if (!stage || !cvs) return;
+  const w = stage.clientWidth || 240;
+  cvs.style.transform = `scale(${(w / 1080).toFixed(5)})`;
+}
+
+function fitTemplateText() {
+  const srcEl = document.getElementById('prevSource');
+  if (srcEl) {
+    for (let sz = 17; sz >= 9; sz -= 1) {
+      srcEl.style.fontSize = sz + 'px';
+      if (srcEl.scrollWidth <= 119) break;
+    }
+  }
+  const titleEl = document.getElementById('prevTitle');
+  if (titleEl) {
+    for (let sz = 60; sz >= 24; sz -= 2) {
+      titleEl.style.fontSize = sz + 'px';
+      if (titleEl.offsetHeight <= 228 && titleEl.scrollWidth <= 904) break;
+    }
+  }
+}
+
 function updateLivePreview() {
   const s = document.getElementById('sourceIn').value.trim();
   document.getElementById('prevSource').textContent = s || 'sc/';
   const cur = cards[selectedCardIdx] || cards[0] || { text: '' };
   document.getElementById('prevTitle').textContent = (cur.text || 'TEKS KETERANGAN REPOSTIUM').toUpperCase();
+  syncTemplateScale();
+  fitTemplateText();
+}
+
+window.addEventListener('resize', () => { syncTemplateScale(); fitTemplateText(); });
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(() => fitTemplateText()).catch(() => {});
 }
 
 let metaTimer = null;
@@ -651,6 +694,7 @@ function applyBoxPosition() {
   dragBox.style.left = ((0.5 + boxX) * 100).toFixed(2) + '%';
   dragBox.style.top = (boxY * 100).toFixed(2) + '%';
   dragBox.style.transform = `translate(-50%, -50%) scale(${boxScale.toFixed(3)})`;
+  syncTemplateScale();
 
   document.getElementById('boxYIn').value = (boxY * 100).toFixed(1);
   document.getElementById('boxYVal').textContent = Math.round(boxY * 100);
@@ -1115,6 +1159,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             or path.startswith("/files/sounds/")
             or path.startswith("/files/bgm/")
             or path.startswith("/files/bahan/")
+            or path.startswith("/files/assets/")
         ):
             if path.startswith("/files/hasil/"):
                 base, rel = HASIL_DIR, unquote(path[len("/files/hasil/"):])
@@ -1124,6 +1169,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                 base, rel = SOUNDS_DIR, unquote(path[len("/files/sounds/"):])
             elif path.startswith("/files/bgm/"):
                 base, rel = BGM_CUSTOM_DIR, unquote(path[len("/files/bgm/"):])
+            elif path.startswith("/files/assets/"):
+                base, rel = ASSETS_DIR, unquote(path[len("/files/assets/"):])
             else:
                 base, rel = BAHAN_DIR, unquote(path[len("/files/bahan/"):])
             target = safe_resolve(base, rel)
@@ -1143,6 +1190,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                 ".amr": "audio/amr",
                 ".weba": "audio/webm",
                 ".webm": "audio/webm",
+                ".png": "image/png",
+                ".ttf": "font/ttf",
             }
             ctype = ext_map.get(target.suffix.lower(), ctype)
             size = target.stat().st_size

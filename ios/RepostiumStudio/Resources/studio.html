@@ -159,54 +159,96 @@
     padding: 16px;
     pointer-events: none;
   }
+  @font-face {
+    font-family: "RepostiumTitle";
+    src: url("fonts/PlusJakartaSans-ExtraBold.ttf") format("truetype");
+    font-weight: 800;
+    font-style: normal;
+  }
+  @font-face {
+    font-family: "RepostiumLabel";
+    src: url("fonts/NotoSans-Bold.ttf") format("truetype");
+    font-weight: 700;
+    font-style: normal;
+  }
   .drag-box {
     position: absolute;
     left: 50%;
     top: 86.4583%;
+    width: 100%;
+    height: 27.0833%;
     transform: translate(-50%, -50%) scale(1);
     transform-origin: center center;
-    width: 84%;
+    overflow: hidden;
     cursor: grab;
     touch-action: none;
     user-select: none;
   }
   .drag-box:active { cursor: grabbing; }
-  .pv-card {
-    border-radius: 7px;
+  .tpl-canvas {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1080px;
+    height: 520px;
+    transform-origin: top left;
+    pointer-events: none;
     overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
-    background: #14171f;
   }
-  .pv-top {
-    background: rgba(15, 17, 23, 0.94);
-    color: #f9fafb;
-    font-size: 7.5px;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    padding: 3px 6px;
+  .tpl-bg {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 1080px;
+    height: 1920px;
+    object-fit: fill;
+    display: block;
+    pointer-events: none;
+    user-select: none;
+  }
+  .tpl-tab-box {
+    position: absolute;
+    left: 118px;
+    top: 59px;
+    width: 119px;
+    height: 36px;
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
+    overflow: hidden;
+    pointer-events: none;
   }
-  .pv-body {
-    background: #facc15;
-    color: #0b0d12;
-    font-size: 8.5px;
+  #prevSource {
+    color: #ffffff;
+    font-family: "RepostiumLabel", "Noto Sans", sans-serif;
+    font-weight: 700;
+    font-size: 16px;
+    line-height: 1;
+    white-space: nowrap;
+    text-align: center;
+  }
+  .tpl-title-box {
+    position: absolute;
+    left: 88px;
+    top: 116px;
+    width: 904px;
+    height: 228px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  #prevTitle {
+    display: block;
+    width: 100%;
+    text-align: center;
+    color: #0b0d11;
+    font-family: "RepostiumTitle", "Plus Jakarta Sans", sans-serif;
     font-weight: 800;
-    line-height: 1.22;
-    text-align: center;
-    padding: 6px 7px;
+    font-size: 52px;
+    line-height: 1.18;
     word-break: break-word;
-  }
-  .pv-foot {
-    background: rgba(12, 14, 19, 0.95);
-    color: #d1d5db;
-    font-size: 7px;
-    font-weight: 600;
-    text-align: center;
-    padding: 2.5px 6px;
-    letter-spacing: 0.02em;
   }
 
   .scrub-wrap {
@@ -584,13 +626,10 @@
       <span>Pilih video atau foto dari tab Media</span>
     </div>
     <div class="drag-box" id="dragBox">
-      <div class="pv-card">
-        <div class="pv-top">
-          <span id="prevSource">sc/</span>
-          <span>REPOSTIUM</span>
-        </div>
-        <div class="pv-body" id="prevTitle">JUDUL UTAMA BERITA REPOSTIUM DI SINI</div>
-        <div class="pv-foot">@repostium.id</div>
+      <div class="tpl-canvas" id="tplCanvas">
+        <img class="tpl-bg" src="repostium_textbox.png" alt="" draggable="false">
+        <div class="tpl-tab-box"><span id="prevSource">sc/</span></div>
+        <div class="tpl-title-box"><span id="prevTitle">JUDUL UTAMA BERITA REPOSTIUM DI SINI</span></div>
       </div>
     </div>
   </div>
@@ -907,6 +946,14 @@ window.onNativeFrameReady = function(dataUrl) {
   document.getElementById('stageEmptyHint').style.display = 'none';
 };
 
+function syncTemplateScale() {
+  const stage = document.getElementById('stageWrap');
+  const cvs = document.getElementById('tplCanvas');
+  if (!stage || !cvs) return;
+  const w = stage.clientWidth || 192;
+  cvs.style.transform = `scale(${(w / 1080).toFixed(5)})`;
+}
+
 function applyBoxPosition() {
   boxX = Math.max(-0.25, Math.min(0.25, boxX));
   boxY = Math.max(0.14, Math.min(0.87, boxY));
@@ -916,6 +963,7 @@ function applyBoxPosition() {
   dragBox.style.left = ((0.5 + boxX) * 100).toFixed(2) + '%';
   dragBox.style.top = (boxY * 100).toFixed(2) + '%';
   dragBox.style.transform = `translate(-50%, -50%) scale(${boxScale.toFixed(3)})`;
+  syncTemplateScale();
 
   document.getElementById('boxYIn').value = (boxY * 100).toFixed(1);
   document.getElementById('boxYVal').textContent = Math.round(boxY * 100);
@@ -1233,10 +1281,33 @@ function onCardEdit(i, val) {
   saveDraft();
 }
 
+function fitTemplateText() {
+  const srcEl = document.getElementById('prevSource');
+  if (srcEl) {
+    for (let sz = 17; sz >= 9; sz -= 1) {
+      srcEl.style.fontSize = sz + 'px';
+      if (srcEl.scrollWidth <= 119) break;
+    }
+  }
+  const titleEl = document.getElementById('prevTitle');
+  if (titleEl) {
+    for (let sz = 60; sz >= 24; sz -= 2) {
+      titleEl.style.fontSize = sz + 'px';
+      if (titleEl.offsetHeight <= 228 && titleEl.scrollWidth <= 904) break;
+    }
+  }
+}
+
 function updateLivePreview() {
   document.getElementById('prevSource').textContent = document.getElementById('sourceIn').value.trim() || 'sc/';
   const cur = cards[selectedCardIdx] || cards[0] || { text: '' };
   document.getElementById('prevTitle').textContent = (cur.text || 'TEKS REPOSTIUM').toUpperCase();
+  fitTemplateText();
+}
+
+window.addEventListener('resize', () => { syncTemplateScale(); fitTemplateText(); });
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(() => fitTemplateText()).catch(() => {});
 }
 
 window.onNativeAudioPicked = function(info) {

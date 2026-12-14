@@ -18,8 +18,10 @@
     --green:#4ade80;
     --red:#f87171;
   }
+  @font-face{font-family:"RepostiumTitle";src:url("fonts/PlusJakartaSans-ExtraBold.ttf") format("truetype");font-weight:800;font-style:normal}
+  @font-face{font-family:"RepostiumLabel";src:url("fonts/NotoSans-Bold.ttf") format("truetype");font-weight:700;font-style:normal}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:13px;line-height:1.4;overscroll-behavior:none}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:13px;line-height:1.4;overscroll-behavior:none;-webkit-text-size-adjust:none}
   body{display:flex;flex-direction:column;min-height:100vh;padding-bottom:72px}
 
   /* Top App Bar (CapCut-style minimal header) */
@@ -35,10 +37,14 @@
   .stage-shell{position:relative;width:198px;height:352px;background:#0b0c10;border:1px solid var(--line-strong);border-radius:10px;overflow:hidden;touch-action:none;user-select:none;box-shadow:0 12px 32px rgba(0,0,0,0.55)}
   #stageBgImg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;pointer-events:none}
   #stageEmptyHint{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#5b6476;font-size:11px;text-align:center;padding:16px;pointer-events:none}
-  #dragBox{position:absolute;left:50%;top:86.46%;width:100%;height:27.08%;transform:translate(-50%,-50%);cursor:grab;padding:4px 8px 6px;display:flex;flex-direction:column;justify-content:center}
-  .prev-tab{align-self:flex-start;margin-left:8px;background:#101218;color:#fff;font-size:7px;font-weight:800;padding:2px 6px;border-radius:4px 4px 0 0;border:1px solid rgba(255,255,255,0.16)}
-  .prev-body{flex:1;background:var(--accent);color:#0b0d11;border-radius:0 7px 7px 7px;padding:5px 7px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;font-size:8px;line-height:1.18;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.4)}
-  .prev-foot{display:flex;justify-content:space-between;background:var(--accent);color:#0b0d11;margin-top:2px;padding:2px 7px;border-radius:4px;font-size:7px;font-weight:800}
+  #dragBox{position:absolute;left:50%;top:86.4583%;width:100%;height:27.0833%;transform:translate(-50%,-50%);transform-origin:center center;overflow:hidden;cursor:grab;touch-action:none;user-select:none}
+  #dragBox:active{cursor:grabbing}
+  .tpl-canvas{position:absolute;left:0;top:0;width:1080px;height:520px;transform-origin:top left;pointer-events:none;overflow:hidden}
+  .tpl-bg{position:absolute;left:0;bottom:0;width:1080px;height:1920px;object-fit:fill;display:block;pointer-events:none;user-select:none}
+  .tpl-tab-box{position:absolute;left:118px;top:59px;width:119px;height:36px;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none}
+  #prevSource{color:#ffffff;font-family:"RepostiumLabel","Noto Sans",sans-serif;font-weight:700;font-size:16px;line-height:1;white-space:nowrap;text-align:center}
+  .tpl-title-box{position:absolute;left:88px;top:116px;width:904px;height:228px;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none}
+  #prevTitle{display:block;width:100%;text-align:center;color:#0b0d11;font-family:"RepostiumTitle","Plus Jakarta Sans",sans-serif;font-weight:800;font-size:52px;line-height:1.18;word-break:break-word}
 
   .transport-bar{width:100%;max-width:440px;margin-top:9px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
   .scrub-inline{display:none;width:100%;max-width:440px;margin-top:6px;align-items:center;gap:8px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -149,9 +155,11 @@
       <span>Monitor 9:16<br>Pilih media di tab Media</span>
     </div>
     <div id="dragBox">
-      <div class="prev-tab" id="prevSource">sc/</div>
-      <div class="prev-body" id="prevTitle">JUDUL UTAMA BERITA REPOSTIUM DI SINI</div>
-      <div class="prev-foot"><span>Repostium MEDIA</span><span>@repostium.id</span></div>
+      <div class="tpl-canvas" id="tplCanvas">
+        <img class="tpl-bg" src="repostium_textbox.png" alt="" draggable="false">
+        <div class="tpl-tab-box"><span id="prevSource">sc/</span></div>
+        <div class="tpl-title-box"><span id="prevTitle">JUDUL UTAMA BERITA REPOSTIUM DI SINI</span></div>
+      </div>
     </div>
   </div>
 
@@ -605,6 +613,14 @@ window.onNativeFrameReady = function(dataUrl) {
   document.getElementById('stageEmptyHint').style.display = 'none';
 };
 
+function syncTemplateScale() {
+  const stage = document.getElementById('stageWrap');
+  const cvs = document.getElementById('tplCanvas');
+  if (!stage || !cvs) return;
+  const w = stage.clientWidth || 198;
+  cvs.style.transform = `scale(${(w / 1080).toFixed(5)})`;
+}
+
 function applyBoxPosition() {
   boxX = Math.max(-0.25, Math.min(0.25, boxX));
   boxY = Math.max(0.14, Math.min(0.87, boxY));
@@ -614,6 +630,7 @@ function applyBoxPosition() {
   dragBox.style.left = ((0.5 + boxX) * 100).toFixed(2) + '%';
   dragBox.style.top = (boxY * 100).toFixed(2) + '%';
   dragBox.style.transform = `translate(-50%, -50%) scale(${boxScale.toFixed(3)})`;
+  syncTemplateScale();
 
   document.getElementById('boxYIn').value = (boxY * 100).toFixed(1);
   document.getElementById('boxYVal').textContent = Math.round(boxY * 100);
@@ -776,10 +793,33 @@ function onCardEdit(i, val) {
   saveDraft();
 }
 
+function fitTemplateText() {
+  const srcEl = document.getElementById('prevSource');
+  if (srcEl) {
+    for (let sz = 17; sz >= 9; sz -= 1) {
+      srcEl.style.fontSize = sz + 'px';
+      if (srcEl.scrollWidth <= 119) break;
+    }
+  }
+  const titleEl = document.getElementById('prevTitle');
+  if (titleEl) {
+    for (let sz = 60; sz >= 24; sz -= 2) {
+      titleEl.style.fontSize = sz + 'px';
+      if (titleEl.offsetHeight <= 228 && titleEl.scrollWidth <= 904) break;
+    }
+  }
+}
+
 function updateLivePreview() {
   document.getElementById('prevSource').textContent = document.getElementById('sourceIn').value.trim() || 'sc/';
   const cur = cards[selectedCardIdx] || cards[0] || { text: '' };
   document.getElementById('prevTitle').textContent = (cur.text || 'TEKS REPOSTIUM').toUpperCase();
+  fitTemplateText();
+}
+
+window.addEventListener('resize', () => { syncTemplateScale(); fitTemplateText(); });
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(() => fitTemplateText()).catch(() => {});
 }
 
 function parseRawScript() {

@@ -515,6 +515,70 @@ class RepostiumDesktopApp:
     def _on_scrub(self):
         self._redraw_canvas(fetch_frame=True)
 
+    def _render_template_preview_pil(self, cur_txt: str, src_txt: str, out_w: int, out_h: int):
+        try:
+            from PIL import ImageDraw
+            import render_judul as rj
+            if not hasattr(self, "_tpl_slice") or self._tpl_slice is None:
+                full = rj.load_unified_template()
+                self._tpl_slice = full.crop((0, 1400, rj.OUT_W, rj.OUT_H))
+            cache_key = (cur_txt, src_txt, out_w, out_h)
+            if getattr(self, "_tpl_cache_key", None) == cache_key and getattr(self, "_tpl_cache_img", None) is not None:
+                return self._tpl_cache_img
+
+            img = self._tpl_slice.copy()
+            draw = ImageDraw.Draw(img)
+            y_shift = -1400.0
+
+            s = (src_txt or "sc/").strip()
+            if s:
+                max_tab_w = rj.TAB_TEXT_X2 - rj.TAB_TEXT_X1
+                lbl_size = 15
+                lbl_font = rj._load_font(rj.FONT_LABEL_PATH, lbl_size)
+                while lbl_size >= 9:
+                    lbl_font = rj._load_font(rj.FONT_LABEL_PATH, lbl_size)
+                    if draw.textlength(s, font=lbl_font) <= max_tab_w:
+                        break
+                    lbl_size -= 1
+                while draw.textlength(s, font=lbl_font) > max_tab_w and len(s) > 4:
+                    s = s[:-2] + "…"
+                tw = draw.textlength(s, font=lbl_font)
+                tb = draw.textbbox((0, 0), "Ag", font=lbl_font)
+                th = tb[3] - tb[1]
+                tx = rj.TAB_TEXT_X1 + max(0.0, (max_tab_w - tw) / 2.0)
+                ty = (rj.TAB_Y1 + y_shift) + ((rj.TAB_Y2 - rj.TAB_Y1) - th) / 2.0 - tb[1]
+                draw.text((tx, ty), s, font=lbl_font, fill=(255, 255, 255, 255))
+
+            title_up = (cur_txt or "").strip().upper()
+            if title_up:
+                inner_w = rj.TEXT_X2 - rj.TEXT_X1
+                inner_h = rj.TEXT_Y2 - rj.TEXT_Y1
+                center_x = (rj.TEXT_X1 + rj.TEXT_X2) / 2.0
+                chosen_size, chosen_lines = 24, [title_up]
+                for size in range(60, 23, -2):
+                    fnt = rj._load_font(rj.FONT_TITLE_PATH, size)
+                    lines = rj._wrap_text(draw, title_up, fnt, inner_w)
+                    if len(lines) <= rj.MAX_LINES and len(lines) * (size * 1.22) <= inner_h:
+                        chosen_size, chosen_lines = size, lines
+                        break
+                fnt = rj._load_font(rj.FONT_TITLE_PATH, chosen_size)
+                lh = chosen_size * 1.22
+                total_h = len(chosen_lines) * lh
+                y_cursor = (rj.TEXT_Y1 + y_shift) + (inner_h - total_h) / 2.0
+                ab = draw.textbbox((0, 0), "H", font=fnt)
+                y_offset = (lh - (ab[3] - ab[1])) / 2.0 - ab[1]
+                for line in chosen_lines:
+                    lw = draw.textlength(line, font=fnt)
+                    draw.text((center_x - lw / 2.0, y_cursor + y_offset), line, font=fnt, fill=(11, 13, 17, 255))
+                    y_cursor += lh
+
+            resized = img.resize((out_w, out_h), Image.Resampling.BILINEAR)
+            self._tpl_cache_key = cache_key
+            self._tpl_cache_img = resized
+            return resized
+        except Exception:
+            return None
+
     def _redraw_canvas(self, fetch_frame: bool = False):
         self.canvas.delete("all")
         if fetch_frame and self.active_media:
@@ -537,26 +601,26 @@ class RepostiumDesktopApp:
         else:
             self.canvas.create_text(CANVAS_W // 2, CANVAS_H // 2, text="Preview Video 9:16\n(Pilih media di kiri)", fill="#52607A", font=("Segoe UI", 9), justify="center")
 
-        # Scaled & positioned Repostium unified card + footer preview
+        # Scaled & positioned Repostium official unified template PNG preview
         sc = self.box_scale
-        bw = CANVAS_W * 0.925 * sc
-        bh = CANVAS_H * (520.0 / 1920.0) * sc
+        bw = max(40, int(round(CANVAS_W * sc)))
+        bh = max(20, int(round(CANVAS_H * (520.0 / 1920.0) * sc)))
         cx = (0.5 + self.box_x) * CANVAS_W
         cy = self.box_y * CANVAS_H
-        x1, y1 = cx - bw / 2.0, cy - bh / 2.0
-        x2, y2 = cx + bw / 2.0, cy + bh / 2.0
 
-        main_y2 = y1 + bh * 0.72
-        tab_h = max(12, bh * 0.12)
-        tab_w = max(46, bw * 0.26)
-        self.canvas.create_rectangle(x1, y1 + tab_h * 0.4, x2, main_y2, fill="#EAC91B", outline="#0B0D11", width=1)
-        self.canvas.create_rectangle(x1 + 8 * sc, y1, x1 + 8 * sc + tab_w, y1 + tab_h, fill="#0B0D11", outline="#333333")
-        self.canvas.create_text(x1 + 8 * sc + tab_w / 2, y1 + tab_h / 2, text=(self.source_var.get().strip() or "sc/")[:14], fill="#FFFFFF", font=("Segoe UI", max(6, int(round(7 * sc))), "bold"))
-        cur_txt = (self.cards[self.selected_card_idx]["text"] if self.cards else "").upper()
-        self.canvas.create_text(cx, (y1 + tab_h + main_y2) / 2, text=cur_txt[:68], fill="#0B0D11", font=("Segoe UI", max(6, int(round(7.5 * sc))), "bold"), width=max(80, int(bw - 18)), justify="center")
-        foot_y1 = main_y2 + 3 * sc
-        self.canvas.create_rectangle(x1, foot_y1, x2, y2, fill="#EAC91B", outline="#0B0D11", width=1)
-        self.canvas.create_text(cx, (foot_y1 + y2) / 2, text="Repostium MEDIA   |   @repostium.id", fill="#0B0D11", font=("Segoe UI", max(6, int(round(7 * sc))), "bold"))
+        tpl_card = self._render_template_preview_pil(
+            cur_txt=(self.cards[self.selected_card_idx]["text"] if self.cards else "").upper(),
+            src_txt=(self.source_var.get().strip() or "sc/"),
+            out_w=bw,
+            out_h=bh,
+        )
+        if tpl_card is not None:
+            self.card_preview_photo = ImageTk.PhotoImage(tpl_card)
+            self.canvas.create_image(cx, cy, anchor="center", image=self.card_preview_photo)
+        else:
+            x1, y1 = cx - bw / 2.0, cy - bh / 2.0
+            x2, y2 = cx + bw / 2.0, cy + bh / 2.0
+            self.canvas.create_rectangle(x1, y1, x2, y2, fill="#EAC91B", outline="#0B0D11", width=1)
 
     def update_card_preview_text(self):
         self._redraw_canvas(fetch_frame=False)
