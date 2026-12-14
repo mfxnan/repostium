@@ -1,216 +1,818 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Repostium Studio GPU (iOS)</title>
+<title>Repostium Studio</title>
 <style>
-  :root{--bg:#0b0d12;--card:#141821;--line:#262d3d;--yellow:#fed815;--text:#eef2f8;--muted:#93a0b8;--green:#2ecc71;--red:#ff5a5f}
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;padding:12px 12px calc(48px + env(safe-area-inset-bottom))}
-  .hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 4px 12px;border-bottom:1px solid var(--line);margin-bottom:12px}
-  .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px}
-  .badge{background:var(--yellow);color:#0b0d11;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800}
-  .gpu-pill{background:#122b1e;color:#65e69b;border:1px solid #1f5c39;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:700}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px;margin-bottom:12px}
-  h2{margin:0 0 10px;font-size:14.5px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
-  label{display:block;font-size:11.5px;color:var(--muted);margin:10px 0 4px}
-  input,textarea,select{width:100%;background:#0c0f16;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit;font-size:13px}
-  textarea{min-height:84px;resize:vertical}
-  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-  .btn{border:0;border-radius:10px;padding:10px 13px;font-weight:700;font-size:12.5px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px}
-  .btn-yellow{background:var(--yellow);color:#0b0d11}
-  .btn-green{background:var(--green);color:#07180e}
-  .btn-red{background:var(--red);color:#fff}
-  .btn-ghost{background:#1c2230;color:var(--text);border:1px solid var(--line)}
-  .btn-sm{padding:6px 10px;font-size:11.5px;border-radius:8px}
-  .btn:disabled{opacity:.45}
-  .pill{display:inline-block;background:#1a2030;color:#b7c2d8;padding:3px 9px;border-radius:999px;font-size:11px}
-  .media-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-top:6px;background:#0e121a}
-  .media-item.active{border-color:var(--yellow);background:#1a180d}
-  .clip-row{background:#0e121a;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:6px;font-size:12px}
-  .card-row{background:#0e121a;border:1px solid var(--line);border-radius:10px;padding:9px;margin-top:7px}
-  .card-row.selected{border-color:var(--yellow)}
-  .card-row textarea{min-height:54px;font-size:12.5px}
-  .meta-box{padding:9px 11px;border-radius:10px;font-size:12px;margin-top:9px}
-  .meta-ok{background:#10291c;border:1px solid #1d5738;color:#7df2a8}
-  .meta-warn{background:#2d1616;border:1px solid #6b2626;color:#ff9e9e}
-  .progress-wrap{height:10px;background:#0a0d13;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-top:10px}
-  .progress-bar{height:100%;width:0%;background:linear-gradient(90deg,#fed815,#2ecc71);transition:width .2s}
-  .log-box{background:#090b10;border:1px solid var(--line);border-radius:10px;padding:9px;font-family:ui-monospace,monospace;font-size:11px;line-height:1.45;max-height:160px;overflow:auto;white-space:pre-wrap;color:#b9c6df;margin-top:8px}
+  :root {
+    --bg: #08090c;
+    --surface: #111318;
+    --surface-2: #171a21;
+    --surface-3: #1f232d;
+    --border: #232732;
+    --text: #f3f4f6;
+    --muted: #8e95a5;
+    --accent: #facc15;
+    --accent-ink: #0a0b0e;
+    --cyan: #22d3ee;
+    --green: #10b981;
+    --red: #ef4444;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+    font-size: 13px;
+    line-height: 1.4;
+    overscroll-behavior: none;
+  }
+  body {
+    min-height: 100vh;
+    padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Top Bar */
+  .top-bar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    height: calc(50px + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) 14px 0;
+    background: rgba(8, 9, 12, 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .brand-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex-shrink: 0;
+  }
+  .brand-title {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .tag-badge {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--muted);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 2px 8px;
+    white-space: nowrap;
+  }
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .pos-chip {
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 3px 9px;
+    max-width: 116px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .export-pill {
+    border: none;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 13px;
+    border-radius: 999px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  /* Monitor Stage */
+  .monitor-section {
+    padding: 12px 14px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    background: #0a0b0f;
+  }
+  .stage-wrap {
+    position: relative;
+    width: 192px;
+    height: 341px;
+    background: #000;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+  }
+  @media (max-height: 700px) {
+    .stage-wrap { width: 168px; height: 298px; }
+  }
+  .stage-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: none;
+    pointer-events: none;
+  }
+  .stage-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: #5b6273;
+    font-size: 11px;
+    text-align: center;
+    padding: 16px;
+    pointer-events: none;
+  }
+  .drag-box {
+    position: absolute;
+    left: 50%;
+    top: 86.4583%;
+    transform: translate(-50%, -50%) scale(1);
+    transform-origin: center center;
+    width: 84%;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+  .drag-box:active { cursor: grabbing; }
+  .pv-card {
+    border-radius: 7px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+    background: #14171f;
+  }
+  .pv-top {
+    background: rgba(15, 17, 23, 0.94);
+    color: #f9fafb;
+    font-size: 7.5px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    padding: 3px 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .pv-body {
+    background: #facc15;
+    color: #0b0d12;
+    font-size: 8.5px;
+    font-weight: 800;
+    line-height: 1.22;
+    text-align: center;
+    padding: 6px 7px;
+    word-break: break-word;
+  }
+  .pv-foot {
+    background: rgba(12, 14, 19, 0.95);
+    color: #d1d5db;
+    font-size: 7px;
+    font-weight: 600;
+    text-align: center;
+    padding: 2.5px 6px;
+    letter-spacing: 0.02em;
+  }
+
+  .scrub-wrap {
+    width: 100%;
+    max-width: 340px;
+    margin-top: 9px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 6px 10px;
+    display: none;
+  }
+  .scrub-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .scrub-row input[type="range"] { flex: 1; }
+
+  /* Workspace Sheet */
+  .workspace {
+    padding: 12px 14px 18px;
+    max-width: 560px;
+    margin: 0 auto;
+  }
+  .pane { display: none; }
+  .pane.active { display: block; }
+
+  .section-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    margin-bottom: 10px;
+  }
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 9px;
+  }
+  .section-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text);
+    margin: 0;
+  }
+
+  label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    margin: 8px 0 4px;
+  }
+  label:first-child { margin-top: 0; }
+
+  input[type="text"],
+  input[type="number"],
+  input:not([type]),
+  select,
+  textarea {
+    width: 100%;
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 8px 10px;
+    font-size: 12.5px;
+    font-family: inherit;
+    outline: none;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: #4b5568;
+  }
+  textarea {
+    min-height: 82px;
+    resize: vertical;
+    line-height: 1.4;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    height: 4px;
+    margin: 4px 0;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 8px 12px;
+    border-radius: 9px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: opacity 0.12s ease;
+  }
+  .btn:active { opacity: 0.78; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-sm { padding: 6px 10px; font-size: 11.5px; border-radius: 8px; }
+  .btn-yellow {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 700;
+  }
+  .btn-green {
+    background: var(--green);
+    border-color: var(--green);
+    color: #04150e;
+    font-weight: 700;
+  }
+  .btn-red {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(239, 68, 68, 0.4);
+    color: #fca5a5;
+  }
+  .btn-ghost {
+    background: var(--surface-2);
+    border-color: var(--border);
+    color: var(--text);
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 3px 9px;
+  }
+
+  /* Filmstrip Media */
+  .filmstrip {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 4px 0 2px;
+    scrollbar-width: none;
+  }
+  .filmstrip::-webkit-scrollbar { display: none; }
+  .media-item {
+    flex: 0 0 124px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 6px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .media-item.active {
+    border-color: var(--accent);
+    background: #1a1c22;
+  }
+  .media-thumb {
+    width: 100%;
+    height: 68px;
+    object-fit: cover;
+    border-radius: 6px;
+    background: #0b0d12;
+  }
+  .media-thumb-empty {
+    width: 100%;
+    height: 68px;
+    border-radius: 6px;
+    background: #0b0d12;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    font-size: 10px;
+  }
+  .media-name {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .media-meta {
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  /* Collapsible details */
+  details.drawer {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-top: 8px;
+  }
+  details.drawer summary {
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  details.drawer summary::-webkit-details-marker { display: none; }
+
+  .clip-row {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 9px;
+    margin-top: 6px;
+    font-size: 11.5px;
+  }
+
+  /* Text cards */
+  .card-row {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-top: 8px;
+  }
+  .card-row.selected {
+    border-color: var(--accent);
+  }
+  .card-row textarea {
+    min-height: 54px;
+    background: var(--surface);
+    font-size: 12px;
+  }
+
+  /* Meta status */
+  .meta-box {
+    margin-top: 8px;
+    border-radius: 9px;
+    padding: 8px 10px;
+    font-size: 11.5px;
+    line-height: 1.45;
+  }
+  .meta-ok {
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    color: #86efac;
+  }
+  .meta-warn {
+    background: rgba(250, 204, 21, 0.1);
+    border: 1px solid rgba(250, 204, 21, 0.35);
+    color: #fde68a;
+  }
+
+  /* Audio custom box */
+  .audio-custom-box {
+    margin-top: 8px;
+    padding: 9px 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    display: none;
+  }
+
+  /* Progress & Log */
+  .progress-wrap {
+    width: 100%;
+    height: 6px;
+    background: var(--surface-2);
+    border-radius: 999px;
+    overflow: hidden;
+    margin: 10px 0 4px;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: var(--green);
+    transition: width 0.2s ease;
+  }
+  .log-box {
+    margin-top: 8px;
+    background: #060709;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    color: #a1a8b8;
+    max-height: 130px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  /* Bottom Tab Dock */
+  .bottom-dock {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    background: rgba(11, 13, 18, 0.96);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    padding: 6px 4px calc(7px + env(safe-area-inset-bottom, 0px));
+  }
+  .dock-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 4px 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    cursor: pointer;
+  }
+  .dock-btn svg {
+    width: 19px;
+    height: 19px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .dock-btn.active {
+    color: var(--accent);
+  }
 </style>
 </head>
 <body>
-<div class="hdr">
-  <div class="brand"><span class="badge">REPOSTIUM</span> Studio</div>
-  <span class="gpu-pill">⚡ Metal GPU + VideoToolbox</span>
-</div>
 
-<!-- 1. BAHAN MEDIA -->
-<div class="card">
-  <h2>1. Bahan Video / Foto <span class="pill" id="totalClipDur">0 klip • 0.0s</span></h2>
-  <div class="row">
-    <button class="btn btn-yellow" style="flex:1.4" onclick="sendNative('pickGallery')">🖼 Foto &amp; Video iPhone</button>
-    <button class="btn btn-ghost btn-sm" style="flex:1" onclick="sendNative('pickFiles')">📁 Files / iCloud</button>
-    <button class="btn btn-ghost btn-sm" onclick="clearBahan()">🗑 Reset</button>
+<!-- TOP BAR -->
+<header class="top-bar">
+  <div class="brand">
+    <span class="brand-dot"></span>
+    <span class="brand-title">Repostium Studio</span>
+    <span class="tag-badge">Metal GPU</span>
   </div>
-  <div id="bahanList" style="margin-top:6px"><div class="pill">Belum ada media dipilih.</div></div>
+  <div class="top-actions">
+    <span class="pos-chip" id="posPill">Bawah (Default)</span>
+    <button class="export-pill" type="button" onclick="switchTab('export')">Export</button>
+  </div>
+</header>
 
-  <div class="row" style="margin-top:10px">
-    <div style="flex:1;min-width:140px">
-      <label style="margin-top:0">Target Durasi Video</label>
-      <select id="targetDurIn" onchange="if(clipsAuto)autoFillClips(lastAutoMode);else renderClipsList();saveDraft()">
-        <option value="59.5" selected>~1 Menit (59.5s — Direkomendasikan)</option>
-        <option value="45">45 Detik</option>
-        <option value="30">30 Detik</option>
-        <option value="cards">Ikuti Total Kartu Teks</option>
+<!-- ALWAYS-VISIBLE 9:16 MONITOR STAGE -->
+<section class="monitor-section">
+  <div class="stage-wrap" id="stageWrap">
+    <img class="stage-bg" id="stageBgImg" alt="">
+    <div class="stage-empty" id="stageEmptyHint">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+      <span>Pilih video atau foto dari tab Media</span>
+    </div>
+    <div class="drag-box" id="dragBox">
+      <div class="pv-card">
+        <div class="pv-top">
+          <span id="prevSource">sc/</span>
+          <span>REPOSTIUM</span>
+        </div>
+        <div class="pv-body" id="prevTitle">JUDUL UTAMA BERITA REPOSTIUM DI SINI</div>
+        <div class="pv-foot">@repostium.id</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scrub-wrap" id="frameScrubWrap">
+    <div class="scrub-row">
+      <span>Frame</span>
+      <input type="range" id="scrubRange" min="0" max="10" step="0.1" value="1.0" oninput="onScrub()">
+      <span><b id="scrubVal">1.0</b>s</span>
+    </div>
+  </div>
+</section>
+
+<!-- WORKSPACE SHEET -->
+<main class="workspace">
+
+  <!-- TAB 1: MEDIA -->
+  <section class="pane active" id="pane-media">
+    <div class="section-card">
+      <div class="section-head">
+        <h2 class="section-title">Bahan Video &amp; Foto</h2>
+        <button class="btn btn-red btn-sm" type="button" onclick="clearBahan()">Hapus</button>
+      </div>
+      <div class="row">
+        <button class="btn btn-yellow" style="flex:1" type="button" onclick="sendNative('pickGallery')">Galeri Foto</button>
+        <button class="btn btn-ghost" style="flex:1" type="button" onclick="sendNative('pickFiles')">File / iCloud</button>
+      </div>
+      <div class="filmstrip" id="bahanList" style="margin-top:8px">
+        <div class="pill">Belum ada media dipilih.</div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-head">
+        <h2 class="section-title">Durasi &amp; Susunan Klip</h2>
+        <span class="pill" id="totalClipDur">0 klip • 0.0s / 60s</span>
+      </div>
+      <label for="targetDurIn">Target Durasi Output</label>
+      <select id="targetDurIn" onchange="if(clipsAuto&&bahan.length)autoFillClips(lastAutoMode);else renderClipsList();saveDraft();">
+        <option value="59.5" selected>Maksimal 1 Menit (~59.5 detik)</option>
+        <option value="30">30 detik</option>
+        <option value="cards">Ikuti total durasi kartu teks</option>
       </select>
+      <div class="row" style="margin-top:8px">
+        <button class="btn btn-ghost btn-sm" style="flex:1" type="button" onclick="autoFillClips('highlights')">Auto Highlight</button>
+        <button class="btn btn-ghost btn-sm" style="flex:1" type="button" onclick="autoFillClips('sequential')">Utuh Berurutan</button>
+      </div>
+      <details class="drawer">
+        <summary><span>Detail Klip Terpakai</span><span>▾</span></summary>
+        <div id="clipsList"></div>
+      </details>
     </div>
-  </div>
-  <div class="row" style="margin-top:8px">
-    <button class="btn btn-ghost btn-sm" style="flex:1" onclick="autoFillClips('highlights')">⚡ Highlight ~60s</button>
-    <button class="btn btn-ghost btn-sm" style="flex:1" onclick="autoFillClips('full')">🎞 Pakai Utuh (≤1m)</button>
-  </div>
-  <div id="clipsList" style="margin-top:6px"></div>
-</div>
+  </section>
 
-<!-- 2. NASKAH & SUMBER -->
-<div class="card">
-  <h2>2. Naskah Berita &amp; Sumber <span class="pill" id="cardCountPill">3 kartu</span></h2>
-  <label>Tempel Teks Timestamp (00–05 DETIK ...)</label>
-  <textarea id="rawScriptIn" placeholder="Tempel teks 00–05 DETIK ... 55–60 DETIK di sini lalu klik Parse Otomatis"></textarea>
-  <div class="row" style="margin-top:7px">
-    <button class="btn btn-yellow btn-sm" style="flex:1" onclick="parseRawScript()">⚡ Parse Otomatis</button>
-    <button class="btn btn-ghost btn-sm" onclick="detectSourceOnly()">🔎 Deteksi Sumber</button>
-  </div>
-
-  <div class="row" style="margin-top:4px">
-    <div style="flex:1;min-width:130px">
-      <label>Label Sumber (Tab Gelap)</label>
-      <input id="sourceIn" value="sc/" oninput="updateLivePreview();saveDraft()">
+  <!-- TAB 2: TEKS & KARTU -->
+  <section class="pane" id="pane-teks">
+    <div class="section-card">
+      <div class="section-head">
+        <h2 class="section-title">Naskah &amp; Sumber</h2>
+      </div>
+      <textarea id="rawScriptIn" placeholder="Tempel naskah 00–05 DETIK ... 55–60 DETIK di sini"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="btn btn-yellow btn-sm" style="flex:1" type="button" onclick="parseRawScript()">Parse Naskah</button>
+        <button class="btn btn-ghost btn-sm" type="button" onclick="detectSourceOnly()">Deteksi sc/</button>
+        <button class="btn btn-ghost btn-sm" type="button" onclick="softenAllCards()">Haluskan</button>
+      </div>
+      <label for="sourceIn">Label Sumber (tab kiri textbox)</label>
+      <input id="sourceIn" value="sc/" oninput="updateLivePreview();checkMetaLive();saveDraft();">
+      <div class="meta-box meta-ok" id="metaBox">✓ Semua teks kartu aman dari kata pemicu moderasi Meta.</div>
     </div>
-    <div style="flex:1;min-width:130px">
-      <label>Slug Nama File</label>
-      <input id="slugIn" value="berita_repostium">
+
+    <div class="section-card">
+      <div class="section-head">
+        <h2 class="section-title">Kartu Teks <span class="pill" id="cardCountPill" style="margin-left:4px">3 kartu</span></h2>
+        <button class="btn btn-ghost btn-sm" type="button" onclick="addCard()">+ Kartu</button>
+      </div>
+      <div id="cardsEditor"></div>
     </div>
-  </div>
+  </section>
 
-  <label>Daftar Kartu Teks (Kartu #1 = Judul 5 Detik Awal)</label>
-  <div id="cardsEditor"></div>
-  <div class="row" style="margin-top:8px">
-    <button class="btn btn-ghost btn-sm" style="flex:1" onclick="addCard()">+ Tambah Kartu</button>
-    <button class="btn btn-ghost btn-sm" style="flex:1" onclick="softenAllCards()">✨ Perhalus Kata Meta</button>
-  </div>
-  <div id="metaBox" class="meta-box meta-ok">✓ Semua teks kartu aman dari kata pemicu moderasi Meta.</div>
-</div>
-
-<!-- 3. POSISI & UKURAN TEXTBOX (LIVE 9:16 PREVIEW) -->
-<div class="card">
-  <h2>3. Posisi &amp; Ukuran Textbox <span class="pill" id="posPill">Bawah (Default)</span></h2>
-  <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px">Seret kotak kuning langsung di preview 9:16, pilih preset cepat, atau atur slider.</div>
-  <div class="row" style="margin-bottom:8px">
-    <button class="btn btn-ghost btn-sm" style="flex:1" onclick="setBoxPreset('top')">⬆ Atas</button>
-    <button class="btn btn-ghost btn-sm" style="flex:1" onclick="setBoxPreset('mid')">◼ Tengah</button>
-    <button class="btn btn-yellow btn-sm" style="flex:1" onclick="setBoxPreset('bottom')">⬇ Bawah (Default)</button>
-  </div>
-
-  <div id="stageWrap" style="position:relative;width:240px;height:426.67px;margin:0 auto;background:#05070b;border:1px solid var(--line);border-radius:12px;overflow:hidden;touch-action:none;user-select:none">
-    <img id="stageBgImg" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;pointer-events:none">
-    <div id="stageEmptyHint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#52607a;font-size:11px;text-align:center;padding:16px;pointer-events:none">Preview Video 9:16<br>(Pilih media untuk melihat frame asli)</div>
-    <div id="dragBox" style="position:absolute;left:50%;top:86.46%;width:100%;height:27.08%;transform:translate(-50%,-50%);cursor:grab;padding:5px 9px 7px;display:flex;flex-direction:column;justify-content:center">
-      <div style="align-self:flex-start;margin-left:10px;background:#11141c;color:#fff;font-size:8px;font-weight:800;padding:2px 7px;border-radius:4px 4px 0 0;border:1px solid #333" id="prevSource">sc/</div>
-      <div style="flex:1;background:var(--yellow);color:#0b0d11;border-radius:0 8px 8px 8px;padding:6px 8px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:900;font-size:9.5px;line-height:1.2;overflow:hidden;box-shadow:0 3px 10px rgba(0,0,0,.45)" id="prevTitle">JUDUL UTAMA BERITA REPOSTIUM DI SINI</div>
-      <div style="display:flex;justify-content:space-between;background:var(--yellow);color:#0b0d11;margin-top:2px;padding:2px 8px;border-radius:5px;font-size:8px;font-weight:800"><span>Repostium MEDIA</span><span>@repostium.id</span></div>
+  <!-- TAB 3: POSISI TEXTBOX -->
+  <section class="pane" id="pane-posisi">
+    <div class="section-card">
+      <div class="section-head">
+        <h2 class="section-title">Posisi &amp; Skala Textbox</h2>
+      </div>
+      <div class="row">
+        <button class="btn btn-ghost btn-sm" style="flex:1" type="button" onclick="setBoxPreset('top')">Atas</button>
+        <button class="btn btn-ghost btn-sm" style="flex:1" type="button" onclick="setBoxPreset('mid')">Tengah</button>
+        <button class="btn btn-yellow btn-sm" style="flex:1" type="button" onclick="setBoxPreset('bottom')">Bawah Default</button>
+      </div>
+      <label>Posisi Vertikal (Y): <b id="boxYVal">86</b>%</label>
+      <input type="range" id="boxYIn" min="14" max="87" step="0.5" value="86.5" oninput="onPosSlider()">
+      <label>Geser Horizontal (X): <b id="boxXVal">0</b>%</label>
+      <input type="range" id="boxXIn" min="-25" max="25" step="1" value="0" oninput="onPosSlider()">
+      <label>Skala Box: <b id="boxScaleVal">100</b>%</label>
+      <input type="range" id="boxScaleIn" min="65" max="105" step="1" value="100" oninput="onPosSlider()">
+      <div style="font-size:11px;color:var(--muted);margin-top:6px">Tip: Geser langsung kotak kuning di layar monitor atas untuk penempatan cepat.</div>
     </div>
-  </div>
+  </section>
 
-  <div id="frameScrubWrap" style="display:none;margin-top:8px">
-    <label style="margin-top:0">Cek Frame Background (<span id="scrubVal">0.0</span>s)</label>
-    <input type="range" id="scrubRange" min="0" max="10" step="0.5" value="0" oninput="onScrub()">
-  </div>
-
-  <label>Posisi Vertikal (<span id="boxYVal">86</span>%)</label>
-  <input id="boxYIn" type="range" min="14" max="87" step="0.5" value="86.5" oninput="onPosSlider()">
-  <div class="row">
-    <div style="flex:1">
-      <label>Geser Kiri/Kanan (<span id="boxXVal">0</span>%)</label>
-      <input id="boxXIn" type="range" min="-25" max="25" step="1" value="0" oninput="onPosSlider()">
-    </div>
-    <div style="flex:1">
-      <label>Ukuran Box (<span id="boxScaleVal">100</span>%)</label>
-      <input id="boxScaleIn" type="range" min="65" max="105" step="1" value="100" oninput="onPosSlider()">
-    </div>
-  </div>
-</div>
-
-<!-- 4. BACKSOUND & METADATA -->
-<div class="card">
-  <h2>4. Backsound &amp; Metadata Upload</h2>
-  <div class="row">
-    <div style="flex:2;min-width:160px">
-      <label style="margin-top:0">Backsound Identitas Repostium</label>
+  <!-- TAB 4: AUDIO -->
+  <section class="pane" id="pane-audio">
+    <div class="section-card">
+      <div class="section-head">
+        <h2 class="section-title">Backsound Identitas</h2>
+      </div>
+      <label for="bgmMoodIn">Suasana Audio</label>
       <select id="bgmMoodIn" onchange="onBgmChange()">
-        <option value="none">Tanpa Backsound (Audio Asli Murni)</option>
-        <option value="berita">📰 Berita (Tegas &amp; Informatif)</option>
-        <option value="kriminal">🚨 Kriminal (Tegang &amp; Investigasi)</option>
-        <option value="sedih">😢 Sedih (Haru &amp; Empatik)</option>
-        <option value="bahagia">😊 Bahagia (Positif &amp; Hangat)</option>
-        <option value="lucu">😄 Lucu (Ceria &amp; Unik)</option>
-        <option value="custom">🎵 Audio Custom (Files / iCloud Drive)</option>
+        <option value="none">Tanpa Backsound (Audio Asli Utuh)</option>
+        <option value="berita">Berita (Tegas &amp; Fokus)</option>
+        <option value="kriminal">Kriminal (Ketegangan)</option>
+        <option value="sedih">Sedih (Empati)</option>
+        <option value="bahagia">Bahagia (Hangat)</option>
+        <option value="lucu">Lucu (Ringan)</option>
+        <option value="custom">Audio Custom (MP3 / M4A / WAV)</option>
       </select>
-    </div>
-    <div style="flex:1;min-width:110px">
-      <label style="margin-top:0">Vol (<span id="bgmVolVal">22</span>%)</label>
-      <input id="bgmVolIn" type="range" min="8" max="45" step="1" value="22" oninput="onBgmVolChange()">
-    </div>
-  </div>
-  <div id="bgmCustomWrap" style="display:none;margin-top:8px;padding:9px;background:#0c0f16;border:1px solid var(--line);border-radius:10px">
-    <div class="row">
-      <button class="btn btn-yellow btn-sm" onclick="sendNative('pickAudio')">🎵 Pilih File Audio</button>
-      <button class="btn btn-ghost btn-sm" id="bgmCustomPlayBtn" style="display:none" onclick="toggleCustomAudioPreview()">▶ Tes</button>
-      <button class="btn btn-red btn-sm" id="bgmCustomClearBtn" style="display:none" onclick="clearCustomAudio()">✕</button>
-    </div>
-    <div id="bgmCustomName" style="font-size:11.5px;color:var(--muted);margin-top:6px">Mendukung MP3, M4A, AAC, WAV, FLAC, AIFF, CAF dari Files/iCloud.</div>
-  </div>
-  <audio id="bgmPreview" controls playsinline style="display:none;width:100%;height:36px;margin-top:8px"></audio>
 
-  <label>Judul YouTube Shorts (≤ 70 kar)</label>
-  <input id="ytTitleIn" placeholder="Otomatis dari Kartu #1 jika kosong">
-  <label>Hashtag</label>
-  <input id="tagsIn" value="#Repostium #RepostiumMedia #BeritaTerkini #KabarDaerah">
-  <label>Pinned Comment</label>
-  <input id="pinIn" value="Menurut kamu bagaimana soal peristiwa ini? Tulis pendapatmu di kolom komentar 👇">
-</div>
+      <div class="audio-custom-box" id="bgmCustomWrap">
+        <div class="row" style="justify-content:space-between">
+          <div style="flex:1;min-width:0">
+            <div id="bgmCustomName" style="font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Mendukung MP3, M4A, AAC, WAV, FLAC, AIFF, CAF dari Files/iCloud.</div>
+          </div>
+          <div class="row" style="gap:5px">
+            <button class="btn btn-ghost btn-sm" type="button" onclick="sendNative('pickAudio')">Pilih File</button>
+            <button class="btn btn-yellow btn-sm" type="button" id="bgmCustomPlayBtn" style="display:none" onclick="toggleCustomAudioPreview()">▶ Tes</button>
+            <button class="btn btn-red btn-sm" type="button" id="bgmCustomClearBtn" style="display:none" onclick="clearCustomAudio()">✕</button>
+          </div>
+        </div>
+      </div>
 
-<!-- 5. GPU RENDER -->
-<div class="card">
-  <h2>5. Render Video GPU <span class="pill" id="pctPill">0%</span></h2>
-  <div class="row">
-    <button class="btn btn-green" style="flex:1" id="renderBtn" onclick="startGpuRender()">⚡ Render Video GPU (H.264 Metal)</button>
-    <button class="btn btn-red btn-sm" id="cancelBtn" style="display:none" onclick="sendNative('cancelRender')">⏹ Batal</button>
-  </div>
-  <div class="progress-wrap"><div class="progress-bar" id="progBar"></div></div>
-  <div class="log-box" id="logBox">Siap merender 1080x1920 via iOS Metal + VideoToolbox H.264...</div>
-</div>
+      <audio id="bgmPreview" controls playsinline style="display:none;width:100%;margin-top:8px"></audio>
 
-<!-- 6. HASIL -->
-<div class="card" id="resultCard" style="display:none">
-  <h2>6. Hasil Tersimpan di Foto iPhone</h2>
-  <div class="pill" id="savedPathPill" style="margin-bottom:8px">Foto iPhone</div>
-  <div class="row">
-    <button class="btn btn-yellow" style="flex:1" onclick="sendNative('openLastVideo')">▶ Putar Video</button>
-    <button class="btn btn-green" style="flex:1" onclick="sendNative('shareLastVideo')">📤 Bagikan / Simpan Files</button>
-  </div>
-  <label>Caption IG / FB / Threads (≤ 500 kar)</label>
-  <textarea id="resSocial" style="min-height:95px;font-size:12px"></textarea>
-  <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:6px" onclick="copySocial()">📋 Salin Caption 500 Karakter</button>
-  <label>Paket Metadata Lengkap</label>
-  <textarea id="resMeta" style="min-height:110px;font-size:11.5px"></textarea>
-</div>
+      <label>Volume Backsound: <b id="bgmVolVal">22</b>%</label>
+      <input type="range" id="bgmVolIn" min="5" max="60" step="1" value="22" oninput="onBgmVolChange()">
+    </div>
+  </section>
+
+  <!-- TAB 5: EXPORT -->
+  <section class="pane" id="pane-export">
+    <div class="section-card">
+      <div class="section-head">
+        <h2 class="section-title">Render GPU (Metal + H.264)</h2>
+        <span class="pill" id="pctPill">0%</span>
+      </div>
+
+      <details class="drawer" style="margin-top:0;margin-bottom:10px">
+        <summary><span>Metadata &amp; Penamaan File</span><span>▾</span></summary>
+        <label for="slugIn">Nama Proyek (slug)</label>
+        <input id="slugIn" value="berita_repostium">
+        <label for="ytTitleIn">Judul Paket Metadata (≤ 70 kar)</label>
+        <input id="ytTitleIn" placeholder="Otomatis dari Kartu #1">
+        <label for="tagsIn">Hashtag</label>
+        <input id="tagsIn" value="#Repostium #RepostiumMedia #BeritaTerkini #KabarDaerah">
+        <label for="pinIn">Pinned Comment</label>
+        <input id="pinIn" value="Menurut kamu bagaimana soal peristiwa ini? Tulis pendapatmu di kolom komentar 👇">
+      </details>
+
+      <div class="row">
+        <button class="btn btn-green" style="flex:1" type="button" id="renderBtn" onclick="startGpuRender()">Export Video 1080×1920</button>
+        <button class="btn btn-red btn-sm" type="button" id="cancelBtn" style="display:none" onclick="sendNative('cancelRender')">Batal</button>
+      </div>
+
+      <div class="progress-wrap"><div class="progress-bar" id="progBar"></div></div>
+
+      <details class="drawer">
+        <summary><span>Log Render GPU</span><span>▾</span></summary>
+        <div class="log-box" id="logBox">Siap merender 1080x1920 via iOS Metal + VideoToolbox H.264...</div>
+      </details>
+    </div>
+
+    <div class="section-card" id="resultCard" style="display:none">
+      <div class="section-head">
+        <h2 class="section-title">Hasil Video Siap</h2>
+        <span class="pill" id="savedPathPill">Foto iPhone</span>
+      </div>
+      <div class="row">
+        <button class="btn btn-yellow" style="flex:1" type="button" onclick="sendNative('openLastVideo')">▶ Putar Video</button>
+        <button class="btn btn-green" style="flex:1" type="button" onclick="sendNative('shareLastVideo')">Bagikan / Simpan</button>
+      </div>
+      <label for="resSocial">Caption IG / FB / Threads (≤ 500 kar)</label>
+      <textarea id="resSocial" style="min-height:88px;font-size:12px"></textarea>
+      <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:6px" type="button" onclick="copySocial()">Salin Caption 500 Karakter</button>
+      <label for="resMeta">Paket Metadata Lengkap</label>
+      <textarea id="resMeta" style="min-height:100px;font-size:11.5px"></textarea>
+    </div>
+  </section>
+
+</main>
+
+<!-- BOTTOM DOCK -->
+<nav class="bottom-dock" aria-label="Navigasi Editor">
+  <button class="dock-btn active" type="button" data-tab="media" onclick="switchTab('media')">
+    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 9l5 3-5 3V9z"/></svg>
+    <span>Media</span>
+  </button>
+  <button class="dock-btn" type="button" data-tab="teks" onclick="switchTab('teks')">
+    <svg viewBox="0 0 24 24"><path d="M4 7V5h16v2"/><path d="M12 5v14"/><path d="M8 19h8"/></svg>
+    <span>Teks</span>
+  </button>
+  <button class="dock-btn" type="button" data-tab="posisi" onclick="switchTab('posisi')">
+    <svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8 15h8"/></svg>
+    <span>Posisi</span>
+  </button>
+  <button class="dock-btn" type="button" data-tab="audio" onclick="switchTab('audio')">
+    <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+    <span>Audio</span>
+  </button>
+  <button class="dock-btn" type="button" data-tab="export" onclick="switchTab('export')">
+    <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg>
+    <span>Export</span>
+  </button>
+</nav>
 
 <script>
 function sendNative(action, extra) {
   window.webkit.messageHandlers.repostium.postMessage(Object.assign({ action }, extra || {}));
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + tab));
+  document.querySelectorAll('.dock-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
 }
 
 let bahan = [];
@@ -264,14 +866,9 @@ function renderBahanList() {
   }
   box.innerHTML = bahan.map((b, i) => `
     <div class="media-item ${activeMedia && activeMedia.path === b.path ? 'active' : ''}" onclick="selectMedia(${i})">
-      <div class="row" style="flex:1;overflow:hidden;flex-wrap:nowrap">
-        ${b.thumb ? `<img src="${b.thumb}" style="width:36px;height:48px;object-fit:cover;border-radius:6px;flex-shrink:0;background:#0b0d12">` : '<div style="width:36px;height:48px;border-radius:6px;flex-shrink:0;background:#1c2230"></div>'}
-        <div style="overflow:hidden">
-          <div style="font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(b.name)}</div>
-          <div style="font-size:11px;color:var(--muted)">${escHtml((b.type || 'video').toUpperCase())} • ${b.dur}s • ${b.size_mb} MB</div>
-        </div>
-      </div>
-      <span class="pill">Preview</span>
+      ${b.thumb ? `<img class="media-thumb" src="${b.thumb}" alt="">` : '<div class="media-thumb-empty">Media</div>'}
+      <div class="media-name">${escHtml(b.name)}</div>
+      <div class="media-meta">${escHtml((b.type || 'video').toUpperCase())} • ${b.dur}s</div>
     </div>
   `).join('');
 }
@@ -436,7 +1033,7 @@ function renderClipsList() {
     <div class="clip-row">
       <div class="row" style="justify-content:space-between">
         <b>#${i+1} ${escHtml(c.name.slice(0,26))}</b>
-        <button class="btn btn-red btn-sm" style="padding:2px 7px" onclick="clips.splice(${i},1);clipsAuto=false;renderClipsList()">✕</button>
+        <button class="btn btn-red btn-sm" style="padding:2px 7px" type="button" onclick="clips.splice(${i},1);clipsAuto=false;renderClipsList()">✕</button>
       </div>
       <div style="color:var(--muted);margin-top:2px">${c.t0}s → ${c.t1}s (${c.dur}s)</div>
     </div>
@@ -608,7 +1205,7 @@ function renderCardsEditor() {
         <div class="row" style="gap:5px">
           <span style="font-size:11px;color:var(--muted)">Detik:</span>
           <input type="number" step="0.5" value="${c.dur}" style="width:54px;padding:3px 6px;font-size:11.5px" oninput="cards[${i}].dur=parseFloat(this.value)||5;if(clipsAuto&&bahan.length)autoFillClips(lastAutoMode);else renderClipsList();saveDraft();">
-          ${cards.length > 1 ? `<button class="btn btn-red btn-sm" style="padding:2px 7px" onclick="event.stopPropagation();cards.splice(${i},1);selectedCardIdx=Math.min(selectedCardIdx,cards.length-1);renderCardsEditor();checkMetaLive()">✕</button>` : ''}
+          ${cards.length > 1 ? `<button class="btn btn-red btn-sm" style="padding:2px 7px" type="button" onclick="event.stopPropagation();cards.splice(${i},1);selectedCardIdx=Math.min(selectedCardIdx,cards.length-1);renderCardsEditor();checkMetaLive()">✕</button>` : ''}
         </div>
       </div>
       <textarea oninput="onCardEdit(${i}, this.value)">${escHtml(c.text)}</textarea>
@@ -775,6 +1372,7 @@ window.onNativeRenderSuccess = function(res) {
   document.getElementById('resSocial').value = res.socialPost || '';
   document.getElementById('resMeta').value = res.metaText || '';
   document.getElementById('resultCard').style.display = 'block';
+  switchTab('export');
   document.getElementById('resultCard').scrollIntoView({ behavior: 'smooth' });
 };
 

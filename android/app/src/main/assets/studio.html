@@ -3,251 +3,430 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Repostium Studio GPU</title>
+<title>Repostium Studio</title>
 <style>
-  :root{--bg:#0b0d12;--card:#141821;--line:#262d3d;--yellow:#fed815;--text:#eef2f8;--muted:#93a0b8;--green:#2ecc71;--red:#ff5a5f}
+  :root{
+    --bg:#08090c;
+    --panel:#111318;
+    --surface:#171a22;
+    --surface2:#1e222d;
+    --line:rgba(255,255,255,0.08);
+    --line-strong:rgba(255,255,255,0.15);
+    --accent:#f4ce14;
+    --text:#eceff4;
+    --muted:#848d9f;
+    --green:#4ade80;
+    --red:#f87171;
+  }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif;padding:12px 12px 48px}
-  .hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 4px 12px;border-bottom:1px solid var(--line);margin-bottom:12px}
-  .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px}
-  .badge{background:var(--yellow);color:#0b0d11;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800}
-  .gpu-pill{background:#122b1e;color:#65e69b;border:1px solid #1f5c39;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:700}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px;margin-bottom:12px}
-  h2{margin:0 0 10px;font-size:14.5px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
-  label{display:block;font-size:11.5px;color:var(--muted);margin:10px 0 4px}
-  input,textarea,select{width:100%;background:#0c0f16;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit;font-size:13px}
-  textarea{min-height:84px;resize:vertical}
-  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-  .btn{border:0;border-radius:10px;padding:10px 13px;font-weight:700;font-size:12.5px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px}
-  .btn-yellow{background:var(--yellow);color:#0b0d11}
-  .btn-green{background:var(--green);color:#07180e}
-  .btn-red{background:var(--red);color:#fff}
-  .btn-ghost{background:#1c2230;color:var(--text);border:1px solid var(--line)}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:13px;line-height:1.4;overscroll-behavior:none}
+  body{display:flex;flex-direction:column;min-height:100vh;padding-bottom:72px}
+
+  /* Top App Bar (CapCut-style minimal header) */
+  .topbar{position:sticky;top:0;z-index:30;height:48px;padding:0 14px;background:rgba(8,9,12,0.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;letter-spacing:-0.01em}
+  .brand-mark{width:22px;height:22px;border-radius:6px;background:var(--accent);color:#090a0d;font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center}
+  .gpu-tag{font-size:10.5px;color:var(--muted);background:var(--surface);border:1px solid var(--line);padding:2px 8px;border-radius:999px;font-weight:500}
+  .export-cta{border:0;background:var(--accent);color:#090a0d;font-weight:700;font-size:12px;padding:6px 14px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+  .export-cta:active{opacity:.85}
+
+  /* Monitor / 9:16 Stage */
+  .monitor-zone{background:#050608;padding:10px 14px 10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;align-items:center}
+  .stage-shell{position:relative;width:198px;height:352px;background:#0b0c10;border:1px solid var(--line-strong);border-radius:10px;overflow:hidden;touch-action:none;user-select:none;box-shadow:0 12px 32px rgba(0,0,0,0.55)}
+  #stageBgImg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;pointer-events:none}
+  #stageEmptyHint{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#5b6476;font-size:11px;text-align:center;padding:16px;pointer-events:none}
+  #dragBox{position:absolute;left:50%;top:86.46%;width:100%;height:27.08%;transform:translate(-50%,-50%);cursor:grab;padding:4px 8px 6px;display:flex;flex-direction:column;justify-content:center}
+  .prev-tab{align-self:flex-start;margin-left:8px;background:#101218;color:#fff;font-size:7px;font-weight:800;padding:2px 6px;border-radius:4px 4px 0 0;border:1px solid rgba(255,255,255,0.16)}
+  .prev-body{flex:1;background:var(--accent);color:#0b0d11;border-radius:0 7px 7px 7px;padding:5px 7px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;font-size:8px;line-height:1.18;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+  .prev-foot{display:flex;justify-content:space-between;background:var(--accent);color:#0b0d11;margin-top:2px;padding:2px 7px;border-radius:4px;font-size:7px;font-weight:800}
+
+  .transport-bar{width:100%;max-width:440px;margin-top:9px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .scrub-inline{display:none;width:100%;max-width:440px;margin-top:6px;align-items:center;gap:8px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .scrub-inline.show{display:flex}
+
+  /* Main Workspace */
+  .workspace{flex:1;padding:12px 14px 20px;max-width:640px;width:100%;margin:0 auto}
+  .tab-pane{display:none}
+  .tab-pane.active{display:block;animation:fadeIn .14s ease}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+
+  .sec-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px}
+  .sec-title{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em}
+  .chip{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:600;background:var(--surface);color:var(--muted);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+  label{display:block;font-size:11px;color:var(--muted);margin:10px 0 4px;font-weight:500}
+  label:first-child{margin-top:0}
+  input[type=text],input[type=number],input:not([type]),textarea,select{
+    width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);
+    border-radius:9px;padding:8px 10px;font:inherit;font-size:12.5px;outline:none;transition:border-color .15s
+  }
+  input:focus,textarea:focus,select:focus{border-color:rgba(244,206,20,0.55)}
+  textarea{min-height:76px;resize:vertical}
+
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:4px;background:var(--surface2);border-radius:999px;outline:none;margin:6px 0}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:15px;height:15px;border-radius:50%;background:var(--accent);border:2px solid #08090c;cursor:pointer}
+
+  .row{display:flex;gap:8px;align-items:center}
+  .wrap{flex-wrap:wrap}
+
+  .btn{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:9px;padding:8px 12px;font-weight:600;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background .12s}
+  .btn:active{background:var(--surface2)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .btn-primary{background:var(--accent);color:#090a0d;border-color:transparent;font-weight:700}
+  .btn-soft{background:var(--surface);color:var(--text)}
+  .btn-danger{background:rgba(248,113,113,0.1);color:var(--red);border-color:rgba(248,113,113,0.22)}
   .btn-sm{padding:6px 10px;font-size:11.5px;border-radius:8px}
-  .btn:disabled{opacity:.45}
-  .pill{display:inline-block;background:#1a2030;color:#b7c2d8;padding:3px 9px;border-radius:999px;font-size:11px}
-  .media-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-top:6px;background:#0e121a}
-  .media-item.active{border-color:var(--yellow);background:#1a180d}
-  .clip-row{background:#0e121a;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:6px;font-size:12px}
-  .card-row{background:#0e121a;border:1px solid var(--line);border-radius:10px;padding:9px;margin-top:7px}
-  .card-row.selected{border-color:var(--yellow)}
-  .card-row textarea{min-height:54px;font-size:12.5px}
-  .meta-box{padding:9px 11px;border-radius:10px;font-size:12px;margin-top:9px}
-  .meta-ok{background:#10291c;border:1px solid #1d5738;color:#7df2a8}
-  .meta-warn{background:#2d1616;border:1px solid #6b2626;color:#ff9e9e}
-  .progress-wrap{height:10px;background:#0a0d13;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-top:10px}
-  .progress-bar{height:100%;width:0%;background:linear-gradient(90deg,#fed815,#2ecc71);transition:width .2s}
-  .log-box{background:#090b10;border:1px solid var(--line);border-radius:10px;padding:9px;font-family:ui-monospace,monospace;font-size:11px;line-height:1.45;max-height:160px;overflow:auto;white-space:pre-wrap;color:#b9c6df;margin-top:8px}
-  .mini-preview{background:#0b0d11;border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:8px}
-  .mini-tab{display:inline-block;background:#11141c;color:#fff;font-size:10px;font-weight:800;padding:3px 9px;border-radius:6px 6px 0 0;border:1px solid #333}
-  .mini-yellow{background:var(--yellow);color:#0b0d11;padding:11px 12px;border-radius:0 10px 10px 10px;font-weight:900;font-size:12px;text-align:center;line-height:1.3}
-  .mini-foot{display:flex;justify-content:space-between;background:var(--yellow);color:#0b0d11;margin-top:3px;padding:4px 10px;border-radius:7px;font-size:10px;font-weight:800}
-  .canvas-wrap{position:relative;width:100%;max-width:300px;margin:8px auto 0;background:#05070b;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
-  canvas{display:block;width:100%;height:auto;touch-action:none}
-  .media-modal{position:fixed;inset:0;background:#0b0d12f2;z-index:99;display:none;flex-direction:column;padding:12px}
+  .btn-icon{padding:6px 9px;min-width:32px}
+
+  /* Segmented Control */
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--bg);padding:3px;border-radius:10px;border:1px solid var(--line);margin-bottom:10px}
+  .seg button{border:0;background:transparent;color:var(--muted);font-size:11.5px;font-weight:600;padding:7px 6px;border-radius:7px;cursor:pointer}
+  .seg button.active{background:var(--surface2);color:var(--text)}
+
+  /* Media Strip & Clips */
+  .media-strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+  .media-strip::-webkit-scrollbar{display:none}
+  .media-item{flex:0 0 180px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer}
+  .media-item.active{border-color:var(--accent);background:rgba(244,206,20,0.06)}
+
+  .clip-row{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin-top:6px;font-size:12px}
+  .card-row{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px;margin-top:7px}
+  .card-row.selected{border-color:rgba(244,206,20,0.6)}
+  .card-row textarea{min-height:50px;font-size:12px;border-color:transparent;background:var(--panel);margin-top:4px}
+
+  .meta-box{padding:8px 10px;border-radius:9px;font-size:11.5px;margin-top:8px;line-height:1.4}
+  .meta-ok{background:rgba(74,222,128,0.08);border:1px solid rgba(74,222,128,0.22);color:#86efac}
+  .meta-warn{background:rgba(248,113,113,0.1);border:1px solid rgba(248,113,113,0.25);color:#fca5a5}
+
+  .progress-wrap{height:5px;background:var(--bg);border-radius:999px;overflow:hidden;margin:10px 0 8px}
+  .progress-bar{height:100%;width:0%;background:var(--accent);transition:width .2s}
+  .log-box{background:#07080b;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-family:ui-monospace,monospace;font-size:10.5px;line-height:1.45;max-height:130px;overflow:auto;white-space:pre-wrap;color:#9aa6bc;margin-top:8px}
+
+  /* Bottom Navigation Bar (CapCut Editor Dock) */
+  .bottom-dock{position:fixed;left:0;right:0;bottom:0;z-index:40;height:60px;background:rgba(13,15,20,0.96);backdrop-filter:blur(14px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom)}
+  .dock-btn{border:0;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10.5px;font-weight:600;cursor:pointer;position:relative}
+  .dock-btn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .dock-btn.active{color:var(--accent)}
+  .dock-btn.active::after{content:"";position:absolute;top:0;width:20px;height:2px;border-radius:99px;background:var(--accent)}
+
+  /* In-App Media Modal */
+  .media-modal{position:fixed;inset:0;background:#08090cf7;z-index:99;display:none;flex-direction:column;padding:14px}
   .media-modal.open{display:flex}
   .media-grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;align-content:start}
-  .m-tile{position:relative;aspect-ratio:9/12;background:#141821;border:2px solid #262d3d;border-radius:10px;overflow:hidden;cursor:pointer}
-  .m-tile.sel{border-color:var(--yellow);box-shadow:0 0 0 1px var(--yellow)}
+  .m-tile{position:relative;aspect-ratio:9/12;background:var(--panel);border:1.5px solid var(--line);border-radius:9px;overflow:hidden;cursor:pointer}
+  .m-tile.sel{border-color:var(--accent)}
   .m-tile img{width:100%;height:100%;object-fit:cover;display:block}
-  .m-badge{position:absolute;left:4px;bottom:4px;right:4px;background:rgba(11,13,18,.82);color:#eef2f8;font-size:10px;padding:2px 5px;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .m-dur{position:absolute;top:4px;left:4px;background:rgba(11,13,18,.85);color:var(--yellow);font-size:10px;font-weight:800;padding:2px 5px;border-radius:5px}
-  .m-chk{position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:999px;background:rgba(11,13,18,.75);border:1.5px solid #fff;color:#0b0d11;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center}
-  .m-tile.sel .m-chk{background:var(--yellow);border-color:var(--yellow)}
+  .m-badge{position:absolute;left:4px;bottom:4px;right:4px;background:rgba(8,9,12,0.82);color:var(--text);font-size:9.5px;padding:2px 5px;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .m-dur{position:absolute;top:4px;left:4px;background:rgba(8,9,12,0.82);color:#fff;font-size:9.5px;font-weight:600;padding:2px 5px;border-radius:5px;font-variant-numeric:tabular-nums}
+  .m-chk{position:absolute;top:4px;right:4px;width:18px;height:18px;border-radius:999px;background:rgba(8,9,12,0.7);border:1.5px solid rgba(255,255,255,0.75);color:#090a0d;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center}
+  .m-tile.sel .m-chk{background:var(--accent);border-color:var(--accent)}
+
+  details.drawer summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--text);list-style:none;display:flex;align-items:center;justify-content:space-between;padding:2px 0}
+  details.drawer summary::-webkit-details-marker{display:none}
 </style>
 </head>
 <body>
-<div class="hdr">
-  <div class="brand"><span class="badge">REPOSTIUM</span> Studio</div>
-  <span class="gpu-pill">⚡ GPU MediaCodec + GL</span>
-</div>
 
-<!-- 1. BAHAN MEDIA -->
-<div class="card">
-  <h2>1. Bahan Video / Foto <span class="pill" id="totalClipDur">0 klip • 0.0s</span></h2>
-  <div class="row">
-    <button class="btn btn-yellow" style="flex:1.4" onclick="AndroidBridge.pickGallery()">🖼 Galeri / Google Foto</button>
-    <button class="btn btn-green btn-sm" style="flex:1" onclick="openDeviceMediaModal()">📱 Semua Media HP</button>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">R</div>
+    <span>Repostium</span>
+    <span class="gpu-tag">GPU</span>
   </div>
-  <div class="row" style="margin-top:6px">
-    <button class="btn btn-ghost btn-sm" style="flex:1" onclick="AndroidBridge.pickFiles()">📁 File Manager</button>
-    <button class="btn btn-ghost btn-sm" onclick="clearBahan()">🗑 Reset Bahan</button>
-  </div>
-  <div id="bahanList" style="margin-top:6px"><div class="pill">Belum ada media dipilih.</div></div>
+  <button class="export-cta" onclick="switchTab('export')">
+    <span>Export</span>
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+  </button>
+</header>
 
-  <div class="row" style="margin-top:10px">
-    <div style="flex:1;min-width:140px">
-      <label style="margin-top:0">Target Durasi Video</label>
+<!-- ALWAYS-VISIBLE 9:16 MONITOR CANVAS -->
+<section class="monitor-zone">
+  <div id="stageWrap" class="stage-shell">
+    <img id="stageBgImg">
+    <div id="stageEmptyHint">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m10 8 6 4-6 4V8Z"/></svg>
+      <span>Monitor 9:16<br>Pilih media di tab Media</span>
+    </div>
+    <div id="dragBox">
+      <div class="prev-tab" id="prevSource">sc/</div>
+      <div class="prev-body" id="prevTitle">JUDUL UTAMA BERITA REPOSTIUM DI SINI</div>
+      <div class="prev-foot"><span>Repostium MEDIA</span><span>@repostium.id</span></div>
+    </div>
+  </div>
+
+  <div class="transport-bar">
+    <span id="totalClipDur">0 klip • 0.0s / 60s</span>
+    <span class="chip" id="posPill">Bawah (Default)</span>
+  </div>
+
+  <div id="frameScrubWrap" class="scrub-inline">
+    <span>Frame</span>
+    <input type="range" id="scrubRange" min="0" max="10" step="0.5" value="0" oninput="onScrub()" style="flex:1">
+    <span id="scrubVal">0.0s</span>
+  </div>
+</section>
+
+<!-- TABBED STUDIO WORKSPACE -->
+<main class="workspace">
+
+  <!-- TAB 1: MEDIA & TIMELINE -->
+  <section id="pane-media" class="tab-pane active">
+    <div class="sec-head">
+      <span class="sec-title">Bahan Media</span>
+      <button class="btn btn-sm btn-soft" onclick="clearBahan()">Reset</button>
+    </div>
+
+    <div class="panel">
+      <div class="row wrap" style="margin-bottom:10px">
+        <button class="btn btn-primary btn-sm" style="flex:1.2" onclick="AndroidBridge.pickGallery()">Galeri / Foto</button>
+        <button class="btn btn-soft btn-sm" style="flex:1" onclick="openDeviceMediaModal()">Media HP</button>
+        <button class="btn btn-soft btn-sm" onclick="AndroidBridge.pickFiles()">Files</button>
+      </div>
+      <div id="bahanList" class="media-strip"><div class="chip">Belum ada media dipilih.</div></div>
+    </div>
+
+    <div class="sec-head" style="margin-top:14px">
+      <span class="sec-title">Timeline Klip</span>
+      <span style="font-size:11px;color:var(--muted)">Audio asli utuh</span>
+    </div>
+
+    <div class="panel">
+      <label>Target Durasi Output</label>
       <select id="targetDurIn" onchange="if(clipsAuto)autoFillClips(lastAutoMode);else renderClipsList()">
-        <option value="59.5" selected>~1 Menit (59.5s — Direkomendasikan)</option>
+        <option value="59.5" selected>~1 Menit (59.5s — Standar)</option>
         <option value="45">45 Detik</option>
         <option value="30">30 Detik</option>
         <option value="cards">Ikuti Total Kartu Teks</option>
       </select>
+      <div class="row" style="margin-top:8px">
+        <button class="btn btn-soft btn-sm" style="flex:1" onclick="autoFillClips('highlights')">Highlight ~60s</button>
+        <button class="btn btn-soft btn-sm" style="flex:1" onclick="autoFillClips('full')">Pakai Utuh (≤1m)</button>
+      </div>
+      <div id="clipsList" style="margin-top:8px"></div>
     </div>
-  </div>
-  <div class="row" style="margin-top:8px">
-    <button class="btn btn-ghost btn-sm" style="flex:1" onclick="autoFillClips('highlights')">⚡ Highlight ~60s</button>
-    <button class="btn btn-ghost btn-sm" style="flex:1" onclick="autoFillClips('full')">🎞 Pakai Utuh (≤1m)</button>
-  </div>
-  <div id="clipsList" style="margin-top:6px"></div>
-</div>
+  </section>
 
-<!-- 2. NASKAH & SUMBER -->
-<div class="card">
-  <h2>2. Naskah Berita &amp; Sumber <span class="pill" id="cardCountPill">3 kartu</span></h2>
-  <label>Tempel Teks Timestamp (00–05 DETIK ...)</label>
-  <textarea id="rawScriptIn" placeholder="Tempel teks 00–05 DETIK ... 55–60 DETIK di sini lalu klik Parse Otomatis"></textarea>
-  <div class="row" style="margin-top:7px">
-    <button class="btn btn-yellow btn-sm" style="flex:1" onclick="parseRawScript()">⚡ Parse Otomatis</button>
-    <button class="btn btn-ghost btn-sm" onclick="detectSourceOnly()">🔎 Deteksi Sumber</button>
-  </div>
-
-  <div class="row" style="margin-top:4px">
-    <div style="flex:1;min-width:130px">
-      <label>Label Sumber (Tab Gelap)</label>
-      <input id="sourceIn" value="sc/" oninput="updateLivePreview()">
+  <!-- TAB 2: TEKS & SUMBER -->
+  <section id="pane-text" class="tab-pane">
+    <div class="sec-head">
+      <span class="sec-title">Naskah &amp; Kartu Teks</span>
+      <span class="chip" id="cardCountPill">3 kartu</span>
     </div>
-    <div style="flex:1;min-width:130px">
-      <label>Slug Nama File</label>
-      <input id="slugIn" value="berita_repostium">
+
+    <div class="panel">
+      <details class="drawer" open>
+        <summary>
+          <span>Tempel Teks Timestamp (00–05 DETIK...)</span>
+          <span style="font-size:11px;color:var(--muted)">▾</span>
+        </summary>
+        <div style="margin-top:8px">
+          <textarea id="rawScriptIn" placeholder="Tempel teks 00–05 DETIK ... 55–60 DETIK di sini"></textarea>
+          <div class="row" style="margin-top:7px">
+            <button class="btn btn-primary btn-sm" style="flex:1" onclick="parseRawScript()">Parse Naskah</button>
+            <button class="btn btn-soft btn-sm" onclick="detectSourceOnly()">Deteksi Sumber</button>
+          </div>
+        </div>
+      </details>
+
+      <div class="row" style="margin-top:8px">
+        <div style="flex:1">
+          <label>Label Sumber (Tab Gelap)</label>
+          <input id="sourceIn" value="sc/" oninput="updateLivePreview()">
+        </div>
+        <div style="flex:1">
+          <label>Slug File</label>
+          <input id="slugIn" value="berita_repostium">
+        </div>
+      </div>
     </div>
-  </div>
 
-  <label>Daftar Kartu Teks (Kartu #1 = Judul 5 Detik Awal)</label>
-  <div id="cardsEditor"></div>
-  <div class="row" style="margin-top:8px">
-    <button class="btn btn-ghost btn-sm" style="flex:1" onclick="addCard()">+ Tambah Kartu</button>
-    <button class="btn btn-ghost btn-sm" style="flex:1" onclick="softenAllCards()">✨ Perhalus Kata Meta</button>
-  </div>
-  <div id="metaBox" class="meta-box meta-ok">✓ Semua teks kartu aman dari kata pemicu moderasi Meta.</div>
-</div>
-
-<!-- 3. POSISI & UKURAN TEXTBOX (LIVE 9:16 PREVIEW) -->
-<div class="card">
-  <h2>3. Posisi &amp; Ukuran Textbox <span class="pill" id="posPill">Bawah (Default)</span></h2>
-  <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px">Seret kotak kuning langsung di preview 9:16, pilih preset cepat, atau atur slider.</div>
-  <div class="row" style="margin-bottom:8px">
-    <button class="btn btn-ghost btn-sm" style="flex:1" onclick="setBoxPreset('top')">⬆ Atas</button>
-    <button class="btn btn-ghost btn-sm" style="flex:1" onclick="setBoxPreset('mid')">◼ Tengah</button>
-    <button class="btn btn-yellow btn-sm" style="flex:1" onclick="setBoxPreset('bottom')">⬇ Bawah (Default)</button>
-  </div>
-
-  <div id="stageWrap" style="position:relative;width:240px;height:426.67px;margin:0 auto;background:#05070b;border:1px solid var(--line);border-radius:12px;overflow:hidden;touch-action:none;user-select:none">
-    <img id="stageBgImg" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;pointer-events:none">
-    <div id="stageEmptyHint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#52607a;font-size:11px;text-align:center;padding:16px;pointer-events:none">Preview Video 9:16<br>(Pilih media untuk melihat frame asli)</div>
-    <div id="dragBox" style="position:absolute;left:50%;top:86.46%;width:100%;height:27.08%;transform:translate(-50%,-50%);cursor:grab;padding:5px 9px 7px;display:flex;flex-direction:column;justify-content:center">
-      <div style="align-self:flex-start;margin-left:10px;background:#11141c;color:#fff;font-size:8px;font-weight:800;padding:2px 7px;border-radius:4px 4px 0 0;border:1px solid #333" id="prevSource">sc/</div>
-      <div style="flex:1;background:var(--yellow);color:#0b0d11;border-radius:0 8px 8px 8px;padding:6px 8px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:900;font-size:9.5px;line-height:1.2;overflow:hidden;box-shadow:0 3px 10px rgba(0,0,0,.45)" id="prevTitle">JUDUL UTAMA BERITA REPOSTIUM DI SINI</div>
-      <div style="display:flex;justify-content:space-between;background:var(--yellow);color:#0b0d11;margin-top:2px;padding:2px 8px;border-radius:5px;font-size:8px;font-weight:800"><span>Repostium MEDIA</span><span>@repostium.id</span></div>
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;margin-bottom:4px">
+        <span style="font-size:12px;font-weight:600">Daftar Kartu (Kartu #1 = Judul 5s)</span>
+        <div class="row" style="gap:5px">
+          <button class="btn btn-soft btn-sm" onclick="softenAllCards()">Perhalus Meta</button>
+          <button class="btn btn-primary btn-sm" onclick="addCard()">+ Kartu</button>
+        </div>
+      </div>
+      <div id="cardsEditor"></div>
+      <div id="metaBox" class="meta-box meta-ok">✓ Semua teks aman dari kata sensitif Meta.</div>
     </div>
-  </div>
+  </section>
 
-  <div id="frameScrubWrap" style="display:none;margin-top:8px">
-    <label style="margin-top:0">Cek Frame Background (<span id="scrubVal">0.0</span>s)</label>
-    <input type="range" id="scrubRange" min="0" max="10" step="0.5" value="0" oninput="onScrub()">
-  </div>
+  <!-- TAB 3: POSISI & UKURAN TEXTBOX -->
+  <section id="pane-pos" class="tab-pane">
+    <div class="sec-head">
+      <span class="sec-title">Posisi &amp; Skala Textbox</span>
+      <span style="font-size:11px;color:var(--muted)">Atau seret langsung di monitor</span>
+    </div>
 
-  <label>Posisi Vertikal (<span id="boxYVal">86</span>%)</label>
-  <input id="boxYIn" type="range" min="14" max="87" step="0.5" value="86.5" oninput="onPosSlider()">
-  <div class="row">
-    <div style="flex:1">
-      <label>Geser Kiri/Kanan (<span id="boxXVal">0</span>%)</label>
+    <div class="panel">
+      <label>Preset Cepat</label>
+      <div class="seg" style="margin-top:4px">
+        <button onclick="setBoxPreset('top')">Atas</button>
+        <button onclick="setBoxPreset('mid')">Tengah</button>
+        <button onclick="setBoxPreset('bottom')">Bawah (Def)</button>
+      </div>
+
+      <label style="display:flex;justify-content:space-between">
+        <span>Posisi Vertikal</span>
+        <span><b id="boxYVal">86</b>%</span>
+      </label>
+      <input id="boxYIn" type="range" min="14" max="87" step="0.5" value="86.5" oninput="onPosSlider()">
+
+      <label style="display:flex;justify-content:space-between">
+        <span>Geser Kiri / Kanan</span>
+        <span><b id="boxXVal">0</b>%</span>
+      </label>
       <input id="boxXIn" type="range" min="-25" max="25" step="1" value="0" oninput="onPosSlider()">
-    </div>
-    <div style="flex:1">
-      <label>Ukuran Box (<span id="boxScaleVal">100</span>%)</label>
+
+      <label style="display:flex;justify-content:space-between">
+        <span>Ukuran Textbox</span>
+        <span><b id="boxScaleVal">100</b>%</span>
+      </label>
       <input id="boxScaleIn" type="range" min="65" max="105" step="1" value="100" oninput="onPosSlider()">
     </div>
-  </div>
-</div>
+  </section>
 
-<!-- 4. BACKSOUND & METADATA -->
-<div class="card">
-  <h2>4. Backsound &amp; Metadata Upload</h2>
-  <div class="row">
-    <div style="flex:2;min-width:160px">
-      <label style="margin-top:0">Backsound Identitas Repostium</label>
+  <!-- TAB 4: AUDIO & BACKSOUND -->
+  <section id="pane-audio" class="tab-pane">
+    <div class="sec-head">
+      <span class="sec-title">Audio &amp; Backsound</span>
+      <span style="font-size:11px;color:var(--muted)">Tanpa Voiceover</span>
+    </div>
+
+    <div class="panel">
+      <label>Pilih Backsound</label>
       <select id="bgmMoodIn" onchange="onBgmChange()">
         <option value="none">Tanpa Backsound (Audio Asli Murni)</option>
-        <option value="berita">📰 Berita (Tegas &amp; Informatif)</option>
-        <option value="kriminal">🚨 Kriminal (Tegang &amp; Investigasi)</option>
-        <option value="sedih">😢 Sedih (Haru &amp; Empatik)</option>
-        <option value="bahagia">😊 Bahagia (Positif &amp; Hangat)</option>
-        <option value="lucu">😄 Lucu (Ceria &amp; Unik)</option>
-        <option value="custom">🎵 Audio Custom (Semua File Audio)</option>
+        <option value="berita">Berita (Tegas &amp; Informatif)</option>
+        <option value="kriminal">Kriminal (Tegang &amp; Investigasi)</option>
+        <option value="sedih">Sedih (Haru &amp; Empatik)</option>
+        <option value="bahagia">Bahagia (Positif &amp; Hangat)</option>
+        <option value="lucu">Lucu (Ceria &amp; Unik)</option>
+        <option value="custom">Audio Custom (Semua Format Audio)</option>
       </select>
-    </div>
-    <div style="flex:1;min-width:110px">
-      <label style="margin-top:0">Vol (<span id="bgmVolVal">22</span>%)</label>
+
+      <label style="display:flex;justify-content:space-between;margin-top:12px">
+        <span>Volume Backsound</span>
+        <span><b id="bgmVolVal">22</b>%</span>
+      </label>
       <input id="bgmVolIn" type="range" min="8" max="45" step="1" value="22" oninput="onBgmVolChange()">
+
+      <div id="bgmCustomWrap" style="display:none;margin-top:10px;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:10px">
+        <div class="row">
+          <button class="btn btn-primary btn-sm" onclick="AndroidBridge.pickAudio()">Pilih File Audio</button>
+          <button class="btn btn-soft btn-sm" id="bgmCustomPlayBtn" style="display:none" onclick="toggleCustomAudioPreview()">Tes</button>
+          <button class="btn btn-danger btn-sm" id="bgmCustomClearBtn" style="display:none" onclick="clearCustomAudio()">✕</button>
+        </div>
+        <div id="bgmCustomName" style="font-size:11px;color:var(--muted);margin-top:6px">Mendukung MP3, WAV, M4A, AAC, OGG, OPUS, FLAC, AMR, dll.</div>
+      </div>
+
+      <audio id="bgmPreview" controls style="display:none;width:100%;height:34px;margin-top:10px"></audio>
     </div>
-  </div>
-  <div id="bgmCustomWrap" style="display:none;margin-top:8px;padding:9px;background:#0c0f16;border:1px solid var(--line);border-radius:10px">
-    <div class="row">
-      <button class="btn btn-yellow btn-sm" onclick="AndroidBridge.pickAudio()">🎵 Pilih File Audio</button>
-      <button class="btn btn-ghost btn-sm" id="bgmCustomPlayBtn" style="display:none" onclick="toggleCustomAudioPreview()">▶ Tes</button>
-      <button class="btn btn-red btn-sm" id="bgmCustomClearBtn" style="display:none" onclick="clearCustomAudio()">✕</button>
+  </section>
+
+  <!-- TAB 5: EXPORT & METADATA -->
+  <section id="pane-export" class="tab-pane">
+    <div class="sec-head">
+      <span class="sec-title">Export &amp; Metadata</span>
+      <span class="chip" id="pctPill">0%</span>
     </div>
-    <div id="bgmCustomName" style="font-size:11.5px;color:var(--muted);margin-top:6px">Mendukung MP3, WAV, M4A, AAC, OGG, OPUS, FLAC, AMR, dll.</div>
-  </div>
-  <audio id="bgmPreview" controls style="display:none;width:100%;height:36px;margin-top:8px"></audio>
 
-  <label>Judul YouTube Shorts (≤ 70 kar)</label>
-  <input id="ytTitleIn" placeholder="Otomatis dari Kartu #1 jika kosong">
-  <label>Hashtag</label>
-  <input id="tagsIn" value="#Repostium #RepostiumMedia #BeritaTerkini #KabarDaerah">
-  <label>Pinned Comment</label>
-  <input id="pinIn" value="Menurut kamu bagaimana soal peristiwa ini? Tulis pendapatmu di kolom komentar 👇">
-</div>
+    <div class="panel">
+      <label>Judul YouTube Shorts (≤ 70 kar)</label>
+      <input id="ytTitleIn" placeholder="Otomatis dari Kartu #1 jika kosong">
+      <label>Hashtag</label>
+      <input id="tagsIn" value="#Repostium #RepostiumMedia #BeritaTerkini #KabarDaerah">
+      <label>Pinned Comment</label>
+      <input id="pinIn" value="Menurut kamu bagaimana soal peristiwa ini? Tulis pendapatmu di kolom komentar 👇">
+    </div>
 
-<!-- 5. GPU RENDER -->
-<div class="card">
-  <h2>5. Render Video GPU <span class="pill" id="pctPill">0%</span></h2>
-  <div class="row">
-    <button class="btn btn-green" style="flex:1" id="renderBtn" onclick="startGpuRender()">⚡ Render Video GPU (H.264)</button>
-    <button class="btn btn-red btn-sm" id="cancelBtn" style="display:none" onclick="AndroidBridge.cancelRender()">⏹ Batal</button>
-  </div>
-  <div class="progress-wrap"><div class="progress-bar" id="progBar"></div></div>
-  <div class="log-box" id="logBox">Siap merender 1080x1920 via Hardware MediaCodec + OpenGL ES...</div>
-</div>
+    <div class="panel">
+      <div class="row">
+        <button class="btn btn-primary" style="flex:1" id="renderBtn" onclick="startGpuRender()">Render Video GPU (1080×1920)</button>
+        <button class="btn btn-danger btn-sm" id="cancelBtn" style="display:none" onclick="AndroidBridge.cancelRender()">Batal</button>
+      </div>
+      <div class="progress-wrap"><div class="progress-bar" id="progBar"></div></div>
+      <details class="drawer">
+        <summary>
+          <span style="font-size:11px;color:var(--muted)">Log GPU MediaCodec + OpenGL ES</span>
+          <span style="font-size:11px;color:var(--muted)">▾</span>
+        </summary>
+        <div class="log-box" id="logBox">Siap merender 1080x1920 via Hardware MediaCodec + OpenGL ES...</div>
+      </details>
+    </div>
 
-<!-- 6. HASIL -->
-<div class="card" id="resultCard" style="display:none">
-  <h2>6. Hasil Tersimpan di Galeri</h2>
-  <div class="pill" id="savedPathPill" style="margin-bottom:8px">Movies/Repostium/</div>
-  <div class="row">
-    <button class="btn btn-yellow" style="flex:1" onclick="AndroidBridge.openLastVideo()">▶ Putar Video</button>
-    <button class="btn btn-green" style="flex:1" onclick="AndroidBridge.shareLastVideo()">📤 Bagikan</button>
-  </div>
-  <label>Caption IG / FB / Threads (≤ 500 kar)</label>
-  <textarea id="resSocial" style="min-height:95px;font-size:12px"></textarea>
-  <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:6px" onclick="copySocial()">📋 Salin Caption 500 Karakter</button>
-  <label>Paket Metadata Lengkap</label>
-  <textarea id="resMeta" style="min-height:110px;font-size:11.5px"></textarea>
-</div>
+    <div class="panel" id="resultCard" style="display:none">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <span style="font-weight:700;font-size:13px;color:var(--green)">✓ Tersimpan di Galeri</span>
+        <span class="chip" id="savedPathPill">Movies/Repostium/</span>
+      </div>
+      <div class="row">
+        <button class="btn btn-primary" style="flex:1" onclick="AndroidBridge.openLastVideo()">Putar Video</button>
+        <button class="btn btn-soft" style="flex:1" onclick="AndroidBridge.shareLastVideo()">Bagikan</button>
+      </div>
+      <label>Caption IG / FB / Threads (≤ 500 kar)</label>
+      <textarea id="resSocial" style="min-height:90px;font-size:12px"></textarea>
+      <button class="btn btn-soft btn-sm" style="width:100%;margin-top:6px" onclick="copySocial()">Salin Caption 500 Karakter</button>
+      <label>Paket Metadata Lengkap</label>
+      <textarea id="resMeta" style="min-height:100px;font-size:11px"></textarea>
+    </div>
+  </section>
+
+</main>
+
+<!-- CAPCUT-STYLE BOTTOM DOCK -->
+<nav class="bottom-dock">
+  <button class="dock-btn active" data-tab="media" onclick="switchTab('media')">
+    <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3V9Z"/></svg>
+    <span>Media</span>
+  </button>
+  <button class="dock-btn" data-tab="text" onclick="switchTab('text')">
+    <svg viewBox="0 0 24 24"><path d="M4 7V4h16v3"/><path d="M12 4v16"/><path d="M9 20h6"/></svg>
+    <span>Teks</span>
+  </button>
+  <button class="dock-btn" data-tab="pos" onclick="switchTab('pos')">
+    <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 15h16"/></svg>
+    <span>Posisi</span>
+  </button>
+  <button class="dock-btn" data-tab="audio" onclick="switchTab('audio')">
+    <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+    <span>Audio</span>
+  </button>
+  <button class="dock-btn" data-tab="export" onclick="switchTab('export')">
+    <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+    <span>Export</span>
+  </button>
+</nav>
 
 <!-- IN-APP DEVICE MEDIA BROWSER MODAL -->
 <div class="media-modal" id="deviceMediaModal">
   <div class="row" style="justify-content:space-between">
-    <b style="font-size:15px">📱 Media di HP (Terbaru)</b>
-    <button class="btn btn-ghost btn-sm" onclick="closeDeviceMediaModal()">✖ Tutup</button>
+    <b style="font-size:14px">Media Perangkat</b>
+    <button class="btn btn-soft btn-sm" onclick="closeDeviceMediaModal()">Tutup</button>
   </div>
-  <div class="row" style="margin-top:8px">
-    <button class="btn btn-yellow btn-sm" id="fltAll" onclick="setMediaFilter('all')">Semua</button>
-    <button class="btn btn-ghost btn-sm" id="fltVid" onclick="setMediaFilter('video')">Video</button>
-    <button class="btn btn-ghost btn-sm" id="fltImg" onclick="setMediaFilter('image')">Foto</button>
-    <input id="mediaSearchIn" placeholder="Cari file / album..." style="flex:1;min-width:110px;padding:6px 9px;font-size:12px" oninput="renderDeviceGrid()">
+  <div class="row wrap" style="margin-top:8px">
+    <button class="btn btn-primary btn-sm" id="fltAll" onclick="setMediaFilter('all')">Semua</button>
+    <button class="btn btn-soft btn-sm" id="fltVid" onclick="setMediaFilter('video')">Video</button>
+    <button class="btn btn-soft btn-sm" id="fltImg" onclick="setMediaFilter('image')">Foto</button>
+    <input id="mediaSearchIn" placeholder="Cari file..." style="flex:1;min-width:110px;padding:6px 9px;font-size:12px" oninput="renderDeviceGrid()">
   </div>
-  <div id="deviceMediaStatus" style="font-size:11.5px;color:var(--muted);margin-top:6px">Memuat media HP...</div>
+  <div id="deviceMediaStatus" style="font-size:11px;color:var(--muted);margin-top:6px">Memuat media...</div>
   <div class="media-grid" id="deviceMediaGrid"></div>
   <div class="row" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)">
-    <button class="btn btn-ghost btn-sm" onclick="AndroidBridge.pickGallery()">🖼 Buka Google Foto</button>
-    <button class="btn btn-green" style="flex:1" id="confirmDevMediaBtn" onclick="confirmDeviceMedia()">✓ Tambahkan (0)</button>
+    <button class="btn btn-soft btn-sm" onclick="AndroidBridge.pickGallery()">Google Foto</button>
+    <button class="btn btn-primary" style="flex:1" id="confirmDevMediaBtn" onclick="confirmDeviceMedia()">Tambahkan (0)</button>
   </div>
 </div>
 
 <script>
+function switchTab(name) {
+  document.querySelectorAll('.tab-pane').forEach(el => el.classList.toggle('active', el.id === 'pane-' + name));
+  document.querySelectorAll('.dock-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === name));
+}
+
 let bahan = [];
 let activeMedia = null;
 let clips = [];
@@ -290,17 +469,17 @@ function closeDeviceMediaModal() {
 
 function setMediaFilter(mode) {
   deviceFilter = mode;
-  document.getElementById('fltAll').className = 'btn btn-sm ' + (mode === 'all' ? 'btn-yellow' : 'btn-ghost');
-  document.getElementById('fltVid').className = 'btn btn-sm ' + (mode === 'video' ? 'btn-yellow' : 'btn-ghost');
-  document.getElementById('fltImg').className = 'btn btn-sm ' + (mode === 'image' ? 'btn-yellow' : 'btn-ghost');
+  document.getElementById('fltAll').className = 'btn btn-sm ' + (mode === 'all' ? 'btn-primary' : 'btn-soft');
+  document.getElementById('fltVid').className = 'btn btn-sm ' + (mode === 'video' ? 'btn-primary' : 'btn-soft');
+  document.getElementById('fltImg').className = 'btn btn-sm ' + (mode === 'image' ? 'btn-primary' : 'btn-soft');
   renderDeviceGrid();
 }
 
 window.onNativeDeviceMediaReady = function(items) {
   deviceMedia = Array.isArray(items) ? items : [];
   document.getElementById('deviceMediaStatus').textContent = deviceMedia.length
-    ? `Ditemukan ${deviceMedia.length} media terbaru. Ketuk untuk memilih beberapa file:`
-    : 'Tidak ada video/foto ditemukan (atau pilih dari Galeri / Google Foto).';
+    ? `Ditemukan ${deviceMedia.length} media terbaru:`
+    : 'Tidak ada media ditemukan.';
   renderDeviceGrid();
 };
 
@@ -318,7 +497,7 @@ function renderDeviceGrid() {
   });
   const grid = document.getElementById('deviceMediaGrid');
   if (!lastFilteredDeviceMedia.length) {
-    grid.innerHTML = '<div class="pill" style="grid-column:1/-1">Tidak ada media yang cocok.</div>';
+    grid.innerHTML = '<div class="chip" style="grid-column:1/-1">Tidak ada media cocok.</div>';
     return;
   }
   grid.innerHTML = lastFilteredDeviceMedia.map((it, idx) => {
@@ -345,7 +524,7 @@ function toggleDevicePickIdx(idx) {
 }
 
 function updateConfirmDevBtn() {
-  document.getElementById('confirmDevMediaBtn').textContent = `✓ Tambahkan (${deviceSelected.size})`;
+  document.getElementById('confirmDevMediaBtn').textContent = `Tambahkan (${deviceSelected.size})`;
 }
 
 function confirmDeviceMedia() {
@@ -370,7 +549,7 @@ function clearBahan() {
   clips = [];
   document.getElementById('stageBgImg').style.display = 'none';
   document.getElementById('stageEmptyHint').style.display = 'flex';
-  document.getElementById('frameScrubWrap').style.display = 'none';
+  document.getElementById('frameScrubWrap').classList.remove('show');
   renderBahanList();
   renderClipsList();
 }
@@ -378,19 +557,16 @@ function clearBahan() {
 function renderBahanList() {
   const box = document.getElementById('bahanList');
   if (!bahan.length) {
-    box.innerHTML = '<div class="pill">Belum ada media dipilih.</div>';
+    box.innerHTML = '<div class="chip">Belum ada media dipilih.</div>';
     return;
   }
   box.innerHTML = bahan.map((b, i) => `
     <div class="media-item ${activeMedia && activeMedia.uri === b.uri ? 'active' : ''}" onclick="selectMedia(${i})">
-      <div class="row" style="flex:1;overflow:hidden;flex-wrap:nowrap">
-        <img src="${thumbUrl(b)}" onerror="this.style.visibility='hidden'" style="width:36px;height:48px;object-fit:cover;border-radius:6px;flex-shrink:0;background:#0b0d12">
-        <div style="overflow:hidden">
-          <div style="font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(b.name)}</div>
-          <div style="font-size:11px;color:var(--muted)">${escHtml((b.type || 'video').toUpperCase())} • ${b.dur}s • ${b.size_mb} MB</div>
-        </div>
+      <img src="${thumbUrl(b)}" onerror="this.style.visibility='hidden'" style="width:34px;height:46px;object-fit:cover;border-radius:6px;flex-shrink:0;background:#08090c">
+      <div style="overflow:hidden;flex:1">
+        <div style="font-weight:600;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(b.name)}</div>
+        <div style="font-size:10.5px;color:var(--muted)">${escHtml((b.type || 'video').toUpperCase())} • ${b.dur}s</div>
       </div>
-      <span class="pill">Preview</span>
     </div>
   `).join('');
 }
@@ -402,8 +578,8 @@ function selectMedia(idx) {
   const range = document.getElementById('scrubRange');
   range.max = Math.max(0.5, m.dur - 0.1).toFixed(1);
   range.value = Math.min(1.0, m.dur * 0.2).toFixed(1);
-  document.getElementById('scrubVal').textContent = range.value;
-  document.getElementById('frameScrubWrap').style.display = (m.type === 'video') ? 'block' : 'none';
+  document.getElementById('scrubVal').textContent = range.value + 's';
+  document.getElementById('frameScrubWrap').classList.toggle('show', m.type === 'video');
   renderBahanList();
   loadFrame(parseFloat(range.value) || 0);
 }
@@ -411,7 +587,7 @@ function selectMedia(idx) {
 let scrubTimer = null;
 function onScrub() {
   const t = parseFloat(document.getElementById('scrubRange').value) || 0;
-  document.getElementById('scrubVal').textContent = t.toFixed(1);
+  document.getElementById('scrubVal').textContent = t.toFixed(1) + 's';
   clearTimeout(scrubTimer);
   scrubTimer = setTimeout(() => loadFrame(t), 120);
 }
@@ -549,19 +725,15 @@ function renderClipsList() {
   const el = document.getElementById('clipsList');
   const total = clips.reduce((s, c) => s + c.dur, 0);
   const target = getTargetVideoDur();
-  const pill = document.getElementById('totalClipDur');
-  pill.textContent = `${clips.length} klip • ${total.toFixed(1)}s / ${target.toFixed(0)}s`;
-  if (!clips.length) {
-    el.innerHTML = '';
-    return;
-  }
+  document.getElementById('totalClipDur').textContent = `${clips.length} klip • ${total.toFixed(1)}s / ${target.toFixed(0)}s`;
+  if (!clips.length) { el.innerHTML = ''; return; }
   el.innerHTML = clips.map((c, i) => `
     <div class="clip-row">
       <div class="row" style="justify-content:space-between">
         <b>#${i+1} ${escHtml(c.name.slice(0,26))}</b>
-        <button class="btn btn-red btn-sm" style="padding:2px 7px" onclick="clips.splice(${i},1);clipsAuto=false;renderClipsList()">✕</button>
+        <button class="btn btn-danger btn-sm btn-icon" style="padding:2px 7px" onclick="clips.splice(${i},1);clipsAuto=false;renderClipsList()">✕</button>
       </div>
-      <div style="color:var(--muted);margin-top:2px">${c.t0}s → ${c.t1}s (${c.dur}s)</div>
+      <div style="color:var(--muted);margin-top:2px;font-size:11px">${c.t0}s → ${c.t1}s (${c.dur}s)</div>
     </div>
   `).join('');
 }
@@ -571,20 +743,20 @@ function renderCardsEditor() {
   document.getElementById('cardCountPill').textContent = `${cards.length} kartu`;
   wrap.innerHTML = cards.map((c, i) => `
     <div class="card-row ${i === selectedCardIdx ? 'selected' : ''}" onclick="selectedCardIdx=${i};updateLivePreview()">
-      <div class="row" style="justify-content:space-between;margin-bottom:4px">
-        <b style="font-size:12px">${i === 0 ? 'Kartu #1 (Judul Utama)' : 'Kartu #' + (i+1)}</b>
+      <div class="row" style="justify-content:space-between">
+        <span style="font-size:11.5px;font-weight:600;color:${i===0?'var(--accent)':'var(--text)'}">${i === 0 ? 'Kartu #1 · Judul' : 'Kartu #' + (i+1)}</span>
         <div class="row" style="gap:5px">
-          <span style="font-size:11px;color:var(--muted)">Detik:</span>
-          <input type="number" step="0.5" value="${c.dur}" style="width:54px;padding:3px 6px;font-size:11.5px" oninput="cards[${i}].dur=parseFloat(this.value)||5;if(clipsAuto&&bahan.length)autoFillClips(lastAutoMode);else renderClipsList();saveDraft();">
-          ${cards.length > 1 ? `<button class="btn btn-red btn-sm" style="padding:2px 7px" onclick="event.stopPropagation();cards.splice(${i},1);selectedCardIdx=Math.min(selectedCardIdx,cards.length-1);renderCardsEditor();checkMetaLive()">✕</button>` : ''}
+          <input type="number" step="0.5" value="${c.dur}" style="width:52px;padding:3px 6px;font-size:11px;text-align:center" oninput="cards[${i}].dur=parseFloat(this.value)||5;if(clipsAuto&&bahan.length)autoFillClips(lastAutoMode);else renderClipsList();saveDraft();">
+          <span style="font-size:10.5px;color:var(--muted)">s</span>
+          ${cards.length > 1 ? `<button class="btn btn-danger btn-sm btn-icon" style="padding:2px 6px" onclick="event.stopPropagation();cards.splice(${i},1);selectedCardIdx=Math.min(selectedCardIdx,cards.length-1);renderCardsEditor();checkMetaLive()">✕</button>` : ''}
         </div>
       </div>
       <textarea oninput="onCardEdit(${i}, this.value)">${escHtml(c.text)}</textarea>
     </div>
   `).join('');
   updateLivePreview();
-  if (typeof renderClipsList === 'function') renderClipsList();
-  if (typeof saveDraft === 'function') saveDraft();
+  renderClipsList();
+  saveDraft();
 }
 
 function addCard() {
@@ -640,10 +812,10 @@ function checkMetaLive() {
   const box = document.getElementById('metaBox');
   if (!d.issues || !d.issues.length) {
     box.className = 'meta-box meta-ok';
-    box.textContent = '✓ Semua teks kartu aman dari kata pemicu moderasi Meta.';
+    box.textContent = '✓ Semua teks aman dari kata pemicu moderasi Meta.';
   } else {
     box.className = 'meta-box meta-warn';
-    box.innerHTML = '<b>⚠ Kata Sensitif Meta Terdeteksi:</b><br>' + d.issues.map(x => `• "${escHtml(x.found)}" → saran: ${escHtml(x.suggestion)}`).join('<br>');
+    box.innerHTML = '<b>Kata Sensitif Meta:</b><br>' + d.issues.map(x => `• "${escHtml(x.found)}" → ${escHtml(x.suggestion)}`).join('<br>');
   }
 }
 
@@ -673,7 +845,7 @@ window.onNativeAudioError = function(msg) {
 window.onNativeAudioPreviewState = function(isPlaying) {
   customAudioPlaying = !!isPlaying;
   const btn = document.getElementById('bgmCustomPlayBtn');
-  if (btn) btn.textContent = customAudioPlaying ? '⏹ Stop' : '▶ Tes';
+  if (btn) btn.textContent = customAudioPlaying ? 'Stop' : 'Tes';
 };
 
 function toggleCustomAudioPreview() {
@@ -702,7 +874,7 @@ function onBgmChange() {
     const clrBtn = document.getElementById('bgmCustomClearBtn');
     if (customBgm && customBgm.uri) {
       const durTxt = customBgm.dur > 0 ? ` (${customBgm.dur}s)` : '';
-      nameEl.textContent = `🎵 ${customBgm.name}${durTxt}`;
+      nameEl.textContent = `${customBgm.name}${durTxt}`;
       nameEl.style.color = 'var(--text)';
       playBtn.style.display = 'inline-flex';
       clrBtn.style.display = 'inline-flex';
@@ -763,6 +935,7 @@ function startGpuRender() {
     pinnedComment: document.getElementById('pinIn').value.trim(),
   };
 
+  switchTab('export');
   document.getElementById('renderBtn').disabled = true;
   document.getElementById('cancelBtn').style.display = 'inline-flex';
   document.getElementById('resultCard').style.display = 'none';
@@ -784,6 +957,7 @@ window.onNativeRenderProgress = function(pct) {
 };
 
 window.onNativeRenderSuccess = function(res) {
+  switchTab('export');
   document.getElementById('renderBtn').disabled = false;
   document.getElementById('cancelBtn').style.display = 'none';
   document.getElementById('progBar').style.width = '100%';
@@ -826,13 +1000,13 @@ function saveDraft() {
       ytTitle: document.getElementById('ytTitleIn').value,
       tags: document.getElementById('tagsIn').value,
       pin: document.getElementById('pinIn').value,
-      bgmMood: document.getElementById('bgmMoodIn').value === 'custom' ? 'none' : document.getElementById('bgmMoodIn').value,
-      bgmVol: document.getElementById('bgmVolIn').value,
       targetDur: document.getElementById('targetDurIn').value,
       boxX,
       boxY,
       boxScale,
       cards,
+      bgmVol: document.getElementById('bgmVolIn').value,
+      bgmMood: document.getElementById('bgmMoodIn').value === 'custom' ? 'none' : document.getElementById('bgmMoodIn').value,
     }));
   } catch (e) {}
 }
