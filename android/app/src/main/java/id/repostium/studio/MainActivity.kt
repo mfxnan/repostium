@@ -48,6 +48,7 @@ class MainActivity : AppCompatActivity() {
     private var lastGalleryUri: Uri? = null
     private var bgmPreviewPlayer: MediaPlayer? = null
     private var bgmPreviewPlayingUri: String? = null
+    private var pendingBannerKind: String = "template"
 
     private fun handlePickedUris(uris: List<Uri>?) {
         if (uris.isNullOrEmpty()) return
@@ -67,6 +68,45 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 webView.evaluateJavascript("window.onNativeMediaPicked($payload);", null)
             }
+        }
+    }
+
+    private fun handlePickedBannerImageUri(uri: Uri?, kind: String) {
+        if (uri == null) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            val name = queryDisplayName(uri) ?: uri.lastPathSegment ?: "banner.png"
+            val maxDim = if (kind == "logo") 256 else 1080
+            val dataUrl = runCatching {
+                contentResolver.openInputStream(uri)?.use { inp ->
+                    val raw = BitmapFactory.decodeStream(inp) ?: return@use ""
+                    val w = raw.width.coerceAtLeast(1)
+                    val h = raw.height.coerceAtLeast(1)
+                    val scale = minOf(1f, maxDim.toFloat() / maxOf(w, h).toFloat())
+                    val dst = if (scale < 0.99f) {
+                        Bitmap.createScaledBitmap(raw, (w * scale).toInt().coerceAtLeast(1), (h * scale).toInt().coerceAtLeast(1), true)
+                    } else {
+                        raw
+                    }
+                    val baos = ByteArrayOutputStream()
+                    dst.compress(Bitmap.CompressFormat.PNG, 90, baos)
+                    if (dst !== raw) dst.recycle()
+                    raw.recycle()
+                    "data:image/png;base64," + Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+                } ?: ""
+            }.getOrDefault("")
+            val res = JSONObject().apply {
+                put("kind", kind)
+                put("uri", uri.toString())
+                put("name", name)
+                put("dataUrl", dataUrl)
+            }
+            jsCall("window.onNativeBannerImagePicked", res.toString())
         }
     }
 
@@ -108,6 +148,12 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         handlePickedAudioUri(uri)
+    }
+
+    private val pickBannerImageLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        handlePickedBannerImageUri(uri, pendingBannerKind)
     }
 
     private val mediaPermLauncher = registerForActivityResult(
@@ -472,6 +518,14 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun pickBannerImage(kind: String) {
+            runOnUiThread {
+                pendingBannerKind = if (kind == "logo") "logo" else "template"
+                pickBannerImageLauncher.launch(arrayOf("image/*"))
+            }
+        }
+
+        @JavascriptInterface
         fun toggleAudioPreview(uriStr: String, vol: Float) {
             runOnUiThread {
                 if (uriStr.isBlank()) {
@@ -685,6 +739,29 @@ class MainActivity : AppCompatActivity() {
                         )
                     }
 
+                    val bObj = obj.optJSONObject("banner")
+                    val bannerStyle = if (bObj != null) {
+                        BannerStyle(
+                            mode = bObj.optString("mode", "official"),
+                            shape = bObj.optString("shape", "classic"),
+                            bgColor = bObj.optString("bgColor", "#FED815"),
+                            textColor = bObj.optString("textColor", "#0B0D11"),
+                            accentColor = bObj.optString("accentColor", "#11141B"),
+                            tabBgColor = bObj.optString("tabBgColor", "#0E1117"),
+                            tabTextColor = bObj.optString("tabTextColor", "#FFFFFF"),
+                            opacity = bObj.optDouble("opacity", 1.0).toFloat(),
+                            cornerRadius = bObj.optInt("cornerRadius", 24),
+                            brandText = bObj.optString("brandText", "@repostium.id"),
+                            showBrand = bObj.optBoolean("showBrand", true),
+                            showSourceTab = bObj.optBoolean("showSourceTab", true),
+                            brandLogoUri = bObj.optString("brandLogoUri", ""),
+                            customTemplateUri = bObj.optString("customTemplateUri", ""),
+                            textYOffset = bObj.optInt("textYOffset", 0)
+                        )
+                    } else {
+                        BannerStyle()
+                    }
+
                     val req = RenderRequest(
                         slug = obj.optString("slug", "berita_repostium"),
                         source = obj.optString("source", "sc/"),
@@ -699,7 +776,8 @@ class MainActivity : AppCompatActivity() {
                         youtubeTitle = obj.optString("youtubeTitle", ""),
                         hashtags = obj.optString("hashtags", "#Repostium #RepostiumMedia"),
                         pinnedComment = obj.optString("pinnedComment", ""),
-                        allowOver60 = obj.optBoolean("allowOver60", false)
+                        allowOver60 = obj.optBoolean("allowOver60", false),
+                        banner = bannerStyle
                     )
 
                     gpuRenderer.startRender(

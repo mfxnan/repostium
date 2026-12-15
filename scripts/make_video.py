@@ -116,11 +116,14 @@ def run_project_pipeline(cfg: dict, slug: str = "", base_dir: Path | None = None
     print(f"=== Repostium Media Pipeline (Original Audio + Unified Textbox/Footer): {slug} ===", flush=True)
     print(f"    Label Sumber: {source_label} | Kartu Teks: {len(cards)} | Backsound: {bgm_src or bgm_mood}", flush=True)
 
-    # 1. Fill source & centered text directly onto unified template PNG (assets/repostium_textbox.png)
-    print("[1/2] Filling text onto unified Repostium template PNG...", flush=True)
+    # 1. Fill source & centered text directly onto unified template PNG or custom banner
+    banner_cfg = cfg.get("banner") or {}
+    banner_mode = str(banner_cfg.get("mode", "official"))
+    print(f"[1/2] Rendering card overlays (banner mode: {banner_mode})...", flush=True)
     tpl_path = root / "assets" / cfg.get("textbox_template", "repostium_textbox.png")
     if not tpl_path.exists():
         tpl_path = REPO_ROOT / "assets" / cfg.get("textbox_template", "repostium_textbox.png")
+    blank_tpl_path = tmp_dir / "banner_blank.png"
     card_pngs = []
     for i, card in enumerate(cards, 1):
         out_png = tmp_dir / f"card_{i:02d}.png"
@@ -129,6 +132,9 @@ def run_project_pipeline(cfg: dict, slug: str = "", base_dir: Path | None = None
             label=source_label,
             out_path=out_png,
             template_path=tpl_path,
+            banner_cfg=banner_cfg,
+            base_dir=root,
+            out_blank_path=blank_tpl_path if i == 1 else None,
         )
         dur = float(card.get("dur", 5.0))
         print(f"  -> Card {i:02d} ({dur:.1f}s): {info}", flush=True)
@@ -144,7 +150,7 @@ def run_project_pipeline(cfg: dict, slug: str = "", base_dir: Path | None = None
         tmp_dir=tmp_dir,
         hasil_dir=hasil_out,
         out_name=f"repostium_{slug}_final.mp4",
-        template_png=tpl_path,
+        template_png=blank_tpl_path if blank_tpl_path.exists() else tpl_path,
         bgm_mood=bgm_mood,
         bgm_volume=bgm_vol,
         bgm_src=bgm_src,

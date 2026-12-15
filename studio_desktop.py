@@ -23,7 +23,7 @@ import sys
 import threading
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import colorchooser, filedialog, messagebox, ttk
 from PIL import Image, ImageTk
 
 # Resolve root cleanly for both source execution and frozen PyInstaller .exe
@@ -210,6 +210,23 @@ class RepostiumDesktopApp:
         self.box_x = 0.0
         self.box_y = 0.864583
         self.box_scale = 1.0
+        self.banner_cfg: dict = {
+            "mode": "official",
+            "shape": "classic",
+            "bg_color": "#FED815",
+            "text_color": "#0B0D11",
+            "accent_color": "#11141B",
+            "tab_bg_color": "#0E1117",
+            "tab_text_color": "#FFFFFF",
+            "opacity": 1.0,
+            "corner_radius": 24,
+            "brand_text": "@repostium.id",
+            "show_brand": True,
+            "show_source_tab": True,
+            "brand_logo": "",
+            "custom_template": "",
+            "text_y_offset": 0,
+        }
         self.bgm_src_path = ""
         self.rendering = False
         self.log_queue: queue.Queue = queue.Queue()
@@ -224,6 +241,7 @@ class RepostiumDesktopApp:
         self._load_logo_images()
         self._setup_styles()
         self._build_ui()
+        self._sync_banner_ui()
         self._apply_theme()
         self.refresh_bahan()
         self.refresh_cards_list()
@@ -272,6 +290,9 @@ class RepostiumDesktopApp:
             pass
         th = THEMES[self.theme_mode]
         st.configure("TCombobox", fieldbackground=th["FIELD"], background=th["CARD"], foreground=th["TEXT"])
+        st.configure("TNotebook", background=th["CARD"], borderwidth=0)
+        st.configure("TNotebook.Tab", background=th["GHOST_BG"], foreground=th["MUTED"], padding=[8, 4], font=("Segoe UI", 8, "bold"))
+        st.map("TNotebook.Tab", background=[("selected", th["YELLOW"])], foreground=[("selected", "#0B0D11")])
 
     def _btn(self, parent, text, cmd, bg="#1C2230", fg=TEXT, width=None):
         role = "ghost"
@@ -335,8 +356,12 @@ class RepostiumDesktopApp:
                 w.configure(bg=th["FIELD"], fg=th["TEXT"], insertbackground=th["YELLOW"], highlightbackground=th["LINE"])
             elif isinstance(w, tk.Scale):
                 w.configure(bg=th["CARD"], fg=th["TEXT"], troughcolor=th["FIELD"])
+            elif isinstance(w, tk.Checkbutton):
+                w.configure(bg=th["CARD"], fg=th["TEXT"], selectcolor=th["FIELD"], activebackground=th["CARD"], activeforeground=th["TEXT"])
             elif isinstance(w, tk.Button):
-                if role == "yellow":
+                if role == "swatch":
+                    pass
+                elif role == "yellow":
                     w.configure(bg=th["YELLOW"], fg="#0B0D11", activebackground=th["YELLOW"], activeforeground="#0B0D11")
                 elif role == "danger":
                     w.configure(bg=th["DANGER_BG"], fg=th["DANGER_FG"], activebackground=th["DANGER_BG"], activeforeground=th["DANGER_FG"])
@@ -374,6 +399,8 @@ class RepostiumDesktopApp:
             self.refresh_clips_list()
         if hasattr(self, "vid_fit_var"):
             self._sync_vid_edit_vars()
+        if hasattr(self, "ban_mode_btns"):
+            self._sync_banner_ui()
 
     def _build_ui(self):
         # Top Header
@@ -593,18 +620,25 @@ class RepostiumDesktopApp:
         self.scrub_scale = tk.Scale(self.col3, from_=0.0, to=10.0, resolution=0.5, orient="horizontal", variable=self.scrub_var, command=lambda _v: self._on_scrub(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Cek Frame Background (detik)", font=("Segoe UI", 8))
         self.scrub_scale.pack(fill="x")
 
+        self.col3_tabs = ttk.Notebook(self.col3)
+        self.col3_tabs.pack(fill="both", expand=True, pady=(4, 0))
+        tab_pos = tk.Frame(self.col3_tabs, bg=CARD, padx=2, pady=4)
+        tab_ban = tk.Frame(self.col3_tabs, bg=CARD, padx=2, pady=4)
+        self.col3_tabs.add(tab_pos, text="📐 Posisi & Video")
+        self.col3_tabs.add(tab_ban, text="🎨 Banner & Brand")
+
         self.box_y_var = tk.DoubleVar(value=86.5)
         self.box_x_var = tk.IntVar(value=0)
         self.box_scale_var = tk.IntVar(value=100)
 
-        tk.Scale(self.col3, from_=14.0, to=87.0, resolution=0.5, orient="horizontal", variable=self.box_y_var, command=lambda _v: self._on_pos_slider(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Posisi Vertikal Textbox (%)", font=("Segoe UI", 8)).pack(fill="x")
-        r_sl = tk.Frame(self.col3, bg=CARD)
+        tk.Scale(tab_pos, from_=14.0, to=87.0, resolution=0.5, orient="horizontal", variable=self.box_y_var, command=lambda _v: self._on_pos_slider(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Posisi Vertikal Textbox (%)", font=("Segoe UI", 8)).pack(fill="x")
+        r_sl = tk.Frame(tab_pos, bg=CARD)
         r_sl.pack(fill="x")
         tk.Scale(r_sl, from_=-25, to=25, resolution=1, orient="horizontal", variable=self.box_x_var, command=lambda _v: self._on_pos_slider(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Box X (%)", font=("Segoe UI", 8), length=128).pack(side="left", fill="x", expand=True, padx=(0, 4))
         tk.Scale(r_sl, from_=65, to=105, resolution=1, orient="horizontal", variable=self.box_scale_var, command=lambda _v: self._on_pos_slider(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Ukuran (%)", font=("Segoe UI", 8), length=128).pack(side="right", fill="x", expand=True)
 
         # Video Crop / Resize / Zoom / Background Blur controls
-        r_vf = tk.Frame(self.col3, bg=CARD)
+        r_vf = tk.Frame(tab_pos, bg=CARD)
         r_vf.pack(fill="x", pady=(6, 2))
         self.vid_fit_var = tk.StringVar(value="fill")
         self.btn_fit_fill = self._btn(r_vf, "Fill 9:16", lambda: self.set_video_fit_mode("fill"), bg=YELLOW, fg="#0B0D11")
@@ -617,20 +651,124 @@ class RepostiumDesktopApp:
         self.vid_pany_var = tk.IntVar(value=0)
         self.vid_blur_var = tk.IntVar(value=65)
 
-        r_vz = tk.Frame(self.col3, bg=CARD)
+        r_vz = tk.Frame(tab_pos, bg=CARD)
         r_vz.pack(fill="x")
         tk.Scale(r_vz, from_=50, to=250, resolution=2, orient="horizontal", variable=self.vid_zoom_var, command=lambda _v: self._on_vid_edit_slider(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Zoom Video (%)", font=("Segoe UI", 8), length=128).pack(side="left", fill="x", expand=True, padx=(0, 4))
         tk.Scale(r_vz, from_=0, to=100, resolution=2, orient="horizontal", variable=self.vid_blur_var, command=lambda _v: self._on_vid_edit_slider(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Bg Blur (%)", font=("Segoe UI", 8), length=128).pack(side="right", fill="x", expand=True)
 
-        r_vp = tk.Frame(self.col3, bg=CARD)
+        r_vp = tk.Frame(tab_pos, bg=CARD)
         r_vp.pack(fill="x")
         tk.Scale(r_vp, from_=-50, to=50, resolution=1, orient="horizontal", variable=self.vid_panx_var, command=lambda _v: self._on_vid_edit_slider(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Crop X (%)", font=("Segoe UI", 8), length=128).pack(side="left", fill="x", expand=True, padx=(0, 4))
         tk.Scale(r_vp, from_=-50, to=50, resolution=1, orient="horizontal", variable=self.vid_pany_var, command=lambda _v: self._on_vid_edit_slider(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Crop Y (%)", font=("Segoe UI", 8), length=128).pack(side="right", fill="x", expand=True)
 
-        r_va = tk.Frame(self.col3, bg=CARD)
+        r_va = tk.Frame(tab_pos, bg=CARD)
         r_va.pack(fill="x", pady=(3, 0))
         self._btn(r_va, "Reset Frame", self.reset_video_edit).pack(side="left", padx=(0, 4))
         self._btn(r_va, "Terapkan ke Semua", self.apply_video_edit_all).pack(side="right", fill="x", expand=True)
+
+        # ---- TAB 2: CUSTOM BANNER STYLE & BRANDING ----
+        r_bm = tk.Frame(tab_ban, bg=CARD)
+        r_bm.pack(fill="x", pady=(0, 4))
+        self.ban_mode_btns = {
+            "official": self._btn(r_bm, "Resmi", lambda: self.set_banner_mode("official"), bg=YELLOW, fg="#0B0D11"),
+            "builder": self._btn(r_bm, "Custom", lambda: self.set_banner_mode("builder")),
+            "custom_png": self._btn(r_bm, "Upload PNG", lambda: self.set_banner_mode("custom_png")),
+        }
+        for k in ("official", "builder", "custom_png"):
+            self.ban_mode_btns[k].pack(side="left", fill="x", expand=True, padx=(0 if k == "official" else 3, 0))
+
+        self.ban_official_hint = tk.Label(tab_ban, text="Memakai template resmi assets/repostium_textbox.png.\nPilih Custom atau Upload PNG untuk branding sendiri.", bg=CARD, fg=MUTED, font=("Segoe UI", 8), justify="left", anchor="w")
+        self.ban_official_hint._rep_role = "muted"  # type: ignore
+
+        self.ban_builder_frm = tk.Frame(tab_ban, bg=CARD)
+        r_bp1 = tk.Frame(self.ban_builder_frm, bg=CARD)
+        r_bp1.pack(fill="x", pady=(2, 2))
+        for k, nm in (("repostium", "Kuning"), ("breaking", "Breaking"), ("blue", "Biru")):
+            self._btn(r_bp1, nm, lambda key=k: self.apply_banner_preset_theme(key)).pack(side="left", fill="x", expand=True, padx=(0 if k == "repostium" else 3, 0))
+        r_bp2 = tk.Frame(self.ban_builder_frm, bg=CARD)
+        r_bp2.pack(fill="x", pady=(0, 4))
+        for k, nm in (("dark", "Gelap"), ("white", "Putih"), ("green", "Hijau")):
+            self._btn(r_bp2, nm, lambda key=k: self.apply_banner_preset_theme(key)).pack(side="left", fill="x", expand=True, padx=(0 if k == "dark" else 3, 0))
+
+        r_bshp = tk.Frame(self.ban_builder_frm, bg=CARD)
+        r_bshp.pack(fill="x", pady=(0, 4))
+        tk.Label(r_bshp, text="Bentuk:", bg=CARD, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
+        self._ban_shape_map = [
+            ("Classic Repostium", "classic"),
+            ("Rounded Modern", "rounded"),
+            ("Breaking News TV", "breaking"),
+            ("Minimal Glass", "minimal"),
+            ("Pill Ribbon", "pill_ribbon"),
+        ]
+        self.ban_shape_var = tk.StringVar(value="Classic Repostium")
+        cb_shp = ttk.Combobox(r_bshp, textvariable=self.ban_shape_var, values=[x[0] for x in self._ban_shape_map], state="readonly")
+        cb_shp.pack(side="left", fill="x", expand=True, padx=(6, 0))
+        cb_shp.bind("<<ComboboxSelected>>", lambda _e: self.on_banner_change())
+
+        r_bcol = tk.Frame(self.ban_builder_frm, bg=CARD)
+        r_bcol.pack(fill="x", pady=(0, 4))
+        self.ban_color_btns = {}
+        for key, lbl_c in (("bg_color", "Kotak"), ("text_color", "Teks"), ("accent_color", "Aksen"), ("tab_bg_color", "Tab"), ("tab_text_color", "Label")):
+            cell = tk.Frame(r_bcol, bg=CARD)
+            cell.pack(side="left", fill="x", expand=True, padx=2)
+            sw = tk.Button(cell, text="", relief="flat", bd=1, height=1, cursor="hand2", command=lambda ck=key: self.pick_banner_color(ck))
+            sw._rep_role = "swatch"  # type: ignore
+            sw.pack(fill="x")
+            tk.Label(cell, text=lbl_c, bg=CARD, fg=MUTED, font=("Segoe UI", 7)).pack()
+            self.ban_color_btns[key] = sw
+
+        self.ban_rad_var = tk.IntVar(value=24)
+        self.ban_op_var = tk.IntVar(value=100)
+        r_bsl = tk.Frame(self.ban_builder_frm, bg=CARD)
+        r_bsl.pack(fill="x")
+        tk.Scale(r_bsl, from_=0, to=48, resolution=2, orient="horizontal", variable=self.ban_rad_var, command=lambda _v: self.on_banner_change(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Sudut (px)", font=("Segoe UI", 8), length=128).pack(side="left", fill="x", expand=True, padx=(0, 4))
+        tk.Scale(r_bsl, from_=35, to=100, resolution=5, orient="horizontal", variable=self.ban_op_var, command=lambda _v: self.on_banner_change(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Opacity (%)", font=("Segoe UI", 8), length=128).pack(side="right", fill="x", expand=True)
+
+        self.ban_png_frm = tk.Frame(tab_ban, bg=CARD)
+        r_png = tk.Frame(self.ban_png_frm, bg=CARD)
+        r_png.pack(fill="x", pady=(2, 2))
+        self._btn(r_png, "🖼 Pilih PNG / Gambar", self.pick_banner_template, bg=YELLOW, fg="#0B0D11").pack(side="left", fill="x", expand=True, padx=(0, 4))
+        self._btn(r_png, "✕", self.clear_banner_template, bg="#3B1A1E", fg="#FF8A8E").pack(side="right")
+        self.ban_tpl_lbl = tk.Label(self.ban_png_frm, text="Disarankan PNG transparan 1080×1920 atau 1080×520.", bg=CARD, fg=MUTED, font=("Segoe UI", 8), anchor="w")
+        self.ban_tpl_lbl._rep_role = "muted"  # type: ignore
+        self.ban_tpl_lbl.pack(fill="x")
+
+        self.ban_brand_frm = tk.Frame(tab_ban, bg=CARD)
+        r_bchk = tk.Frame(self.ban_brand_frm, bg=CARD)
+        r_bchk.pack(fill="x", pady=(4, 2))
+        self.ban_show_src_var = tk.BooleanVar(value=True)
+        self.ban_show_brand_var = tk.BooleanVar(value=True)
+        tk.Checkbutton(r_bchk, text="Tab Sumber", variable=self.ban_show_src_var, command=self.on_banner_change, bg=CARD, fg=TEXT, selectcolor=FIELD, font=("Segoe UI", 8)).pack(side="left", padx=(0, 10))
+        tk.Checkbutton(r_bchk, text="Footer Brand", variable=self.ban_show_brand_var, command=self.on_banner_change, bg=CARD, fg=TEXT, selectcolor=FIELD, font=("Segoe UI", 8)).pack(side="left")
+
+        r_btxt = tk.Frame(self.ban_brand_frm, bg=CARD)
+        r_btxt.pack(fill="x", pady=(0, 4))
+        tk.Label(r_btxt, text="Brand:", bg=CARD, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
+        self.ban_brand_var = tk.StringVar(value="@repostium.id")
+        ent_brand = tk.Entry(r_btxt, textvariable=self.ban_brand_var, bg=FIELD, fg=TEXT, insertbackground=YELLOW, bd=0, highlightthickness=1, highlightbackground=LINE)
+        ent_brand.pack(side="left", fill="x", expand=True, padx=(6, 0), ipady=3)
+        ent_brand.bind("<KeyRelease>", lambda _e: self.on_banner_change())
+
+        r_blg = tk.Frame(self.ban_brand_frm, bg=CARD)
+        r_blg.pack(fill="x", pady=(0, 2))
+        self._btn(r_blg, "Logo App", self.use_app_logo_banner).pack(side="left", padx=(0, 3))
+        self._btn(r_blg, "Upload Logo", self.pick_banner_logo).pack(side="left", fill="x", expand=True, padx=(0, 3))
+        self._btn(r_blg, "✕", self.clear_banner_logo, bg="#3B1A1E", fg="#FF8A8E").pack(side="right")
+        self.ban_logo_lbl = tk.Label(self.ban_brand_frm, text="Tanpa logo tambahan.", bg=CARD, fg=MUTED, font=("Segoe UI", 8), anchor="w")
+        self.ban_logo_lbl._rep_role = "muted"  # type: ignore
+        self.ban_logo_lbl.pack(fill="x")
+
+        self.ban_yoff_var = tk.IntVar(value=0)
+        tk.Scale(self.ban_brand_frm, from_=-60, to=60, resolution=2, orient="horizontal", variable=self.ban_yoff_var, command=lambda _v: self.on_banner_change(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Geser Posisi Teks Y (px)", font=("Segoe UI", 8)).pack(fill="x")
+
+        r_bps = tk.Frame(self.ban_brand_frm, bg=CARD)
+        r_bps.pack(fill="x", pady=(2, 0))
+        self.ban_preset_var = tk.StringVar(value="")
+        self.ban_preset_cb = ttk.Combobox(r_bps, textvariable=self.ban_preset_var, values=[], state="readonly")
+        self.ban_preset_cb.pack(side="left", fill="x", expand=True, padx=(0, 4))
+        self.ban_preset_cb.bind("<<ComboboxSelected>>", lambda _e: self.apply_saved_banner_preset())
+        self._btn(r_bps, "Simpan", self.save_banner_preset).pack(side="left", padx=(0, 3))
+        self._btn(r_bps, "✕", self.delete_banner_preset, bg="#3B1A1E", fg="#FF8A8E").pack(side="right")
 
     def set_box_preset(self, pos: str):
         if pos == "top":
@@ -916,44 +1054,262 @@ class RepostiumDesktopApp:
     def _on_scrub(self):
         self._redraw_canvas(fetch_frame=True)
 
+    def _banner_presets_path(self) -> Path:
+        return REPO_ROOT / ".studio" / "banner_presets.json"
+
+    def _load_banner_presets(self) -> dict:
+        try:
+            p = self._banner_presets_path()
+            if p.exists():
+                d = json.loads(p.read_text(encoding="utf-8"))
+                if isinstance(d, dict):
+                    return d
+        except Exception:
+            pass
+        return {}
+
+    def _save_banner_presets(self, data: dict):
+        try:
+            p = self._banner_presets_path()
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        except Exception:
+            pass
+
+    def _sync_banner_ui(self):
+        if not hasattr(self, "ban_mode_btns"):
+            return
+        self._ban_syncing = True
+        try:
+            th = THEMES[self.theme_mode]
+            mode = self.banner_cfg.get("mode", "official")
+            for k, btn in self.ban_mode_btns.items():
+                act = k == mode
+                btn._rep_role = "yellow" if act else "ghost"  # type: ignore
+                btn.configure(
+                    bg=th["YELLOW"] if act else th["GHOST_BG"],
+                    fg="#0B0D11" if act else th["TEXT"],
+                    activebackground=th["YELLOW"] if act else th["GHOST_ACT"],
+                    activeforeground="#0B0D11" if act else th["TEXT"],
+                )
+            self.ban_official_hint.pack_forget()
+            self.ban_builder_frm.pack_forget()
+            self.ban_png_frm.pack_forget()
+            self.ban_brand_frm.pack_forget()
+            if mode == "builder":
+                self.ban_builder_frm.pack(fill="x")
+                self.ban_brand_frm.pack(fill="x")
+            elif mode == "custom_png":
+                self.ban_png_frm.pack(fill="x")
+                self.ban_brand_frm.pack(fill="x")
+            else:
+                self.ban_official_hint.pack(fill="x", pady=(6, 2))
+
+            shp_code = self.banner_cfg.get("shape", "classic")
+            for lbl_s, code_s in self._ban_shape_map:
+                if code_s == shp_code:
+                    self.ban_shape_var.set(lbl_s)
+                    break
+            for key, btn in self.ban_color_btns.items():
+                c_val = str(self.banner_cfg.get(key) or "#FED815")
+                btn.configure(bg=c_val, activebackground=c_val)
+            self.ban_rad_var.set(int(self.banner_cfg.get("corner_radius", 24)))
+            self.ban_op_var.set(int(round(float(self.banner_cfg.get("opacity", 1.0)) * 100)))
+            self.ban_show_src_var.set(bool(self.banner_cfg.get("show_source_tab", True)))
+            self.ban_show_brand_var.set(bool(self.banner_cfg.get("show_brand", True)))
+            self.ban_brand_var.set(str(self.banner_cfg.get("brand_text", "@repostium.id")))
+            self.ban_yoff_var.set(int(self.banner_cfg.get("text_y_offset", 0)))
+
+            tpl_p = str(self.banner_cfg.get("custom_template") or "")
+            self.ban_tpl_lbl.configure(text=f"Template: {Path(tpl_p).name[:34]}" if tpl_p else "Disarankan PNG transparan 1080×1920 atau 1080×520.")
+            lg_p = str(self.banner_cfg.get("brand_logo") or "")
+            if lg_p == "assets/logo.png":
+                self.ban_logo_lbl.configure(text="Logo aktif: logo.png (Repostium)")
+            elif lg_p:
+                self.ban_logo_lbl.configure(text=f"Logo: {Path(lg_p).name[:34]}")
+            else:
+                self.ban_logo_lbl.configure(text="Tanpa logo tambahan.")
+
+            presets = list(self._load_banner_presets().keys())
+            self.ban_preset_cb.configure(values=presets)
+        finally:
+            self._ban_syncing = False
+
+    def set_banner_mode(self, mode: str):
+        self.banner_cfg["mode"] = mode if mode in ("official", "builder", "custom_png") else "official"
+        self._sync_banner_ui()
+        self._redraw_canvas(fetch_frame=False)
+
+    def apply_banner_preset_theme(self, key: str):
+        presets = {
+            "repostium": {"bg_color": "#FED815", "text_color": "#0B0D11", "accent_color": "#11141B", "tab_bg_color": "#0E1117", "tab_text_color": "#FFFFFF"},
+            "breaking":  {"bg_color": "#DC2626", "text_color": "#FFFFFF", "accent_color": "#FACC15", "tab_bg_color": "#111318", "tab_text_color": "#FFFFFF"},
+            "blue":      {"bg_color": "#1D4ED8", "text_color": "#FFFFFF", "accent_color": "#38BDF8", "tab_bg_color": "#0F172A", "tab_text_color": "#FFFFFF"},
+            "dark":      {"bg_color": "#141821", "text_color": "#F8FAFC", "accent_color": "#FACC15", "tab_bg_color": "#FACC15", "tab_text_color": "#0B0D11"},
+            "white":     {"bg_color": "#F8FAFC", "text_color": "#0F172A", "accent_color": "#E11D48", "tab_bg_color": "#0F172A", "tab_text_color": "#FFFFFF"},
+            "green":     {"bg_color": "#047857", "text_color": "#FFFFFF", "accent_color": "#A7F3D0", "tab_bg_color": "#064E3B", "tab_text_color": "#FFFFFF"},
+        }
+        p = presets.get(key)
+        if not p:
+            return
+        self.banner_cfg.update(p)
+        if self.banner_cfg.get("mode") == "official":
+            self.banner_cfg["mode"] = "builder"
+        self._sync_banner_ui()
+        self._redraw_canvas(fetch_frame=False)
+
+    def pick_banner_color(self, key: str):
+        cur = str(self.banner_cfg.get(key) or "#FED815")
+        _rgb, hx = colorchooser.askcolor(color=cur, title=f"Pilih Warna ({key})")
+        if not hx:
+            return
+        self.banner_cfg[key] = hx.upper()
+        self._sync_banner_ui()
+        self._redraw_canvas(fetch_frame=False)
+
+    def on_banner_change(self):
+        if getattr(self, "_ban_syncing", False) or not hasattr(self, "ban_shape_var"):
+            return
+        shp_lbl = self.ban_shape_var.get()
+        shp_code = dict(self._ban_shape_map).get(shp_lbl, "classic")
+        self.banner_cfg["shape"] = shp_code
+        self.banner_cfg["corner_radius"] = int(self.ban_rad_var.get())
+        self.banner_cfg["opacity"] = round(float(self.ban_op_var.get()) / 100.0, 2)
+        self.banner_cfg["show_source_tab"] = bool(self.ban_show_src_var.get())
+        self.banner_cfg["show_brand"] = bool(self.ban_show_brand_var.get())
+        self.banner_cfg["brand_text"] = self.ban_brand_var.get()
+        self.banner_cfg["text_y_offset"] = int(self.ban_yoff_var.get())
+        self._redraw_canvas(fetch_frame=False)
+
+    def pick_banner_template(self):
+        p = filedialog.askopenfilename(title="Pilih Template Banner PNG / Gambar", filetypes=[("Gambar PNG/JPG/WEBP", "*.png *.jpg *.jpeg *.webp"), ("Semua File", "*.*")])
+        if not p:
+            return
+        self.banner_cfg["custom_template"] = p
+        self.banner_cfg["mode"] = "custom_png"
+        self._sync_banner_ui()
+        self._redraw_canvas(fetch_frame=False)
+
+    def clear_banner_template(self):
+        self.banner_cfg["custom_template"] = ""
+        self._sync_banner_ui()
+        self._redraw_canvas(fetch_frame=False)
+
+    def use_app_logo_banner(self):
+        self.banner_cfg["brand_logo"] = "assets/logo.png"
+        self.banner_cfg["show_brand"] = True
+        self._sync_banner_ui()
+        self._redraw_canvas(fetch_frame=False)
+
+    def pick_banner_logo(self):
+        p = filedialog.askopenfilename(title="Pilih Logo Branding (PNG/JPG)", filetypes=[("Gambar PNG/JPG/WEBP", "*.png *.jpg *.jpeg *.webp"), ("Semua File", "*.*")])
+        if not p:
+            return
+        self.banner_cfg["brand_logo"] = p
+        self.banner_cfg["show_brand"] = True
+        self._sync_banner_ui()
+        self._redraw_canvas(fetch_frame=False)
+
+    def clear_banner_logo(self):
+        self.banner_cfg["brand_logo"] = ""
+        self._sync_banner_ui()
+        self._redraw_canvas(fetch_frame=False)
+
+    def save_banner_preset(self):
+        from tkinter import simpledialog
+        default_nm = (self.banner_cfg.get("brand_text") or "Brand Saya").strip("@ ") or "Brand Saya"
+        nm = simpledialog.askstring("Simpan Preset Brand", "Nama preset branding:", initialvalue=default_nm, parent=self.root)
+        if not nm or not nm.strip():
+            return
+        k = nm.strip()
+        data = self._load_banner_presets()
+        data[k] = dict(self.banner_cfg)
+        self._save_banner_presets(data)
+        self.ban_preset_var.set(k)
+        self._sync_banner_ui()
+
+    def apply_saved_banner_preset(self):
+        k = self.ban_preset_var.get().strip()
+        if not k:
+            return
+        data = self._load_banner_presets()
+        if k in data and isinstance(data[k], dict):
+            self.banner_cfg.update(data[k])
+            self._sync_banner_ui()
+            self._redraw_canvas(fetch_frame=False)
+
+    def delete_banner_preset(self):
+        k = self.ban_preset_var.get().strip()
+        if not k:
+            return
+        data = self._load_banner_presets()
+        if k in data:
+            del data[k]
+            self._save_banner_presets(data)
+            self.ban_preset_var.set("")
+            self._sync_banner_ui()
+
     def _render_template_preview_pil(self, cur_txt: str, src_txt: str, out_w: int, out_h: int):
         try:
             from PIL import ImageDraw
             import render_judul as rj
-            if not hasattr(self, "_tpl_slice") or self._tpl_slice is None:
-                full = rj.load_unified_template()
-                self._tpl_slice = full.crop((0, 1400, rj.OUT_W, rj.OUT_H))
-            cache_key = (cur_txt, src_txt, out_w, out_h)
+            bcfg = dict(self.banner_cfg)
+            cache_key = (cur_txt, src_txt, out_w, out_h, json.dumps(bcfg, sort_keys=True))
             if getattr(self, "_tpl_cache_key", None) == cache_key and getattr(self, "_tpl_cache_img", None) is not None:
                 return self._tpl_cache_img
 
-            img = self._tpl_slice.copy()
-            draw = ImageDraw.Draw(img)
-            y_shift = -1400.0
-
-            s = (src_txt or "sc/").strip()
-            if s:
-                max_tab_w = rj.TAB_TEXT_X2 - rj.TAB_TEXT_X1
-                lbl_size = 15
-                lbl_font = rj._load_font(rj.FONT_LABEL_PATH, lbl_size)
-                while lbl_size >= 9:
+            mode = bcfg.get("mode", "official")
+            if mode == "official":
+                if not hasattr(self, "_tpl_slice") or self._tpl_slice is None:
+                    full = rj.load_unified_template()
+                    self._tpl_slice = full.crop((0, 1400, rj.OUT_W, rj.OUT_H))
+                img = self._tpl_slice.copy()
+                draw = ImageDraw.Draw(img)
+                y_shift = -1400.0
+                s = (src_txt or "sc/").strip()
+                if s:
+                    max_tab_w = rj.TAB_TEXT_X2 - rj.TAB_TEXT_X1
+                    lbl_size = 15
                     lbl_font = rj._load_font(rj.FONT_LABEL_PATH, lbl_size)
-                    if draw.textlength(s, font=lbl_font) <= max_tab_w:
-                        break
-                    lbl_size -= 1
-                while draw.textlength(s, font=lbl_font) > max_tab_w and len(s) > 4:
-                    s = s[:-2] + "…"
-                tw = draw.textlength(s, font=lbl_font)
-                tb = draw.textbbox((0, 0), "Ag", font=lbl_font)
-                th = tb[3] - tb[1]
-                tx = rj.TAB_TEXT_X1 + max(0.0, (max_tab_w - tw) / 2.0)
-                ty = (rj.TAB_Y1 + y_shift) + ((rj.TAB_Y2 - rj.TAB_Y1) - th) / 2.0 - tb[1]
-                draw.text((tx, ty), s, font=lbl_font, fill=(255, 255, 255, 255))
+                    while lbl_size >= 9:
+                        lbl_font = rj._load_font(rj.FONT_LABEL_PATH, lbl_size)
+                        if draw.textlength(s, font=lbl_font) <= max_tab_w:
+                            break
+                        lbl_size -= 1
+                    while draw.textlength(s, font=lbl_font) > max_tab_w and len(s) > 4:
+                        s = s[:-2] + "…"
+                    tw = draw.textlength(s, font=lbl_font)
+                    tb = draw.textbbox((0, 0), "Ag", font=lbl_font)
+                    th = tb[3] - tb[1]
+                    tx = rj.TAB_TEXT_X1 + max(0.0, (max_tab_w - tw) / 2.0)
+                    ty = (rj.TAB_Y1 + y_shift) + ((rj.TAB_Y2 - rj.TAB_Y1) - th) / 2.0 - tb[1]
+                    draw.text((tx, ty), s, font=lbl_font, fill=(255, 255, 255, 255))
+                txt_fill = (11, 13, 17, 255)
+            else:
+                full_tpl, _ = rj.build_banner_canvas(
+                    label=(src_txt or "sc/").strip(),
+                    banner_cfg=bcfg,
+                    base_dir=REPO_ROOT,
+                )
+                img = full_tpl.crop((0, 1400, rj.OUT_W, rj.OUT_H))
+                draw = ImageDraw.Draw(img)
+                y_shift = -1400.0
+                txt_fill = rj._parse_hex_rgba(bcfg.get("text_color"), 1.0, "#0B0D11")
 
             title_up = (cur_txt or "").strip().upper()
             if title_up:
+                off_y = max(-60, min(60, int(bcfg.get("text_y_offset") or 0))) if mode != "official" else 0
+                shape = bcfg.get("shape", "classic")
+                ty1 = rj.TEXT_Y1 + off_y
+                ty2 = rj.TEXT_Y2 + off_y
+                if mode == "builder" and shape == "pill_ribbon":
+                    ty1 += 10
+                    ty2 += 36
+                elif mode == "builder" and shape == "minimal":
+                    ty1 += 8
+                    ty2 += 12
                 inner_w = rj.TEXT_X2 - rj.TEXT_X1
-                inner_h = rj.TEXT_Y2 - rj.TEXT_Y1
+                inner_h = max(80, ty2 - ty1)
                 center_x = (rj.TEXT_X1 + rj.TEXT_X2) / 2.0
                 chosen_size, chosen_lines = 24, [title_up]
                 for size in range(60, 23, -2):
@@ -965,12 +1321,12 @@ class RepostiumDesktopApp:
                 fnt = rj._load_font(rj.FONT_TITLE_PATH, chosen_size)
                 lh = chosen_size * 1.22
                 total_h = len(chosen_lines) * lh
-                y_cursor = (rj.TEXT_Y1 + y_shift) + (inner_h - total_h) / 2.0
+                y_cursor = (ty1 + y_shift) + (inner_h - total_h) / 2.0
                 ab = draw.textbbox((0, 0), "H", font=fnt)
                 y_offset = (lh - (ab[3] - ab[1])) / 2.0 - ab[1]
                 for line in chosen_lines:
                     lw = draw.textlength(line, font=fnt)
-                    draw.text((center_x - lw / 2.0, y_cursor + y_offset), line, font=fnt, fill=(11, 13, 17, 255))
+                    draw.text((center_x - lw / 2.0, y_cursor + y_offset), line, font=fnt, fill=txt_fill)
                     y_cursor += lh
 
             resized = img.resize((out_w, out_h), Image.Resampling.BILINEAR)
@@ -1348,6 +1704,8 @@ class RepostiumDesktopApp:
                 return
 
         slug = _slugify(self.slug_var.get().strip())
+        if self.banner_cfg.get("mode") == "custom_png" and not self.banner_cfg.get("custom_template"):
+            return messagebox.showwarning("Validasi Banner PNG", "Mode Upload PNG dipilih. Silakan pilih file PNG template terlebih dahulu.")
         vol = round(float(self.bgm_vol_var.get()) / 100.0, 2)
         tags = self.tags_var.get().strip() or "#Repostium #RepostiumMedia"
         cap = _compact_social_post("\n\n".join(c["text"] for c in valid_cards), tags, limit=500)
@@ -1361,6 +1719,7 @@ class RepostiumDesktopApp:
             "box_y": round(float(self.box_y), 6),
             "box_scale": round(float(self.box_scale), 3),
             "cap_duration": not orig_mode,
+            "banner": dict(self.banner_cfg),
             "cards": valid_cards,
             "clips": self.clips,
             "metadata": {

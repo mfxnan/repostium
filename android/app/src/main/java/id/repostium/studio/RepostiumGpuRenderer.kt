@@ -155,11 +155,11 @@ class RepostiumGpuRenderer(private val context: Context) {
             "Durasi: ${"%.2f".format(totalDurSec)}s | Klip: ${plan.size} | Kartu: ${req.cards.size} | " +
                 "Posisi Box: Y=${(req.boxY * 100).toInt()}% Skala=${(req.boxScale * 100).toInt()}%"
         )
-        onLog("[1/2] Menyiapkan overlay kartu resmi (repostium_textbox.png)...")
+        onLog("[1/2] Menyiapkan overlay banner (mode: ${req.banner.mode})...")
 
         activeBitmapsToRecycle.forEach { if (!it.isRecycled) it.recycle() }
         activeBitmapsToRecycle.clear()
-        val schedule = buildCardSchedule(req.cards, req.source, totalDurUs, activeBitmapsToRecycle)
+        val schedule = buildCardSchedule(req.cards, req.source, totalDurUs, activeBitmapsToRecycle, req.banner)
         val overlays = listOf<TextureOverlay>(
             RepostiumCardOverlay(
                 schedule = schedule,
@@ -327,10 +327,11 @@ class RepostiumGpuRenderer(private val context: Context) {
         cards: List<CardItem>,
         sourceLabel: String,
         totalDurUs: Long,
-        recycleList: MutableList<Bitmap>
+        recycleList: MutableList<Bitmap>,
+        banner: BannerStyle
     ): List<ScheduledCardBitmap> {
         if (cards.size == 1) {
-            val bmp = cardRenderer.renderCardStrip(cards[0].text, sourceLabel)
+            val bmp = cardRenderer.renderCardStrip(cards[0].text, sourceLabel, banner)
             recycleList.add(bmp)
             return listOf(ScheduledCardBitmap(0L, totalDurUs + 1_000_000L, bmp))
         }
@@ -345,7 +346,7 @@ class RepostiumGpuRenderer(private val context: Context) {
         val c1EndUs = (c1Dur * 1_000_000f).toLong()
 
         val result = mutableListOf<ScheduledCardBitmap>()
-        val bmp0 = cardRenderer.renderCardStrip(cards[0].text, sourceLabel)
+        val bmp0 = cardRenderer.renderCardStrip(cards[0].text, sourceLabel, banner)
         recycleList.add(bmp0)
         result.add(ScheduledCardBitmap(0L, c1EndUs, bmp0))
 
@@ -359,7 +360,7 @@ class RepostiumGpuRenderer(private val context: Context) {
             val card = rest[idx]
             val segUs = (max(0.5f, card.dur) * restScale * 1_000_000f).toLong()
             val endUs = if (idx == rest.lastIndex) (totalDurUs + 1_000_000L) else (curUs + segUs)
-            val bmp = cardRenderer.renderCardStrip(card.text, sourceLabel)
+            val bmp = cardRenderer.renderCardStrip(card.text, sourceLabel, banner)
             recycleList.add(bmp)
             result.add(ScheduledCardBitmap(curUs, endUs, bmp))
             curUs = endUs

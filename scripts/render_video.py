@@ -481,9 +481,9 @@ def render_project_video(
     BOX_Y_SLICE = slice(fy0, fy1)
     BOX_X_SLICE = slice(fx0, fx1)
 
-    # Inner text body region (rows 110..352 inside 520px strip)
-    ty0_rel = int(round(dst_h * (110.0 / 520.0)))
-    ty1_rel = int(round(dst_h * (352.0 / 520.0)))
+    # Inner text body region (rows 60..390 inside 520px strip to cover all shapes during crisp fade-to-blank)
+    ty0_rel = int(round(dst_h * (60.0 / 520.0)))
+    ty1_rel = int(round(dst_h * (395.0 / 520.0)))
     tfy0 = max(fy0, y0 + ty0_rel)
     tfy1 = min(fy1, y0 + ty1_rel)
     toy0, toy1 = tfy0 - y0, tfy1 - y0
@@ -493,7 +493,13 @@ def render_project_video(
     TOP_SLICE = slice(120, 210)  # Subtle top censor notice if ever provided via CLI
 
     def _prep_card(im_rgba: Image.Image) -> tuple[np.ndarray, np.ndarray]:
-        strip = im_rgba.convert("RGBA").crop((0, 1400, W, H))
+        im_rgba = im_rgba.convert("RGBA")
+        if im_rgba.size == (W, 520):
+            strip = im_rgba
+        else:
+            if im_rgba.size != (W, H):
+                im_rgba = im_rgba.resize((W, H), Image.Resampling.LANCZOS)
+            strip = im_rgba.crop((0, 1400, W, H))
         if (dst_w, dst_h) != (W, 520):
             strip = strip.resize((dst_w, dst_h), Image.Resampling.LANCZOS)
         strip = strip.crop((ox0, oy0, ox1, oy1))
@@ -528,9 +534,12 @@ def render_project_video(
     notice_ov = _make_notice_overlay(censor_notice, y_slice=TOP_SLICE)
     tpl_blank_path = Path(template_png) if template_png else (REPO_ROOT / "assets" / "repostium_textbox.png")
     blank_im = Image.open(tpl_blank_path).convert("RGBA")
-    if blank_im.size != (W, H):
-        blank_im = blank_im.resize((W, H), Image.Resampling.LANCZOS)
-    blank_strip = blank_im.crop((0, 1400, W, H))
+    if blank_im.size == (W, 520):
+        blank_strip = blank_im
+    else:
+        if blank_im.size != (W, H):
+            blank_im = blank_im.resize((W, H), Image.Resampling.LANCZOS)
+        blank_strip = blank_im.crop((0, 1400, W, H))
     if (dst_w, dst_h) != (W, 520):
         blank_strip = blank_strip.resize((dst_w, dst_h), Image.Resampling.LANCZOS)
     blank_text_crop = blank_strip.crop((ox0, toy0, ox1, toy1))

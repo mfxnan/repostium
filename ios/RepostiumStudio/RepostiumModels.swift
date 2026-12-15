@@ -23,6 +23,42 @@ struct ClipItem {
     let bgBlur: Double
 }
 
+struct BannerStyle {
+    let mode: String
+    let shape: String
+    let bgColor: String
+    let textColor: String
+    let accentColor: String
+    let tabBgColor: String
+    let tabTextColor: String
+    let opacity: Double
+    let cornerRadius: Int
+    let brandText: String
+    let showBrand: Bool
+    let showSourceTab: Bool
+    let brandLogoPath: String
+    let customTemplatePath: String
+    let textYOffset: Int
+
+    static let `default` = BannerStyle(
+        mode: "official",
+        shape: "classic",
+        bgColor: "#FED815",
+        textColor: "#0B0D11",
+        accentColor: "#11141B",
+        tabBgColor: "#0E1117",
+        tabTextColor: "#FFFFFF",
+        opacity: 1.0,
+        cornerRadius: 24,
+        brandText: "@repostium.id",
+        showBrand: true,
+        showSourceTab: true,
+        brandLogoPath: "",
+        customTemplatePath: "",
+        textYOffset: 0
+    )
+}
+
 struct RenderRequest {
     let slug: String
     let source: String
@@ -38,4 +74,5 @@ struct RenderRequest {
     let hashtags: String
     let pinnedComment: String
     let allowOver60: Bool
+    let banner: BannerStyle
 }

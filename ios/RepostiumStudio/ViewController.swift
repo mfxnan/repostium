@@ -18,6 +18,7 @@ final class ViewController: UIViewController,
     private var audioPlayer: AVAudioPlayer?
     private var audioPlayingPath: String?
     private var docPickerMode: String = "media"
+    private var phPickerMode: String = "media"
 
     private lazy var pickedMediaDir: URL = {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("repostium_picked", isDirectory: true)
@@ -86,6 +87,7 @@ final class ViewController: UIViewController,
 
         switch action {
         case "pickGallery":
+            phPickerMode = "media"
             var config = PHPickerConfiguration(photoLibrary: .shared())
             config.selectionLimit = 20
             config.filter = .any(of: [.videos, .images])
@@ -108,6 +110,26 @@ final class ViewController: UIViewController,
             dp.allowsMultipleSelection = false
             dp.delegate = self
             present(dp, animated: true)
+
+        case "pickBannerImage":
+            let kind = (body["kind"] as? String) == "logo" ? "logo" : "template"
+            let source = (body["source"] as? String) ?? "files"
+            if source == "photos" {
+                phPickerMode = "banner_\(kind)"
+                var config = PHPickerConfiguration(photoLibrary: .shared())
+                config.selectionLimit = 1
+                config.filter = .images
+                let picker = PHPickerViewController(configuration: config)
+                picker.delegate = self
+                present(picker, animated: true)
+            } else {
+                docPickerMode = "banner_\(kind)"
+                let types: [UTType] = [.png, .jpeg, .image]
+                let dp = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
+                dp.allowsMultipleSelection = false
+                dp.delegate = self
+                present(dp, animated: true)
+            }
 
         case "toggleAudioPreview":
             let path = body["path"] as? String ?? ""
@@ -162,10 +184,64 @@ final class ViewController: UIViewController,
         }
     }
 
+    private func handlePickedBannerImageURL(_ srcURL: URL, kind: String) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard let localURL = self.copyToPickedDir(srcURL),
+                  let rawImg = UIImage(contentsOfFile: localURL.path) else {
+                return
+            }
+            let maxDim: CGFloat = (kind == "logo") ? 256 : 1080
+            let iw = max(1, rawImg.size.width)
+            let ih = max(1, rawImg.size.height)
+            let scale = min(1.0, maxDim / max(iw, ih))
+            let scaledImg: UIImage
+            if scale < 0.99 {
+                let sz = CGSize(width: max(1, round(iw * scale)), height: max(1, round(ih * scale)))
+                let fmt = UIGraphicsImageRendererFormat()
+                fmt.scale = 1.0
+                fmt.opaque = false
+                scaledImg = UIGraphicsImageRenderer(size: sz, format: fmt).image { _ in
+                    rawImg.draw(in: CGRect(origin: .zero, size: sz))
+                }
+            } else {
+                scaledImg = rawImg
+            }
+            let dataUrl: String
+            if let pngData = scaledImg.pngData() {
+                dataUrl = "data:image/png;base64," + pngData.base64EncodedString()
+            } else {
+                dataUrl = ""
+            }
+            let cleanName = localURL.lastPathComponent.replacingOccurrences(of: #"^[A-Za-z0-9]{8}_"#, with: "", options: .regularExpression)
+            let obj: [String: Any] = [
+                "kind": kind,
+                "path": localURL.path,
+                "name": cleanName,
+                "dataUrl": dataUrl
+            ]
+            DispatchQueue.main.async {
+                self.callJS("window.onNativeBannerImagePicked", obj: obj)
+            }
+        }
+    }
+
     // MARK: - PHPickerViewControllerDelegate
     func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
         picker.dismiss(animated: true)
         guard !results.isEmpty else { return }
+
+        if phPickerMode.hasPrefix("banner_"), let first = results.first {
+            let kind = phPickerMode == "banner_logo" ? "logo" : "template"
+            phPickerMode = "media"
+            let provider = first.itemProvider
+            let typeId = provider.hasItemConformingToTypeIdentifier(UTType.png.identifier) ? UTType.png.identifier : UTType.image.identifier
+            provider.loadFileRepresentation(forTypeIdentifier: typeId) { url, _ in
+                if let srcURL = url {
+                    self.handlePickedBannerImageURL(srcURL, kind: kind)
+                }
+            }
+            return
+        }
 
         let group = DispatchGroup()
         let lock = NSLock()
@@ -200,6 +276,13 @@ final class ViewController: UIViewController,
     // MARK: - UIDocumentPickerDelegate
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         guard !urls.isEmpty else { return }
+
+        if docPickerMode.hasPrefix("banner_"), let first = urls.first {
+            let kind = docPickerMode == "banner_logo" ? "logo" : "template"
+            docPickerMode = "media"
+            handlePickedBannerImageURL(first, kind: kind)
+            return
+        }
 
         if docPickerMode == "audio" {
             guard let first = urls.first else { return }
@@ -396,6 +479,27 @@ final class ViewController: UIViewController,
             )
         }
 
+        let bObj = obj["banner"] as? [String: Any]
+        let bannerStyle = bObj.map { b in
+            BannerStyle(
+                mode: (b["mode"] as? String) ?? "official",
+                shape: (b["shape"] as? String) ?? "classic",
+                bgColor: (b["bgColor"] as? String) ?? "#FED815",
+                textColor: (b["textColor"] as? String) ?? "#0B0D11",
+                accentColor: (b["accentColor"] as? String) ?? "#11141B",
+                tabBgColor: (b["tabBgColor"] as? String) ?? "#0E1117",
+                tabTextColor: (b["tabTextColor"] as? String) ?? "#FFFFFF",
+                opacity: (b["opacity"] as? NSNumber)?.doubleValue ?? 1.0,
+                cornerRadius: (b["cornerRadius"] as? NSNumber)?.intValue ?? 24,
+                brandText: (b["brandText"] as? String) ?? "@repostium.id",
+                showBrand: (b["showBrand"] as? Bool) ?? true,
+                showSourceTab: (b["showSourceTab"] as? Bool) ?? true,
+                brandLogoPath: (b["brandLogoPath"] as? String) ?? "",
+                customTemplatePath: (b["customTemplatePath"] as? String) ?? "",
+                textYOffset: (b["textYOffset"] as? NSNumber)?.intValue ?? 0
+            )
+        } ?? .default
+
         let req = RenderRequest(
             slug: (obj["slug"] as? String) ?? "berita_repostium",
             source: (obj["source"] as? String) ?? "sc/",
@@ -410,7 +514,8 @@ final class ViewController: UIViewController,
             youtubeTitle: (obj["youtubeTitle"] as? String) ?? "",
             hashtags: (obj["hashtags"] as? String) ?? "#Repostium #RepostiumMedia",
             pinnedComment: (obj["pinnedComment"] as? String) ?? "",
-            allowOver60: (obj["allowOver60"] as? Bool) ?? false
+            allowOver60: (obj["allowOver60"] as? Bool) ?? false,
+            banner: bannerStyle
         )
 
         gpuRenderer.startRender(

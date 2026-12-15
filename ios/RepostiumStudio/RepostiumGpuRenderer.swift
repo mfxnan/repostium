@@ -352,9 +352,9 @@ final class RepostiumGpuRenderer {
         log("=== Repostium GPU Render (iOS Metal + VideoToolbox H.264): \(req.slug) ===")
         log(String(format: "Durasi: %.2fs | Klip: %d | Kartu: %d | Posisi Box: Y=%d%% Skala=%d%%",
                    totalDurSec, plan.count, req.cards.count, Int(req.boxY * 100), Int(req.boxScale * 100)))
-        log("[1/3] Menyiapkan overlay kartu resmi (repostium_textbox.png)...")
+        log("[1/3] Menyiapkan overlay banner (mode: \(req.banner.mode))...")
 
-        let schedule = buildCardSchedule(cards: req.cards, sourceLabel: req.source, totalDurSec: totalDurSec)
+        let schedule = buildCardSchedule(cards: req.cards, sourceLabel: req.source, totalDurSec: totalDurSec, banner: req.banner)
         RepostiumCompositorStore.lock.lock()
         RepostiumCompositorStore.current = CompositorConfig(
             schedule: schedule,
@@ -552,16 +552,16 @@ final class RepostiumGpuRenderer {
         }
     }
 
-    private func buildCardSchedule(cards: [CardItem], sourceLabel: String, totalDurSec: Double) -> [ScheduledCardCI] {
+    private func buildCardSchedule(cards: [CardItem], sourceLabel: String, totalDurSec: Double, banner: BannerStyle) -> [ScheduledCardCI] {
         if cards.count == 1 {
-            let img = cardRenderer.renderCardStripCI(text: cards[0].text, sourceLabel: sourceLabel)
+            let img = cardRenderer.renderCardStripCI(text: cards[0].text, sourceLabel: sourceLabel, banner: banner)
             return [ScheduledCardCI(startSec: 0, endSec: totalDurSec + 2.0, image: img)]
         }
 
         let c1Raw = max(1.0, cards[0].dur)
         let c1Dur = totalDurSec <= (c1Raw + 1.0) ? min(c1Raw, max(0.8, totalDurSec * 0.45)) : c1Raw
         var result: [ScheduledCardCI] = []
-        result.append(ScheduledCardCI(startSec: 0, endSec: c1Dur, image: cardRenderer.renderCardStripCI(text: cards[0].text, sourceLabel: sourceLabel)))
+        result.append(ScheduledCardCI(startSec: 0, endSec: c1Dur, image: cardRenderer.renderCardStripCI(text: cards[0].text, sourceLabel: sourceLabel, banner: banner)))
 
         let rest = Array(cards.dropFirst())
         let remSec = max(0.5, totalDurSec - c1Dur)
@@ -572,7 +572,7 @@ final class RepostiumGpuRenderer {
         for (idx, card) in rest.enumerated() {
             let seg = max(0.5, card.dur) * scale
             let end = (idx == rest.count - 1) ? (totalDurSec + 2.0) : (cur + seg)
-            result.append(ScheduledCardCI(startSec: cur, endSec: end, image: cardRenderer.renderCardStripCI(text: card.text, sourceLabel: sourceLabel)))
+            result.append(ScheduledCardCI(startSec: cur, endSec: end, image: cardRenderer.renderCardStripCI(text: card.text, sourceLabel: sourceLabel, banner: banner)))
             cur = end
         }
         return result

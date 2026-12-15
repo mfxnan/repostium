@@ -56,6 +56,7 @@ PROJECTS_DIR = REPO_ROOT / "projects"
 ASSETS_DIR = REPO_ROOT / "assets"
 SOUNDS_DIR = ASSETS_DIR / "sounds"
 BGM_CUSTOM_DIR = REPO_ROOT / ".studio" / "bgm_custom"
+BANNER_ASSETS_DIR = REPO_ROOT / ".studio" / "banner_assets"
 
 JOB_LOCK = threading.Lock()
 JOB_STATE = {
@@ -249,6 +250,18 @@ HTML_UI = r"""<!DOCTYPE html>
   .pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;background:var(--pill-bg);color:var(--muted)}
   .dropzone{border:1.5px dashed var(--line);border-radius:12px;padding:11px;text-align:center;font-size:12px;color:var(--muted);cursor:pointer;margin-bottom:10px}
   .dropzone:hover{border-color:var(--yellow);color:var(--text)}
+  .seg{display:flex;background:var(--input-bg);border:1px solid var(--line);border-radius:10px;padding:3px;gap:4px;margin-bottom:8px}
+  .seg button{flex:1;border:none;background:transparent;color:var(--muted);padding:7px 4px;border-radius:8px;font-size:11.5px;font-weight:700;cursor:pointer}
+  .seg button.active{background:var(--yellow);color:#0b0d11}
+  .swatch-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px}
+  .swatch-btn{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:9px;border:1px solid var(--line);background:var(--input-bg);color:var(--text);font-size:11px;font-weight:600;cursor:pointer}
+  .swatch-btn:hover{border-color:var(--yellow)}
+  .swatch-dot{width:13px;height:13px;border-radius:999px;border:1px solid rgba(255,255,255,.3);flex-shrink:0}
+  .color-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:4px}
+  .color-cell{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--muted)}
+  .color-cell input[type="color"]{width:100%;height:30px;padding:2px;border-radius:8px;cursor:pointer}
+  .chk-row{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text);cursor:pointer;margin:0}
+  .chk-row input{width:15px;height:15px;accent-color:var(--yellow)}
 </style>
 </head>
 <body>
@@ -418,9 +431,10 @@ HTML_UI = r"""<!DOCTYPE html>
       <div id="stageEmptyHint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#52607a;font-size:11px;text-align:center;padding:16px;pointer-events:none">Preview Video 9:16<br>(Upload / pilih media untuk melihat frame asli)</div>
       <div id="dragBox" style="position:absolute;left:50%;top:86.4583%;width:100%;height:27.0833%;transform:translate(-50%,-50%);transform-origin:center center;overflow:hidden;cursor:grab;touch-action:none;user-select:none">
         <div class="tpl-canvas" id="tplCanvas">
-          <img class="tpl-bg" src="/files/assets/repostium_textbox.png" alt="" draggable="false">
-          <div class="tpl-tab-box"><span id="prevSource">sc/</span></div>
-          <div class="tpl-title-box"><span id="prevTitle">JUDUL UTAMA BERITA REPOSTIUM DI SINI</span></div>
+          <img class="tpl-bg" id="tplBgImg" src="/files/assets/repostium_textbox.png" alt="" draggable="false">
+          <div class="tpl-tab-box" id="tplTabBox"><span id="prevSource">sc/</span></div>
+          <div class="tpl-title-box" id="tplTitleBox"><span id="prevTitle">JUDUL UTAMA BERITA REPOSTIUM DI SINI</span></div>
+          <canvas id="tplCustomCanvas" width="1080" height="520" style="position:absolute;inset:0;width:1080px;height:520px;display:none;pointer-events:none"></canvas>
         </div>
       </div>
     </div>
@@ -470,6 +484,99 @@ HTML_UI = r"""<!DOCTYPE html>
         <div style="flex:1">
           <label>Ukuran (<span id="boxScaleVal">100</span>%)</label>
           <input id="boxScaleIn" type="range" min="65" max="105" step="1" value="100" oninput="onPosSlider()">
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
+      <div class="row" style="justify-content:space-between;margin-bottom:6px">
+        <span style="font-size:11.5px;font-weight:800;color:var(--yellow);letter-spacing:.04em">GAYA, WARNA &amp; BRANDING BANNER</span>
+        <span class="pill" id="banModePill">Resmi</span>
+      </div>
+      <div class="seg">
+        <button id="banModeOfficial" class="active" type="button" onclick="setBannerMode('official')">Resmi</button>
+        <button id="banModeBuilder" type="button" onclick="setBannerMode('builder')">Custom</button>
+        <button id="banModePng" type="button" onclick="setBannerMode('custom_png')">Upload PNG</button>
+      </div>
+
+      <div id="bannerBuilderWrap" style="display:none">
+        <label style="margin-top:2px">Preset Warna Cepat</label>
+        <div class="swatch-grid">
+          <button class="swatch-btn" type="button" onclick="applyBannerThemePreset('repostium')"><span class="swatch-dot" style="background:#FED815"></span>Kuning</button>
+          <button class="swatch-btn" type="button" onclick="applyBannerThemePreset('breaking')"><span class="swatch-dot" style="background:#DC2626"></span>Breaking</button>
+          <button class="swatch-btn" type="button" onclick="applyBannerThemePreset('blue')"><span class="swatch-dot" style="background:#1D4ED8"></span>Biru</button>
+          <button class="swatch-btn" type="button" onclick="applyBannerThemePreset('dark')"><span class="swatch-dot" style="background:#141821"></span>Gelap</button>
+          <button class="swatch-btn" type="button" onclick="applyBannerThemePreset('white')"><span class="swatch-dot" style="background:#F8FAFC"></span>Putih</button>
+          <button class="swatch-btn" type="button" onclick="applyBannerThemePreset('green')"><span class="swatch-dot" style="background:#047857"></span>Hijau</button>
+        </div>
+
+        <label>Bentuk Banner</label>
+        <select id="banShapeIn" onchange="onBannerInput()">
+          <option value="classic">Classic Repostium</option>
+          <option value="rounded">Rounded Modern</option>
+          <option value="breaking">Breaking News TV</option>
+          <option value="minimal">Minimal Glass</option>
+          <option value="pill_ribbon">Pill Ribbon</option>
+        </select>
+
+        <label>Warna Kustom</label>
+        <div class="color-grid">
+          <div class="color-cell"><input type="color" id="banBgIn" value="#FED815" oninput="onBannerInput()"><span>Kotak</span></div>
+          <div class="color-cell"><input type="color" id="banTextIn" value="#0B0D11" oninput="onBannerInput()"><span>Teks</span></div>
+          <div class="color-cell"><input type="color" id="banAccentIn" value="#11141B" oninput="onBannerInput()"><span>Aksen</span></div>
+          <div class="color-cell"><input type="color" id="banTabBgIn" value="#0E1117" oninput="onBannerInput()"><span>Tab</span></div>
+          <div class="color-cell"><input type="color" id="banTabTextIn" value="#FFFFFF" oninput="onBannerInput()"><span>Label</span></div>
+        </div>
+
+        <div class="row">
+          <div style="flex:1">
+            <label>Sudut (<span id="banRadVal">24</span>px)</label>
+            <input type="range" id="banRadIn" min="0" max="48" step="2" value="24" oninput="onBannerInput()">
+          </div>
+          <div style="flex:1">
+            <label>Opacity (<span id="banOpVal">100</span>%)</label>
+            <input type="range" id="banOpIn" min="35" max="100" step="5" value="100" oninput="onBannerInput()">
+          </div>
+        </div>
+      </div>
+
+      <div id="bannerPngWrap" style="display:none">
+        <label style="margin-top:2px">Template PNG / Desain Sendiri</label>
+        <input type="file" id="banTplFileIn" accept="image/*" style="display:none" onchange="uploadBannerAsset(this.files,'template')">
+        <div class="row">
+          <button class="btn btn-yellow btn-sm" style="flex:1" type="button" onclick="document.getElementById('banTplFileIn').click()">Pilih PNG / Gambar</button>
+          <button class="btn btn-red btn-sm" type="button" onclick="clearBannerTemplate()">✕</button>
+        </div>
+        <div id="banTplName" style="font-size:11px;color:var(--muted);margin-top:5px">Disarankan PNG transparan 1080×1920 atau strip 1080×520.</div>
+      </div>
+
+      <div id="bannerBrandWrap" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">
+        <div class="row" style="justify-content:space-between">
+          <label class="chk-row"><input type="checkbox" id="banShowSrcIn" checked onchange="onBannerInput()"> Tab Sumber</label>
+          <label class="chk-row"><input type="checkbox" id="banShowBrandIn" checked onchange="onBannerInput()"> Footer Brand</label>
+        </div>
+        <label>Nama / Handle Branding</label>
+        <input id="banBrandTextIn" value="@repostium.id" placeholder="@media_kamu atau kosongkan" oninput="onBannerInput()">
+        <label>Logo Kecil di Banner (Opsional)</label>
+        <input type="file" id="banLogoFileIn" accept="image/*" style="display:none" onchange="uploadBannerAsset(this.files,'logo')">
+        <div class="row">
+          <button class="btn btn-ghost btn-sm" type="button" onclick="useAppLogoInBanner()">Logo App</button>
+          <button class="btn btn-ghost btn-sm" style="flex:1" type="button" onclick="document.getElementById('banLogoFileIn').click()">Upload Logo</button>
+          <button class="btn btn-red btn-sm" type="button" onclick="clearBannerLogo()">✕</button>
+        </div>
+        <div id="banLogoName" style="font-size:11px;color:var(--muted);margin-top:4px">Tanpa logo tambahan.</div>
+
+        <label style="display:flex;justify-content:space-between">
+          <span>Geser Posisi Teks Vertikal</span>
+          <span><span id="banTextYOffVal">0</span>px</span>
+        </label>
+        <input type="range" id="banTextYOffIn" min="-60" max="60" step="2" value="0" oninput="onBannerInput()">
+
+        <label>Preset Brand Tersimpan</label>
+        <div class="row">
+          <select id="banPresetSel" style="flex:1" onchange="applySavedBannerPreset(this.value)"><option value="">-- Pilih Preset --</option></select>
+          <button class="btn btn-ghost btn-sm" type="button" onclick="saveBannerPreset()">Simpan</button>
+          <button class="btn btn-red btn-sm" type="button" onclick="deleteBannerPreset()">✕</button>
         </div>
       </div>
     </div>
@@ -596,6 +703,434 @@ function syncTemplateScale() {
   cvs.style.transform = `scale(${(w / 1080).toFixed(5)})`;
 }
 
+const BANNER_PRESETS = {
+  repostium: { bgColor:'#FED815', textColor:'#0B0D11', accentColor:'#11141B', tabBgColor:'#0E1117', tabTextColor:'#FFFFFF' },
+  breaking:  { bgColor:'#DC2626', textColor:'#FFFFFF', accentColor:'#FACC15', tabBgColor:'#111318', tabTextColor:'#FFFFFF' },
+  blue:      { bgColor:'#1D4ED8', textColor:'#FFFFFF', accentColor:'#38BDF8', tabBgColor:'#0F172A', tabTextColor:'#FFFFFF' },
+  dark:      { bgColor:'#141821', textColor:'#F8FAFC', accentColor:'#FACC15', tabBgColor:'#FACC15', tabTextColor:'#0B0D11' },
+  white:     { bgColor:'#F8FAFC', textColor:'#0F172A', accentColor:'#E11D48', tabBgColor:'#0F172A', tabTextColor:'#FFFFFF' },
+  green:     { bgColor:'#047857', textColor:'#FFFFFF', accentColor:'#A7F3D0', tabBgColor:'#064E3B', tabTextColor:'#FFFFFF' },
+};
+
+let bannerCfg = {
+  mode: 'official',
+  shape: 'classic',
+  bgColor: '#FED815',
+  textColor: '#0B0D11',
+  accentColor: '#11141B',
+  tabBgColor: '#0E1117',
+  tabTextColor: '#FFFFFF',
+  opacity: 1.0,
+  cornerRadius: 24,
+  brandText: '@repostium.id',
+  showBrand: true,
+  showSourceTab: true,
+  brandLogo: '',
+  brandLogoName: '',
+  brandLogoUrl: '',
+  customTemplate: '',
+  customTemplateName: '',
+  customTemplateUrl: '',
+  textYOffset: 0,
+};
+const _bannerImgCache = {};
+
+function getCachedBannerImg(src) {
+  if (!src) return null;
+  if (_bannerImgCache[src] && _bannerImgCache[src].complete) return _bannerImgCache[src];
+  if (!_bannerImgCache[src]) {
+    const im = new Image();
+    im.onload = () => drawCustomBannerPreview();
+    im.src = src;
+    _bannerImgCache[src] = im;
+  }
+  return _bannerImgCache[src].complete ? _bannerImgCache[src] : null;
+}
+
+function hexToRgbaStr(hex, alpha = 1.0, fb = '#FED815') {
+  let s = String(hex || fb).trim().replace('#', '');
+  if (s.length === 3) s = s.split('').map(c => c + c).join('');
+  if (s.length !== 6) s = fb.replace('#', '');
+  const r = parseInt(s.slice(0, 2), 16) || 0;
+  const g = parseInt(s.slice(2, 4), 16) || 0;
+  const b = parseInt(s.slice(4, 6), 16) || 0;
+  return `rgba(${r},${g},${b},${Math.max(0, Math.min(1, alpha)).toFixed(3)})`;
+}
+
+function rrectPath(ctx, x, y, w, h, r) {
+  const rad = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
+
+function drawCanvasBrand(ctx, txt, color, cy, logoImg, fontSize = 26, alignRightX = null) {
+  const t = String(txt || '').trim();
+  if (!t && !logoImg) return;
+  ctx.font = `700 ${fontSize}px "RepostiumLabel","Noto Sans",sans-serif`;
+  const tw = t ? ctx.measureText(t).width : 0;
+  const lsz = logoImg ? 34 : 0;
+  const gap = (logoImg && t) ? 10 : 0;
+  const totalW = lsz + gap + tw;
+  const startX = alignRightX !== null ? (alignRightX - totalW) : ((1080 - totalW) / 2);
+  if (logoImg) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(startX + lsz / 2, cy, lsz / 2, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(logoImg, startX, cy - lsz / 2, lsz, lsz);
+    ctx.restore();
+  }
+  if (t) {
+    ctx.fillStyle = color;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillText(t, startX + lsz + gap, cy);
+  }
+}
+
+function drawCanvasSourceLabel(ctx, srcRaw, color, x1, x2, y1, y2) {
+  let s = String(srcRaw || '').trim();
+  if (!s) return;
+  const maxW = x2 - x1;
+  let sz = 16;
+  for (; sz >= 9; sz -= 1) {
+    ctx.font = `700 ${sz}px "RepostiumLabel","Noto Sans",sans-serif`;
+    if (ctx.measureText(s).width <= maxW) break;
+  }
+  while (ctx.measureText(s).width > maxW && s.length > 4) s = s.slice(0, -2) + '…';
+  ctx.fillStyle = color;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(s, (x1 + x2) / 2, (y1 + y2) / 2);
+}
+
+function drawCustomBannerPreview() {
+  const cvs = document.getElementById('tplCustomCanvas');
+  if (!cvs) return;
+  const ctx = cvs.getContext('2d');
+  ctx.clearRect(0, 0, 1080, 520);
+
+  const src = document.getElementById('sourceIn').value.trim() || 'sc/';
+  const cur = cards[selectedCardIdx] || cards[0] || { text: '' };
+  const titleUp = (cur.text || 'TEKS KETERANGAN REPOSTIUM').trim().toUpperCase();
+  const mode = bannerCfg.mode;
+  const shape = bannerCfg.shape || 'classic';
+  const op = Math.max(0.35, Math.min(1.0, Number(bannerCfg.opacity) || 1.0));
+  const rad = Math.max(0, Math.min(48, Number(bannerCfg.cornerRadius ?? 24)));
+  const bg = hexToRgbaStr(bannerCfg.bgColor, op, '#FED815');
+  const txtCol = hexToRgbaStr(bannerCfg.textColor, 1.0, '#0B0D11');
+  const accCol = hexToRgbaStr(bannerCfg.accentColor, 1.0, '#11141B');
+  const tabBg = hexToRgbaStr(bannerCfg.tabBgColor, 1.0, '#0E1117');
+  const tabTxt = hexToRgbaStr(bannerCfg.tabTextColor, 1.0, '#FFFFFF');
+  const shadow = `rgba(0,0,0,${(0.35 * op).toFixed(3)})`;
+  const logoSrc = bannerCfg.brandLogo === 'assets/logo.png' ? '/files/assets/logo.png' : (bannerCfg.brandLogoUrl || '');
+  const logoImg = (bannerCfg.showBrand && logoSrc) ? getCachedBannerImg(logoSrc) : null;
+
+  if (mode === 'builder') {
+    const hasSrc = bannerCfg.showSourceTab && !!src;
+    const hasBrand = bannerCfg.showBrand && (!!String(bannerCfg.brandText || '').trim() || !!logoImg);
+    if (shape === 'minimal') {
+      ctx.fillStyle = shadow; rrectPath(ctx, 62, 86, 968, 358, rad); ctx.fill();
+      ctx.fillStyle = bg; rrectPath(ctx, 56, 78, 968, 360, rad); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 2; ctx.stroke();
+      if (hasSrc) {
+        ctx.fillStyle = tabBg; rrectPath(ctx, 88, 90, 162, 36, 14); ctx.fill();
+        ctx.fillStyle = accCol; ctx.beginPath(); ctx.arc(106, 108, 6, 0, Math.PI * 2); ctx.fill();
+        drawCanvasSourceLabel(ctx, src, tabTxt, 118, 242, 90, 126);
+      }
+      if (hasBrand) drawCanvasBrand(ctx, bannerCfg.brandText, hexToRgbaStr(bannerCfg.textColor, 0.82), 396, logoImg, 22);
+    } else if (shape === 'breaking') {
+      const rb = Math.min(10, rad);
+      ctx.fillStyle = shadow; rrectPath(ctx, 46, 56, 1000, 420, rb); ctx.fill();
+      ctx.fillStyle = bg; rrectPath(ctx, 40, 50, 1000, 420, rb); ctx.fill();
+      ctx.fillStyle = accCol; ctx.fillRect(40, 50, 1000, 12); ctx.fillRect(40, 50, 16, 420);
+      if (hasSrc) {
+        ctx.fillStyle = tabBg; rrectPath(ctx, 84, 70, 168, 36, 6); ctx.fill();
+        ctx.fillStyle = accCol; ctx.beginPath(); ctx.arc(104, 88, 6, 0, Math.PI * 2); ctx.fill();
+        drawCanvasSourceLabel(ctx, src, tabTxt, 116, 244, 70, 106);
+      }
+      if (hasBrand) {
+        ctx.strokeStyle = hexToRgbaStr(bannerCfg.textColor, 0.28); ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(88, 366); ctx.lineTo(992, 366); ctx.stroke();
+        drawCanvasBrand(ctx, bannerCfg.brandText, txtCol, 416, logoImg, 25);
+      }
+    } else if (shape === 'pill_ribbon') {
+      ctx.fillStyle = shadow; rrectPath(ctx, 46, 98, 1000, 368, rad); ctx.fill();
+      ctx.fillStyle = bg; rrectPath(ctx, 40, 92, 1000, 368, rad); ctx.fill();
+      ctx.strokeStyle = hexToRgbaStr(bannerCfg.accentColor, 0.55); ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = tabBg; rrectPath(ctx, 80, 48, 920, 56, 28); ctx.fill();
+      if (hasSrc) {
+        ctx.fillStyle = accCol; ctx.beginPath(); ctx.arc(108, 76, 6, 0, Math.PI * 2); ctx.fill();
+        drawCanvasSourceLabel(ctx, src, tabTxt, 122, 320, 56, 96);
+      }
+      if (hasBrand) drawCanvasBrand(ctx, bannerCfg.brandText, tabTxt, 76, logoImg, 22, 968);
+    } else if (shape === 'rounded') {
+      ctx.fillStyle = shadow; rrectPath(ctx, 46, 58, 1000, 418, rad); ctx.fill();
+      ctx.fillStyle = bg; rrectPath(ctx, 40, 50, 1000, 420, rad); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 2; ctx.stroke();
+      if (hasSrc) {
+        ctx.fillStyle = tabBg; rrectPath(ctx, 86, 62, 164, 36, 18); ctx.fill();
+        ctx.fillStyle = accCol; ctx.beginPath(); ctx.arc(106, 80, 6, 0, Math.PI * 2); ctx.fill();
+        drawCanvasSourceLabel(ctx, src, tabTxt, 118, 237, 59, 95);
+      }
+      if (hasBrand) {
+        ctx.strokeStyle = hexToRgbaStr(bannerCfg.textColor, 0.26); ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(88, 364); ctx.lineTo(992, 364); ctx.stroke();
+        drawCanvasBrand(ctx, bannerCfg.brandText, txtCol, 414, logoImg, 25);
+      }
+    } else {
+      ctx.fillStyle = shadow; rrectPath(ctx, 46, 70, 999, 409, rad); ctx.fill();
+      ctx.fillStyle = bg; rrectPath(ctx, 40, 62, 999, 411, rad); ctx.fill();
+      ctx.strokeStyle = accCol; ctx.lineWidth = 3; ctx.stroke();
+      if (hasSrc) {
+        ctx.fillStyle = tabBg; rrectPath(ctx, 86, 54, 162, 44, 16); ctx.fill();
+        ctx.fillStyle = accCol; ctx.beginPath(); ctx.arc(106, 76, 6, 0, Math.PI * 2); ctx.fill();
+        drawCanvasSourceLabel(ctx, src, tabTxt, 118, 237, 59, 95);
+      }
+      ctx.strokeStyle = accCol; ctx.lineWidth = 5;
+      [948, 968, 988].forEach(sx => { ctx.beginPath(); ctx.moveTo(sx, 92); ctx.lineTo(sx + 12, 74); ctx.stroke(); });
+      if (hasBrand) {
+        ctx.strokeStyle = hexToRgbaStr(bannerCfg.accentColor, 0.47); ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(88, 363); ctx.lineTo(992, 363); ctx.stroke();
+        drawCanvasBrand(ctx, bannerCfg.brandText, txtCol, 412, logoImg, 26);
+      }
+    }
+  } else if (mode === 'custom_png') {
+    const tplImg = bannerCfg.customTemplateUrl ? getCachedBannerImg(bannerCfg.customTemplateUrl) : null;
+    if (tplImg) {
+      const ratioDiff = Math.abs((tplImg.height / Math.max(1, tplImg.width)) - (1920 / 1080));
+      if (ratioDiff < 0.22) {
+        const sy = Math.round(tplImg.height * (1400 / 1920));
+        const sh = Math.max(1, tplImg.height - sy);
+        ctx.drawImage(tplImg, 0, sy, tplImg.width, sh, 0, 0, 1080, 520);
+      } else {
+        ctx.drawImage(tplImg, 0, 0, 1080, 520);
+      }
+    } else {
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 3; ctx.setLineDash([12, 8]);
+      rrectPath(ctx, 44, 44, 992, 432, 20); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.font = '700 26px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('PILIH FILE PNG TEMPLATE ANDA', 540, 260);
+    }
+    if (bannerCfg.showSourceTab && src) {
+      ctx.fillStyle = hexToRgbaStr(bannerCfg.tabBgColor, 0.92); rrectPath(ctx, 86, 59, 158, 36, 14); ctx.fill();
+      drawCanvasSourceLabel(ctx, src, tabTxt, 118, 237, 59, 95);
+    }
+    if (bannerCfg.showBrand && (String(bannerCfg.brandText || '').trim() || logoImg)) {
+      drawCanvasBrand(ctx, bannerCfg.brandText, txtCol, 412, logoImg, 24);
+    }
+  }
+
+  if (titleUp) {
+    const offY = Math.max(-60, Math.min(60, Number(bannerCfg.textYOffset) || 0));
+    let ty1 = 116 + offY, ty2 = 344 + offY;
+    if (mode === 'builder' && shape === 'pill_ribbon') { ty1 += 10; ty2 += 36; }
+    else if (mode === 'builder' && shape === 'minimal') { ty1 += 8; ty2 += 12; }
+    const innerW = 904, innerH = Math.max(80, ty2 - ty1);
+    const words = titleUp.split(/\s+/).filter(Boolean);
+    let chosenSz = 24, chosenLines = [titleUp];
+    for (let sz = 60; sz >= 24; sz -= 2) {
+      ctx.font = `800 ${sz}px "RepostiumTitle","Plus Jakarta Sans",sans-serif`;
+      const lines = [];
+      let cur = words[0] || '';
+      for (let wi = 1; wi < words.length; wi++) {
+        const trial = cur + ' ' + words[wi];
+        if (ctx.measureText(trial).width <= innerW) cur = trial;
+        else { lines.push(cur); cur = words[wi]; }
+      }
+      if (cur) lines.push(cur);
+      if (lines.length <= 5 && lines.length * sz * 1.22 <= innerH) {
+        chosenSz = sz; chosenLines = lines; break;
+      }
+    }
+    ctx.font = `800 ${chosenSz}px "RepostiumTitle","Plus Jakarta Sans",sans-serif`;
+    ctx.fillStyle = txtCol;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const lh = chosenSz * 1.22;
+    let yCur = ty1 + (innerH - chosenLines.length * lh) / 2 + lh / 2;
+    for (const ln of chosenLines) {
+      ctx.fillText(ln, 540, yCur);
+      yCur += lh;
+    }
+  }
+}
+
+function syncBannerUI() {
+  const mode = bannerCfg.mode || 'official';
+  const pill = document.getElementById('banModePill');
+  if (pill) pill.textContent = mode === 'official' ? 'Resmi' : (mode === 'builder' ? 'Custom' : 'PNG Sendiri');
+  document.getElementById('banModeOfficial').className = mode === 'official' ? 'active' : '';
+  document.getElementById('banModeBuilder').className = mode === 'builder' ? 'active' : '';
+  document.getElementById('banModePng').className = mode === 'custom_png' ? 'active' : '';
+  document.getElementById('bannerBuilderWrap').style.display = mode === 'builder' ? 'block' : 'none';
+  document.getElementById('bannerPngWrap').style.display = mode === 'custom_png' ? 'block' : 'none';
+  document.getElementById('bannerBrandWrap').style.display = mode === 'official' ? 'none' : 'block';
+
+  document.getElementById('banShapeIn').value = bannerCfg.shape || 'classic';
+  document.getElementById('banBgIn').value = bannerCfg.bgColor || '#FED815';
+  document.getElementById('banTextIn').value = bannerCfg.textColor || '#0B0D11';
+  document.getElementById('banAccentIn').value = bannerCfg.accentColor || '#11141B';
+  document.getElementById('banTabBgIn').value = bannerCfg.tabBgColor || '#0E1117';
+  document.getElementById('banTabTextIn').value = bannerCfg.tabTextColor || '#FFFFFF';
+  document.getElementById('banRadIn').value = bannerCfg.cornerRadius ?? 24;
+  document.getElementById('banRadVal').textContent = bannerCfg.cornerRadius ?? 24;
+  document.getElementById('banOpIn').value = Math.round((bannerCfg.opacity ?? 1.0) * 100);
+  document.getElementById('banOpVal').textContent = Math.round((bannerCfg.opacity ?? 1.0) * 100);
+  document.getElementById('banShowSrcIn').checked = bannerCfg.showSourceTab !== false;
+  document.getElementById('banShowBrandIn').checked = bannerCfg.showBrand !== false;
+  document.getElementById('banBrandTextIn').value = bannerCfg.brandText ?? '@repostium.id';
+  document.getElementById('banTextYOffIn').value = bannerCfg.textYOffset ?? 0;
+  document.getElementById('banTextYOffVal').textContent = bannerCfg.textYOffset ?? 0;
+  document.getElementById('banTplName').textContent = bannerCfg.customTemplateName ? `Template aktif: ${bannerCfg.customTemplateName}` : 'Disarankan PNG transparan 1080×1920 atau strip 1080×520.';
+  document.getElementById('banLogoName').textContent = bannerCfg.brandLogo === 'assets/logo.png' ? 'Logo aktif: logo.png (Repostium)' : (bannerCfg.brandLogoName ? `Logo aktif: ${bannerCfg.brandLogoName}` : 'Tanpa logo tambahan.');
+}
+
+function setBannerMode(mode) {
+  bannerCfg.mode = mode;
+  syncBannerUI();
+  updateLivePreview();
+  saveDraft();
+}
+
+function applyBannerThemePreset(name) {
+  const p = BANNER_PRESETS[name];
+  if (!p) return;
+  Object.assign(bannerCfg, p);
+  if (bannerCfg.mode === 'official') bannerCfg.mode = 'builder';
+  syncBannerUI();
+  updateLivePreview();
+  saveDraft();
+}
+
+function onBannerInput() {
+  bannerCfg.shape = document.getElementById('banShapeIn').value;
+  bannerCfg.bgColor = document.getElementById('banBgIn').value;
+  bannerCfg.textColor = document.getElementById('banTextIn').value;
+  bannerCfg.accentColor = document.getElementById('banAccentIn').value;
+  bannerCfg.tabBgColor = document.getElementById('banTabBgIn').value;
+  bannerCfg.tabTextColor = document.getElementById('banTabTextIn').value;
+  bannerCfg.cornerRadius = parseInt(document.getElementById('banRadIn').value, 10) || 0;
+  bannerCfg.opacity = (parseInt(document.getElementById('banOpIn').value, 10) || 100) / 100.0;
+  bannerCfg.showSourceTab = document.getElementById('banShowSrcIn').checked;
+  bannerCfg.showBrand = document.getElementById('banShowBrandIn').checked;
+  bannerCfg.brandText = document.getElementById('banBrandTextIn').value;
+  bannerCfg.textYOffset = parseInt(document.getElementById('banTextYOffIn').value, 10) || 0;
+  document.getElementById('banRadVal').textContent = bannerCfg.cornerRadius;
+  document.getElementById('banOpVal').textContent = Math.round(bannerCfg.opacity * 100);
+  document.getElementById('banTextYOffVal').textContent = bannerCfg.textYOffset;
+  updateLivePreview();
+  saveDraft();
+}
+
+async function uploadBannerAsset(files, kind) {
+  if (!files || !files.length) return;
+  const f = files[0];
+  const fd = new FormData();
+  fd.append('file', f);
+  const res = await fetch('/api/upload-banner-asset', { method: 'POST', body: fd });
+  const d = await res.json();
+  if (!res.ok || !d.src) return alert(d.error || 'Gagal mengunggah gambar banner.');
+  if (kind === 'logo') {
+    bannerCfg.brandLogo = d.src;
+    bannerCfg.brandLogoName = d.name || f.name;
+    bannerCfg.brandLogoUrl = d.url;
+    bannerCfg.showBrand = true;
+  } else {
+    bannerCfg.customTemplate = d.src;
+    bannerCfg.customTemplateName = d.name || f.name;
+    bannerCfg.customTemplateUrl = d.url;
+    bannerCfg.mode = 'custom_png';
+  }
+  syncBannerUI();
+  updateLivePreview();
+  saveDraft();
+}
+
+function useAppLogoInBanner() {
+  bannerCfg.brandLogo = 'assets/logo.png';
+  bannerCfg.brandLogoName = 'logo.png';
+  bannerCfg.brandLogoUrl = '/files/assets/logo.png';
+  syncBannerUI();
+  updateLivePreview();
+  saveDraft();
+}
+
+function clearBannerLogo() {
+  bannerCfg.brandLogo = '';
+  bannerCfg.brandLogoName = '';
+  bannerCfg.brandLogoUrl = '';
+  const el = document.getElementById('banLogoFileIn');
+  if (el) el.value = '';
+  syncBannerUI();
+  updateLivePreview();
+  saveDraft();
+}
+
+function clearBannerTemplate() {
+  bannerCfg.customTemplate = '';
+  bannerCfg.customTemplateName = '';
+  bannerCfg.customTemplateUrl = '';
+  const el = document.getElementById('banTplFileIn');
+  if (el) el.value = '';
+  syncBannerUI();
+  updateLivePreview();
+  saveDraft();
+}
+
+function _escBanOpt(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+}
+
+function getSavedBannerPresets() {
+  try { return JSON.parse(localStorage.getItem('repostium_web_banner_presets_v1') || '{}'); } catch (e) { return {}; }
+}
+
+function refreshBannerPresetDropdown(selName = '') {
+  const sel = document.getElementById('banPresetSel');
+  if (!sel) return;
+  const map = getSavedBannerPresets();
+  const names = Object.keys(map);
+  sel.innerHTML = '<option value="">-- Pilih Preset --</option>' + names.map(n => `<option value="${_escBanOpt(n)}">${_escBanOpt(n)}</option>`).join('');
+  if (selName && map[selName]) sel.value = selName;
+}
+
+function saveBannerPreset() {
+  const def = (bannerCfg.brandText || 'Brand Saya').replace(/^@/, '');
+  const name = prompt('Nama preset branding:', def);
+  if (!name || !name.trim()) return;
+  const k = name.trim();
+  const map = getSavedBannerPresets();
+  map[k] = Object.assign({}, bannerCfg);
+  try { localStorage.setItem('repostium_web_banner_presets_v1', JSON.stringify(map)); } catch (e) {}
+  refreshBannerPresetDropdown(k);
+}
+
+function applySavedBannerPreset(name) {
+  if (!name) return;
+  const map = getSavedBannerPresets();
+  if (!map[name]) return;
+  bannerCfg = Object.assign({}, bannerCfg, map[name]);
+  syncBannerUI();
+  updateLivePreview();
+  saveDraft();
+}
+
+function deleteBannerPreset() {
+  const sel = document.getElementById('banPresetSel');
+  const k = sel ? sel.value : '';
+  if (!k) return;
+  const map = getSavedBannerPresets();
+  delete map[k];
+  try { localStorage.setItem('repostium_web_banner_presets_v1', JSON.stringify(map)); } catch (e) {}
+  refreshBannerPresetDropdown('');
+}
+
 function fitTemplateText() {
   const srcEl = document.getElementById('prevSource');
   if (srcEl) {
@@ -614,17 +1149,30 @@ function fitTemplateText() {
 }
 
 function updateLivePreview() {
-  const s = document.getElementById('sourceIn').value.trim();
-  document.getElementById('prevSource').textContent = s || 'sc/';
-  const cur = cards[selectedCardIdx] || cards[0] || { text: '' };
-  document.getElementById('prevTitle').textContent = (cur.text || 'TEKS KETERANGAN REPOSTIUM').toUpperCase();
   syncTemplateScale();
-  fitTemplateText();
+  const isOfficial = !bannerCfg || bannerCfg.mode === 'official';
+  const bgEl = document.getElementById('tplBgImg');
+  const tabEl = document.getElementById('tplTabBox');
+  const titleBoxEl = document.getElementById('tplTitleBox');
+  const cusEl = document.getElementById('tplCustomCanvas');
+  if (bgEl) bgEl.style.display = isOfficial ? 'block' : 'none';
+  if (tabEl) tabEl.style.display = isOfficial ? 'flex' : 'none';
+  if (titleBoxEl) titleBoxEl.style.display = isOfficial ? 'flex' : 'none';
+  if (cusEl) cusEl.style.display = isOfficial ? 'none' : 'block';
+  if (isOfficial) {
+    const s = document.getElementById('sourceIn').value.trim();
+    document.getElementById('prevSource').textContent = s || 'sc/';
+    const cur = cards[selectedCardIdx] || cards[0] || { text: '' };
+    document.getElementById('prevTitle').textContent = (cur.text || 'TEKS KETERANGAN REPOSTIUM').toUpperCase();
+    fitTemplateText();
+  } else {
+    drawCustomBannerPreview();
+  }
 }
 
 window.addEventListener('resize', () => { syncTemplateScale(); fitTemplateText(); });
 if (document.fonts && document.fonts.ready) {
-  document.fonts.ready.then(() => fitTemplateText()).catch(() => {});
+  document.fonts.ready.then(() => updateLivePreview()).catch(() => {});
 }
 
 let metaTimer = null;
@@ -1209,6 +1757,9 @@ async function startRender(autoCleanup) {
   }
 
   const slug = document.getElementById('slugIn').value.trim() || 'berita_repostium';
+  if (bannerCfg.mode === 'custom_png' && !bannerCfg.customTemplate) {
+    return alert('Mode Upload PNG dipilih. Pilih file PNG/gambar template terlebih dahulu.');
+  }
   const bgmVol = (parseInt(document.getElementById('bgmVolIn').value, 10) || 22) / 100.0;
   const tagsStr = document.getElementById('tagsIn').value.trim() || '#Repostium #RepostiumMedia';
   const capBudget = Math.max(120, 495 - tagsStr.length - 2);
@@ -1223,6 +1774,23 @@ async function startRender(autoCleanup) {
     box_y: +boxY.toFixed(6),
     box_scale: +boxScale.toFixed(3),
     cap_duration: !origMode,
+    banner: {
+      mode: bannerCfg.mode || 'official',
+      shape: bannerCfg.shape || 'classic',
+      bg_color: bannerCfg.bgColor || '#FED815',
+      text_color: bannerCfg.textColor || '#0B0D11',
+      accent_color: bannerCfg.accentColor || '#11141B',
+      tab_bg_color: bannerCfg.tabBgColor || '#0E1117',
+      tab_text_color: bannerCfg.tabTextColor || '#FFFFFF',
+      opacity: +(Number(bannerCfg.opacity) || 1.0).toFixed(2),
+      corner_radius: parseInt(bannerCfg.cornerRadius, 10) || 0,
+      brand_text: (bannerCfg.brandText || '').trim(),
+      show_brand: bannerCfg.showBrand !== false,
+      show_source_tab: bannerCfg.showSourceTab !== false,
+      brand_logo: bannerCfg.brandLogo || '',
+      custom_template: bannerCfg.customTemplate || '',
+      text_y_offset: parseInt(bannerCfg.textYOffset, 10) || 0,
+    },
     cards: validCards,
     clips,
     metadata: {
@@ -1310,6 +1878,7 @@ function saveDraft() {
       clips,
       clipsAuto,
       lastAutoMode,
+      bannerCfg,
     }));
   } catch (e) {}
 }
@@ -1338,6 +1907,7 @@ function restoreDraft() {
     if (Array.isArray(d.clips)) clips = d.clips;
     clipsAuto = !!d.clipsAuto;
     if (d.lastAutoMode) lastAutoMode = d.lastAutoMode;
+    if (d.bannerCfg && typeof d.bannerCfg === 'object') bannerCfg = Object.assign({}, bannerCfg, d.bannerCfg);
   } catch (e) {}
 }
 
@@ -1364,8 +1934,11 @@ function toggleTheme() {
 
 try { applyTheme(localStorage.getItem('repostium_web_theme') || 'dark'); } catch (e) { applyTheme('dark'); }
 restoreDraft();
+syncBannerUI();
+refreshBannerPresetDropdown('');
 applyBoxPosition();
 renderCardsEditor();
+updateLivePreview();
 loadBahan().then(() => {
   const avail = new Set(bahan.map(b => b.src));
   const before = clips.length;
@@ -1450,6 +2023,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             or path.startswith("/files/tmp/")
             or path.startswith("/files/sounds/")
             or path.startswith("/files/bgm/")
+            or path.startswith("/files/banner/")
             or path.startswith("/files/bahan/")
             or path.startswith("/files/assets/")
         ):
@@ -1461,6 +2035,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                 base, rel = SOUNDS_DIR, unquote(path[len("/files/sounds/"):])
             elif path.startswith("/files/bgm/"):
                 base, rel = BGM_CUSTOM_DIR, unquote(path[len("/files/bgm/"):])
+            elif path.startswith("/files/banner/"):
+                base, rel = BANNER_ASSETS_DIR, unquote(path[len("/files/banner/"):])
             elif path.startswith("/files/assets/"):
                 base, rel = ASSETS_DIR, unquote(path[len("/files/assets/"):])
             else:
@@ -1483,6 +2059,10 @@ class StudioHandler(BaseHTTPRequestHandler):
                 ".weba": "audio/webm",
                 ".webm": "audio/webm",
                 ".png": "image/png",
+                ".jpg": "image/jpeg",
+                ".jpeg": "image/jpeg",
+                ".webp": "image/webp",
+                ".gif": "image/gif",
                 ".ttf": "font/ttf",
             }
             ctype = ext_map.get(target.suffix.lower(), ctype)
@@ -1619,6 +2199,42 @@ class StudioHandler(BaseHTTPRequestHandler):
                 "url": f"/files/bgm/{quote(saved_path.name)}",
                 "name": saved_path.name,
                 "dur": dur,
+            })
+            return
+
+        if path == "/api/upload-banner-asset":
+            BANNER_ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+            ctype = self.headers.get("Content-Type", "")
+            clen = int(self.headers.get("Content-Length", "0"))
+            body = self.rfile.read(clen)
+            raw_msg = f"Content-Type: {ctype}\r\nMIME-Version: 1.0\r\n\r\n".encode("utf-8") + body
+            msg = BytesParser(policy=email_default_policy).parsebytes(raw_msg)
+            saved_path = None
+            if msg.is_multipart():
+                for part in msg.iter_parts():
+                    fname = part.get_filename()
+                    if fname:
+                        clean_name = f"{int(time.time())}_{Path(fname).name}"
+                        payload = part.get_payload(decode=True) or b""
+                        dest = BANNER_ASSETS_DIR / clean_name
+                        dest.write_bytes(payload)
+                        saved_path = dest
+                        break
+            if not saved_path:
+                self._send_json({"error": "Tidak ada file gambar yang diterima."}, code=400)
+                return
+            try:
+                with Image.open(saved_path) as im:
+                    im.verify()
+            except Exception:
+                saved_path.unlink(missing_ok=True)
+                self._send_json({"error": f"File '{saved_path.name}' bukan gambar PNG/JPG/WEBP yang valid."}, code=400)
+                return
+            _log(f"[BANNER ASSET] {saved_path.name}")
+            self._send_json({
+                "src": f".studio/banner_assets/{saved_path.name}",
+                "url": f"/files/banner/{quote(saved_path.name)}",
+                "name": saved_path.name,
             })
             return
 

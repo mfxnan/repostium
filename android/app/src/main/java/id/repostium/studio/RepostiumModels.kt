@@ -24,6 +24,24 @@ data class ClipItem(
     val bgBlur: Float = 65f
 )
 
+data class BannerStyle(
+    val mode: String = "official",
+    val shape: String = "classic",
+    val bgColor: String = "#FED815",
+    val textColor: String = "#0B0D11",
+    val accentColor: String = "#11141B",
+    val tabBgColor: String = "#0E1117",
+    val tabTextColor: String = "#FFFFFF",
+    val opacity: Float = 1.0f,
+    val cornerRadius: Int = 24,
+    val brandText: String = "@repostium.id",
+    val showBrand: Boolean = true,
+    val showSourceTab: Boolean = true,
+    val brandLogoUri: String = "",
+    val customTemplateUri: String = "",
+    val textYOffset: Int = 0
+)
+
 data class RenderRequest(
     val slug: String,
     val source: String,
@@ -38,7 +56,8 @@ data class RenderRequest(
     val youtubeTitle: String,
     val hashtags: String,
     val pinnedComment: String,
-    val allowOver60: Boolean = false
+    val allowOver60: Boolean = false,
+    val banner: BannerStyle = BannerStyle()
 )
 
 data class MetaFinding(
