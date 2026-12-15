@@ -206,229 +206,283 @@ HTML_UI = r"""<!DOCTYPE html>
 <style>
   @font-face{font-family:"RepostiumTitle";src:url("/files/assets/fonts/PlusJakartaSans-ExtraBold.ttf") format("truetype");font-weight:800;font-style:normal}
   @font-face{font-family:"RepostiumLabel";src:url("/files/assets/fonts/NotoSans-Bold.ttf") format("truetype");font-weight:700;font-style:normal}
-  :root{--bg:#0b0d12;--card:#141821;--input-bg:#0c0f16;--ghost-bg:#1c2230;--active-bg:#171b24;--pill-bg:#1e2534;--log-bg:#07090e;--log-text:#b8c6de;--stage-bg:#05070b;--line:#252c3b;--yellow:#FED815;--y2:#E0B80B;--text:#eef2f8;--muted:#93a0b8;--red:#ff5a5f;--green:#2ecc71;}
-  [data-theme="light"]{--bg:#f3f5f8;--card:#ffffff;--input-bg:#f8fafc;--ghost-bg:#e8edf4;--active-bg:#fefce8;--pill-bg:#e8edf4;--log-bg:#f1f5f9;--log-text:#334155;--stage-bg:#14171f;--line:#d5dde8;--yellow:#eab308;--y2:#ca8a04;--text:#0f172a;--muted:#5b6476;--red:#dc2626;--green:#16a34a;}
-  *{box-sizing:border-box;margin:0;padding:0;font-family:Inter,system-ui,-apple-system,sans-serif}
-  body{background:var(--bg);color:var(--text);min-height:100vh;padding:16px;-webkit-text-size-adjust:none}
+  :root{--bg:#090a0d;--card:#111319;--surface:#181b23;--surface2:#212531;--input-bg:#161922;--ghost-bg:#1a1e28;--active-bg:rgba(245,197,24,.09);--pill-bg:#1a1e28;--log-bg:#07080c;--log-text:#9ba6bc;--monitor-bg:#060709;--stage-bg:#0a0b0f;--line:rgba(255,255,255,.075);--line-strong:rgba(255,255,255,.14);--yellow:#f5c518;--y2:#e0b20c;--text:#f1f3f7;--muted:#8791a4;--red:#ef4444;--green:#22c55e;--vtrack:#334155;--vtrack-act:#38bdf8;--ttrack:#785a14;--ttrack-act:#f5c518;}
+  [data-theme="light"]{--bg:#f2f4f8;--card:#ffffff;--surface:#eef1f6;--surface2:#e2e7f0;--input-bg:#f6f8fb;--ghost-bg:#eaeff6;--active-bg:rgba(234,179,8,.11);--pill-bg:#eef1f6;--log-bg:#f4f6fa;--log-text:#334155;--monitor-bg:#e4e8f0;--stage-bg:#0c0e13;--line:rgba(15,23,42,.09);--line-strong:rgba(15,23,42,.16);--yellow:#eab308;--y2:#ca8a04;--text:#0f172a;--muted:#5b6577;--red:#dc2626;--green:#16a34a;--vtrack:#cbd5e1;--vtrack-act:#0284c7;--ttrack:#fde68a;--ttrack-act:#d97706;}
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  body{background:var(--bg);color:var(--text);min-height:100vh;-webkit-text-size-adjust:none;font-size:13px;line-height:1.42}
+  svg.ico{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
   .tpl-canvas{position:absolute;left:0;top:0;width:1080px;height:520px;transform-origin:top left;pointer-events:none;overflow:hidden}
   .tpl-bg{position:absolute;left:0;bottom:0;width:1080px;height:1920px;object-fit:fill;display:block;pointer-events:none;user-select:none}
   .tpl-tab-box{position:absolute;left:118px;top:59px;width:119px;height:36px;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none}
   #prevSource{color:#ffffff;font-family:"RepostiumLabel","Noto Sans",sans-serif;font-weight:700;font-size:16px;line-height:1;white-space:nowrap;text-align:center}
   .tpl-title-box{position:absolute;left:88px;top:116px;width:904px;height:228px;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none}
   #prevTitle{display:block;width:100%;text-align:center;color:#0b0d11;font-family:"RepostiumTitle","Plus Jakarta Sans",sans-serif;font-weight:800;font-size:52px;line-height:1.18;word-break:break-word}
-  header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:14px 18px;background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:16px}
-  .brand{display:flex;align-items:center;gap:12px}
-  .brand-logo{width:38px;height:38px;border-radius:999px;object-fit:cover;display:block;flex-shrink:0}
-  .badge{font-size:11.5px;color:#0b0d11;background:var(--yellow);padding:4px 10px;border-radius:99px;font-weight:800}
-  .grid{display:grid;grid-template-columns:340px 1fr 340px;gap:16px;align-items:start}
-  @media(max-width:1180px){.grid{grid-template-columns:1fr}}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
-  h2{font-size:13.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--yellow);margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-  [data-theme="light"] h2{color:#b45309}
-  label{display:block;font-size:12px;color:var(--muted);margin:9px 0 4px}
-  input,textarea,select{width:100%;background:var(--input-bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;outline:none}
-  input:focus,textarea:focus,select:focus{border-color:var(--yellow)}
+
+  /* Pro Top Studio Bar */
+  .studio-bar{position:sticky;top:0;z-index:40;height:52px;padding:0 16px;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .brand-logo{width:28px;height:28px;border-radius:8px;border:1px solid var(--line-strong);object-fit:cover;display:block;flex-shrink:0}
+  .brand-name{font-weight:700;font-size:14px;letter-spacing:-0.015em;white-space:nowrap}
+  .badge{font-size:10.5px;color:var(--muted);background:var(--surface);border:1px solid var(--line);padding:3px 8px;border-radius:6px;font-weight:600;letter-spacing:.02em;white-space:nowrap}
+  .bar-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+  /* 3-Pane NLE Shell */
+  .nle-shell{display:grid;grid-template-columns:360px minmax(300px,1fr) 350px;gap:12px;padding:12px;max-width:1680px;margin:0 auto;align-items:start}
+  @media(max-width:1120px){
+    .nle-shell{grid-template-columns:1fr;padding:10px}
+    .nle-center{order:-1}
+  }
+  .pane-card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .pane-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:6px;background:var(--bg);border-bottom:1px solid var(--line)}
+  .pane-tabs.two{grid-template-columns:repeat(2,1fr)}
+  .pane-tab{border:0;background:transparent;color:var(--muted);padding:7px 6px;border-radius:8px;font-size:11.5px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;transition:background .12s,color .12s}
+  .pane-tab:hover{color:var(--text)}
+  .pane-tab.active{background:var(--surface2);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.22)}
+  .pane-body{padding:14px;max-height:calc(100vh - 122px);overflow:auto}
+  @media(max-width:1120px){.pane-body{max-height:none}}
+  .nle-panel{display:none}
+  .nle-panel.active{display:block}
+
+  /* Center Studio Monitor & Timeline */
+  .nle-center{background:var(--monitor-bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;align-items:center;gap:10px}
+  .stage-toolbar{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .snap-group{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:2px;gap:2px}
+  .snap-group button{border:0;background:transparent;color:var(--muted);padding:5px 10px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer}
+  .snap-group button.active{background:var(--surface2);color:var(--text)}
+  .stage-viewport{position:relative;width:258px;height:458.67px;background:var(--stage-bg);border:1px solid var(--line-strong);border-radius:12px;overflow:hidden;touch-action:none;user-select:none;box-shadow:0 18px 42px rgba(0,0,0,.48)}
+  @media(max-width:640px){.stage-viewport{width:210px;height:373.33px}}
+  .nle-timeline{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:5px}
+  .tl-row{display:flex;align-items:center;gap:8px;height:22px}
+  .tl-lbl{width:24px;font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.04em;flex-shrink:0;text-align:center}
+  .tl-track{flex:1;height:20px;display:flex;gap:3px;background:var(--bg);border-radius:6px;padding:2px;overflow:hidden;border:1px solid var(--line)}
+  .tl-seg{height:100%;min-width:16px;border-radius:4px;background:var(--vtrack);color:#e2e8f0;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 6px;white-space:nowrap;overflow:hidden;cursor:pointer;opacity:.86;transition:opacity .12s}
+  [data-theme="light"] .tl-seg{color:#0f172a}
+  .tl-seg.active{background:var(--vtrack-act);color:#06121c;opacity:1}
+  .tl-seg.card-seg{background:var(--ttrack);color:#fde68a}
+  [data-theme="light"] .tl-seg.card-seg{color:#78350f}
+  .tl-seg.card-seg.active{background:var(--ttrack-act);color:#090a0d;opacity:1}
+
+  .sec-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .sec-gap{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+  label{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--muted);margin:10px 0 4px;font-weight:500}
+  label:first-child{margin-top:0}
+  .val-pill{font-size:11px;font-weight:700;color:var(--text);background:var(--surface);border:1px solid var(--line);padding:1px 7px;border-radius:5px;font-variant-numeric:tabular-nums}
+  input[type="text"],input[type="number"],input:not([type]),textarea,select{width:100%;background:var(--input-bg);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:12.5px;outline:none;transition:border-color .15s}
+  input:focus,textarea:focus,select:focus{border-color:rgba(245,197,24,.65)}
   textarea{resize:vertical;min-height:66px;line-height:1.4}
+  input[type="range"]{-webkit-appearance:none;appearance:none;width:100%;height:4px;background:var(--surface2);border-radius:999px;outline:none;margin:7px 0}
+  input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:15px;height:15px;border-radius:50%;background:var(--yellow);border:2px solid var(--card);box-shadow:0 1px 4px rgba(0,0,0,.45);cursor:pointer}
   .row{display:flex;gap:8px;align-items:center}
-  .btn{border:none;border-radius:10px;padding:8px 13px;font-weight:700;font-size:12.5px;cursor:pointer;transition:.15s}
-  .btn-yellow{background:linear-gradient(90deg,var(--yellow),var(--y2));color:#0b0d11}
+  .btn{border:1px solid var(--line);border-radius:9px;padding:7px 12px;font-weight:600;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background .12s,transform .08s;background:var(--ghost-bg);color:var(--text)}
+  .btn:hover{background:var(--surface2)}
+  .btn:active{transform:scale(.985)}
+  .btn:disabled{opacity:.42;cursor:not-allowed}
+  .btn-yellow{background:var(--yellow);color:#090a0d;border-color:transparent;font-weight:700}
+  .btn-yellow:hover{background:var(--y2)}
   .btn-ghost{background:var(--ghost-bg);color:var(--text);border:1px solid var(--line)}
-  .btn-red{background:rgba(255,90,95,.15);color:var(--red);border:1px solid rgba(255,90,95,.35)}
-  .btn-green{background:rgba(46,204,113,.16);color:var(--green);border:1px solid rgba(46,204,113,.38)}
-  .btn-sm{padding:5px 9px;font-size:11.5px}
+  .btn-red{background:rgba(239,68,68,.1);color:var(--red);border:1px solid rgba(239,68,68,.24)}
+  .btn-green{background:rgba(34,197,94,.12);color:var(--green);border:1px solid rgba(34,197,94,.28)}
+  .btn-sm{padding:5px 9px;font-size:11.5px;border-radius:8px}
   .media-item{position:relative;display:flex;justify-content:space-between;align-items:center;padding:8px 32px 8px 10px;background:var(--input-bg);border:1px solid var(--line);border-radius:10px;margin-bottom:7px;cursor:pointer}
   .media-item.active{border-color:var(--yellow);background:var(--active-bg)}
-  .corner-del{position:absolute;top:5px;right:5px;width:19px;height:19px;border-radius:999px;border:1px solid rgba(255,90,95,.45);background:rgba(28,14,16,.92);color:#ff8a8e;font-size:10px;font-weight:800;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;z-index:3}
-  .meta-box{margin-top:8px;padding:10px;border-radius:10px;font-size:12px;line-height:1.45}
-  .meta-ok{background:rgba(46,204,113,.12);border:1px solid rgba(46,204,113,.35);color:#9bf2be}
-  .meta-warn{background:rgba(255,90,95,.12);border:1px solid rgba(255,90,95,.38);color:#ffb3b5}
+  .corner-del{position:absolute;top:5px;right:5px;width:19px;height:19px;border-radius:999px;border:1px solid rgba(239,68,68,.42);background:rgba(24,14,16,.92);color:#fca5a5;font-size:10px;font-weight:800;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;z-index:3}
+  .meta-box{margin-top:8px;padding:9px 10px;border-radius:9px;font-size:11.5px;line-height:1.45}
+  .meta-ok{background:rgba(34,197,94,.09);border:1px solid rgba(34,197,94,.24);color:#86efac}
+  .meta-warn{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.28);color:#fca5a5}
   [data-theme="light"] .meta-ok{color:#15803d}
   [data-theme="light"] .meta-warn{color:#b91c1c}
   .clip-row,.card-row{position:relative;padding:9px 32px 9px 10px;background:var(--input-bg);border:1px solid var(--line);border-radius:10px;margin-bottom:8px;font-size:12px;cursor:pointer}
-  .clip-row.selected,.card-row.selected{border-color:var(--yellow)}
-  .log-box{background:var(--log-bg);border:1px solid var(--line);border-radius:10px;padding:10px;height:150px;overflow:auto;font-family:ui-monospace,monospace;font-size:11.5px;color:var(--log-text);white-space:pre-wrap}
-  .pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;background:var(--pill-bg);color:var(--muted)}
-  .dropzone{border:1.5px dashed var(--line);border-radius:12px;padding:11px;text-align:center;font-size:12px;color:var(--muted);cursor:pointer;margin-bottom:10px}
+  .clip-row.selected,.card-row.selected{border-color:var(--yellow);background:var(--active-bg)}
+  .log-box{background:var(--log-bg);border:1px solid var(--line);border-radius:10px;padding:10px;height:150px;overflow:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:var(--log-text);white-space:pre-wrap}
+  .pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:600;background:var(--pill-bg);color:var(--muted);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+  .dropzone{border:1.5px dashed var(--line-strong);border-radius:11px;padding:12px;text-align:center;font-size:12px;color:var(--muted);cursor:pointer;margin-bottom:10px;transition:border-color .15s,color .15s}
   .dropzone:hover{border-color:var(--yellow);color:var(--text)}
-  .seg{display:flex;background:var(--input-bg);border:1px solid var(--line);border-radius:10px;padding:3px;gap:4px;margin-bottom:8px}
-  .seg button{flex:1;border:none;background:transparent;color:var(--muted);padding:7px 4px;border-radius:8px;font-size:11.5px;font-weight:700;cursor:pointer}
-  .seg button.active{background:var(--yellow);color:#0b0d11}
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;margin-bottom:10px}
+  .seg button{border:none;background:transparent;color:var(--muted);padding:7px 4px;border-radius:7px;font-size:11.5px;font-weight:600;cursor:pointer}
+  .seg button.active{background:var(--surface2);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.22)}
   .swatch-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px}
-  .swatch-btn{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:9px;border:1px solid var(--line);background:var(--input-bg);color:var(--text);font-size:11px;font-weight:600;cursor:pointer}
+  .swatch-btn{display:flex;align-items:center;gap:6px;padding:7px 8px;border-radius:9px;border:1px solid var(--line);background:var(--input-bg);color:var(--text);font-size:11px;font-weight:600;cursor:pointer}
   .swatch-btn:hover{border-color:var(--yellow)}
-  .swatch-dot{width:13px;height:13px;border-radius:999px;border:1px solid rgba(255,255,255,.3);flex-shrink:0}
+  .swatch-dot{width:14px;height:14px;border-radius:999px;border:1px solid rgba(255,255,255,.28);flex-shrink:0}
   .color-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:4px}
-  .color-cell{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--muted)}
-  .color-cell input[type="color"]{width:100%;height:30px;padding:2px;border-radius:8px;cursor:pointer}
-  .chk-row{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text);cursor:pointer;margin:0}
+  .color-cell{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;color:var(--muted)}
+  .color-cell input[type="color"]{-webkit-appearance:none;appearance:none;width:100%;height:32px;padding:2px;border-radius:10px;border:1px solid var(--line-strong);background:var(--input-bg);cursor:pointer;overflow:hidden}
+  .color-cell input[type="color"]::-webkit-color-swatch-wrapper{padding:0}
+  .color-cell input[type="color"]::-webkit-color-swatch{border:none;border-radius:7px}
+  .chk-row{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text);cursor:pointer;margin:0;justify-content:flex-start}
   .chk-row input{width:15px;height:15px;accent-color:var(--yellow)}
 </style>
 </head>
 <body>
-<header>
+<header class="studio-bar">
   <div class="brand">
     <img class="brand-logo" src="/files/assets/logo.png" alt="Repostium">
-    <div>
-      <div style="font-weight:800;font-size:15px">Repostium Interactive Studio</div>
-      <div style="font-size:12px;color:var(--muted)">Audio Asli + Textbox • bahan/ → tmp/ (QC) → hasil/</div>
-    </div>
+    <span class="brand-name">Repostium Studio</span>
+    <span class="badge">1080×1920 • Original Audio</span>
   </div>
-  <div class="row" style="flex-wrap:wrap">
-    <span class="badge">9:16 • ORIGINAL AUDIO</span>
-    <button class="btn btn-ghost btn-sm" id="themeToggleBtn" type="button" onclick="toggleTheme()"><span id="themeIcon">☀️</span> <span id="themeLabel">Mode Terang</span></button>
-    <button class="btn btn-red btn-sm" onclick="runCleanup()">🧹 Bersihkan bahan/ &amp; tmp/</button>
+  <div class="bar-actions">
+    <button class="btn btn-ghost btn-sm" id="themeToggleBtn" type="button" onclick="toggleTheme()">
+      <svg id="themeIcon" class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <span id="themeLabel">Terang</span>
+    </button>
+    <button class="btn btn-red btn-sm" type="button" onclick="runCleanup()">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+      Bersihkan
+    </button>
+    <button class="btn btn-yellow btn-sm" id="topExportBtn" type="button" onclick="switchLeftTab('export');startRender(false)">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+      Ekspor Video
+    </button>
   </div>
 </header>
 
-<div class="grid" id="mainGrid">
-  <!-- COLUMN 1: BAHAN & CLIPS -->
-  <div>
-    <div class="card">
-      <h2>1. Bahan Mentah (bahan/) <button class="btn btn-ghost btn-sm" onclick="loadBahan()">Refresh</button></h2>
-      <div class="dropzone" onclick="document.getElementById('fileIn').click()">
-        + Pilih / Upload video, foto &amp; audio ke <b>bahan/</b>
-        <input id="fileIn" type="file" multiple accept="video/*,image/*,audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.wma,.mka,.amr,.3gp,.aiff" style="display:none" onchange="uploadFiles(this.files)">
-      </div>
-      <div id="bahanList"><div class="pill">Memuat...</div></div>
+<div class="nle-shell" id="mainGrid">
+  <!-- PANE 1 (LEFT): MEDIA, TEKS, AUDIO, EKSPOR -->
+  <div class="pane-card">
+    <div class="pane-tabs">
+      <button class="pane-tab active" data-ltab="media" type="button" onclick="switchLeftTab('media')">Media</button>
+      <button class="pane-tab" data-ltab="text" type="button" onclick="switchLeftTab('text')">Teks</button>
+      <button class="pane-tab" data-ltab="audio" type="button" onclick="switchLeftTab('audio')">Audio</button>
+      <button class="pane-tab" data-ltab="export" type="button" onclick="switchLeftTab('export')">Ekspor</button>
     </div>
+    <div class="pane-body">
+      <section class="nle-panel active" id="lpanel-media">
+        <div class="sec-title"><span>Bahan Mentah (bahan/)</span><button class="btn btn-ghost btn-sm" type="button" onclick="loadBahan()">Muat Ulang</button></div>
+        <div class="dropzone" onclick="document.getElementById('fileIn').click()">
+          + Pilih / Unggah Video, Foto &amp; Audio ke <b>bahan/</b>
+          <input id="fileIn" type="file" multiple accept="video/*,image/*,audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.wma,.mka,.amr,.3gp,.aiff" style="display:none" onchange="uploadFiles(this.files)">
+        </div>
+        <div id="bahanList"><div class="pill">Memuat...</div></div>
 
-    <div class="card">
-      <h2>2. Timeline Klip (Audio Asli Utuh) <span id="totalClipDur" class="pill">0.0s</span></h2>
-      <div class="row" style="margin-bottom:8px">
-        <label style="margin:0;white-space:nowrap">Target Durasi Akhir:</label>
-        <select id="targetDurIn" autocomplete="off" onchange="onTargetDurChange()" style="padding:5px 8px;font-size:12px">
-          <option value="59.5" selected>~1 Menit (59.5s — Standar Repostium)</option>
-          <option value="45">45 Detik</option>
-          <option value="30">30 Detik</option>
-          <option value="cards">Ikuti Total Detik Kartu Teks</option>
-          <option value="orig">Ikuti durasi klip video aslinya</option>
-        </select>
-      </div>
-      <div id="clipsList" style="max-height:310px;overflow:auto"></div>
-      <div class="row" style="margin-top:8px;flex-wrap:wrap">
-        <button class="btn btn-yellow btn-sm" style="flex:1" onclick="autoFillClips('highlights')">⚡ Highlight ~60s</button>
-        <button class="btn btn-ghost btn-sm" onclick="autoFillClips('continuous')">▶ Pakai Utuh</button>
-        <button class="btn btn-red btn-sm" onclick="clips=[];clipsAuto=false;renderClipsList()">✕</button>
-      </div>
-    </div>
-  </div>
+        <div class="sec-gap">
+          <div class="sec-title"><span>Timeline Klip</span><span style="font-weight:500;text-transform:none">Audio asli utuh</span></div>
+          <label style="margin-top:0">Target Durasi Output</label>
+          <select id="targetDurIn" autocomplete="off" onchange="onTargetDurChange()" style="margin-bottom:8px">
+            <option value="59.5" selected>~1 Menit (59.5s — Standar Repostium)</option>
+            <option value="45">45 Detik</option>
+            <option value="30">30 Detik</option>
+            <option value="cards">Ikuti Total Detik Kartu Teks</option>
+            <option value="orig">Ikuti durasi klip video aslinya</option>
+          </select>
+          <div class="row" style="margin-bottom:8px">
+            <button class="btn btn-yellow btn-sm" style="flex:1" type="button" onclick="autoFillClips('highlights')">Sorotan ~60s</button>
+            <button class="btn btn-ghost btn-sm" style="flex:1" type="button" onclick="autoFillClips('continuous')">Pakai Utuh</button>
+            <button class="btn btn-red btn-sm" type="button" onclick="clips=[];clipsAuto=false;renderClipsList()">✕</button>
+          </div>
+          <div id="clipsList" style="max-height:280px;overflow:auto"></div>
+        </div>
+      </section>
 
-  <!-- COLUMN 2: SUMBER, KARTU TEKS BERGANTI & RENDER -->
-  <div>
-    <div class="card">
-      <h2>3. Sumber &amp; Kartu Teks Kotak Kuning <span id="cardCountPill" class="pill">2 kartu</span></h2>
-      <div>
-        <label>Label Sumber di Tab Gelap (default: sc/)</label>
+      <section class="nle-panel" id="lpanel-text">
+        <div class="sec-title"><span>Sumber &amp; Naskah</span><span id="cardCountPill" class="pill">3 kartu</span></div>
+        <label style="margin-top:0">Label Sumber (Tab Gelap)</label>
         <div class="row">
           <input id="sourceIn" value="sc/" oninput="updateLivePreview();saveDraft()">
-          <button class="btn btn-ghost btn-sm" style="white-space:nowrap" onclick="detectSourceOnly()" title="Deteksi @akun dari naskah di bawah">🔍 Deteksi</button>
-          <button class="btn btn-ghost btn-sm" onclick="document.getElementById('sourceIn').value='sc/';updateLivePreview();saveDraft()" title="Reset ke sc/">↺</button>
+          <button class="btn btn-ghost btn-sm" style="white-space:nowrap" type="button" onclick="detectSourceOnly()" title="Deteksi @akun dari naskah"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>Deteksi</button>
+          <button class="btn btn-ghost btn-sm" type="button" onclick="document.getElementById('sourceIn').value='sc/';updateLivePreview();saveDraft()" title="Reset ke sc/">↺</button>
         </div>
         <input type="hidden" id="slugIn" value="berita_repostium">
-      </div>
 
-      <label>Tempel Cepat Format Timestamp (00–05 DETIK Judul, 05–10 DETIK Keterangan, ...)</label>
-      <div class="row" style="margin-bottom:6px">
-        <button class="btn btn-ghost btn-sm" type="button" onclick="pasteRawScript()">📋 Tempel Clipboard</button>
-        <button class="btn btn-red btn-sm" type="button" onclick="clearRawScript()">Bersihkan</button>
-      </div>
-      <textarea id="rawScriptIn" style="min-height:92px" placeholder="00–05 DETIK&#10;JUDUL BERITA UTAMA&#10;&#10;05–10 DETIK&#10;Keterangan pertama..."></textarea>
-      <div class="row" style="margin-top:6px;margin-bottom:8px">
-        <button class="btn btn-yellow btn-sm" onclick="parseRawScript()">⚡ Parse Otomatis (Kartu &amp; Judul Saja)</button>
-      </div>
-
-      <label>Daftar Kartu Teks Keterangan (Kartu #1 = 5 Detik Judul, Kartu #2..N = Keterangan)</label>
-      <div id="cardsEditor"></div>
-      <div class="row" style="margin-top:6px">
-        <button class="btn btn-ghost btn-sm" onclick="addCard()">+ Tambah Kartu Keterangan</button>
-        <button class="btn btn-ghost btn-sm" onclick="softenAllCards()">✨ Perhalus Kata Sensitif Meta</button>
-      </div>
-
-      <div id="metaBox" class="meta-box meta-ok">✓ Semua teks kartu aman dari kata pemicu moderasi Meta.</div>
-    </div>
-
-    <div class="card">
-      <h2>4. Backsound Identitas, Metadata &amp; Render ke hasil/</h2>
-      <div class="row" style="align-items:flex-end;flex-wrap:wrap">
-        <div style="flex:2;min-width:180px">
-          <label>Suasana Backsound Identitas Repostium (100% Bebas Hak Cipta)</label>
-          <select id="bgmMoodIn" onchange="onBgmChange()">
-            <option value="none">Tanpa Backsound (Audio Asli Murni)</option>
-            <option value="berita">📰 Berita (Tegas &amp; Informatif)</option>
-            <option value="kriminal">🚨 Kriminal (Tegang &amp; Investigasi)</option>
-            <option value="sedih">😢 Sedih (Haru &amp; Empatik)</option>
-            <option value="bahagia">😊 Bahagia (Positif &amp; Hangat)</option>
-            <option value="lucu">😄 Lucu (Ceria &amp; Unik)</option>
-            <option value="custom">🎵 Audio Custom (Upload / Pilih dari bahan/)</option>
-          </select>
+        <label>Tempel Format Timestamp (00–05 DETIK...)</label>
+        <div class="row" style="margin-bottom:6px">
+          <button class="btn btn-ghost btn-sm" type="button" onclick="pasteRawScript()"><svg class="ico" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>Tempel Clipboard</button>
+          <button class="btn btn-red btn-sm" type="button" onclick="clearRawScript()">Bersihkan</button>
         </div>
-        <div style="flex:1;min-width:120px">
-          <label>Volume Backsound (<span id="bgmVolVal">22</span>%)</label>
-          <input id="bgmVolIn" type="range" min="8" max="45" step="1" value="22" oninput="onBgmVolChange()">
+        <textarea id="rawScriptIn" style="min-height:84px" placeholder="00–05 DETIK&#10;JUDUL BERITA UTAMA&#10;&#10;05–10 DETIK&#10;Keterangan pertama..."></textarea>
+        <div class="row" style="margin-top:6px;margin-bottom:10px">
+          <button class="btn btn-yellow btn-sm" style="flex:1" type="button" onclick="parseRawScript()">Parse Otomatis</button>
+          <button class="btn btn-ghost btn-sm" type="button" onclick="softenAllCards()">Haluskan Meta</button>
         </div>
-      </div>
-      <div id="bgmCustomWrap" style="display:none;margin-top:8px;padding:10px;background:var(--input-bg);border:1px solid var(--line);border-radius:10px">
-        <div class="row" style="flex-wrap:wrap">
-          <button class="btn btn-yellow btn-sm" onclick="document.getElementById('bgmFileIn').click()">+ Upload File Audio Custom</button>
-          <input id="bgmFileIn" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.wma,.mka,.amr,.3gp,.3gpp,.aiff,.aif,.alac,.mp2,.ac3,.caf" style="display:none" onchange="uploadCustomBgm(this.files)">
-          <select id="bgmBahanSelect" onchange="onPickBahanAudio(this.value)" style="flex:1;min-width:160px;padding:6px 8px;font-size:12px">
-            <option value="">-- Atau pilih audio di bahan/ --</option>
-          </select>
-          <button class="btn btn-red btn-sm" onclick="clearCustomBgm()" title="Hapus audio custom">✕</button>
-        </div>
-        <div id="bgmCustomName" style="font-size:11.5px;color:var(--muted);margin-top:6px">Mendukung semua format audio: MP3, WAV, M4A, AAC, OGG, OPUS, FLAC, AMR, dll.</div>
-      </div>
-      <audio id="bgmPreview" controls style="display:none;width:100%;height:34px;margin-top:8px"></audio>
 
-      <label>Judul YouTube Shorts (≤ 70 karakter)</label>
-      <input id="ytTitleIn" placeholder="Otomatis dari Kartu #1 jika dikosongkan">
-      <div class="row">
-        <div style="flex:1">
-          <label>Hashtag</label>
-          <input id="tagsIn" value="#Repostium #RepostiumMedia #BeritaTerkini #KabarDaerah">
-        </div>
-        <div style="flex:1">
-          <label>Pinned Comment</label>
-          <input id="pinIn" value="Menurut kamu bagaimana soal peristiwa ini? Tulis pendapatmu di kolom komentar 👇">
-        </div>
-      </div>
-      <div class="row" style="margin-top:12px">
-        <button class="btn btn-yellow" style="flex:1" id="renderBtn" onclick="startRender(false)">🎬 Render ke hasil/ &amp; Tahan tmp/ untuk QC</button>
-        <button class="btn btn-green" id="renderCleanBtn" onclick="startRender(true)">🚀 Render + Auto-Bersih</button>
-      </div>
-      <div style="margin-top:10px">
-        <div class="log-box" id="logBox">Siap merender video Repostium (audio asli utuh + kotak teks statis)...</div>
-      </div>
-    </div>
+        <div class="sec-title"><span>Kartu Teks Berganti</span><button class="btn btn-ghost btn-sm" type="button" onclick="addCard()">+ Kartu</button></div>
+        <div id="cardsEditor"></div>
+        <div id="metaBox" class="meta-box meta-ok">✓ Semua teks kartu aman dari kata pemicu moderasi Meta.</div>
+      </section>
 
-    <div class="card" id="resultCard" style="display:none">
-      <h2>5. Hasil Akhir &amp; QC Visual <button class="btn btn-green btn-sm" onclick="runCleanup()">✓ Lulus QC &amp; Bersihkan bahan/ + tmp/</button></h2>
-      <div class="row" style="align-items:flex-start;flex-wrap:wrap">
-        <video id="resVideo" controls style="width:210px;border-radius:12px;border:1px solid var(--line)"></video>
-        <div style="flex:1;min-width:220px">
-          <label style="margin-top:0">QC Contact Sheet (klik gambar untuk perbesar)</label>
-          <a id="qcLink" target="_blank"><img id="qcImg" style="width:100%;border-radius:10px;border:1px solid var(--line)"></a>
+      <section class="nle-panel" id="lpanel-audio">
+        <div class="sec-title"><span>Backsound Identitas</span><span style="font-weight:500;text-transform:none">Bebas Hak Cipta</span></div>
+        <label style="margin-top:0">Suasana Audio</label>
+        <select id="bgmMoodIn" onchange="onBgmChange()">
+          <option value="none">Tanpa Backsound (Audio Asli Murni)</option>
+          <option value="berita">Berita (Tegas &amp; Informatif)</option>
+          <option value="kriminal">Kriminal (Tegang &amp; Investigasi)</option>
+          <option value="sedih">Sedih (Haru &amp; Empatik)</option>
+          <option value="bahagia">Bahagia (Positif &amp; Hangat)</option>
+          <option value="lucu">Lucu (Ceria &amp; Unik)</option>
+          <option value="custom">Audio Custom (Upload / Dari bahan/)</option>
+        </select>
+
+        <label style="margin-top:12px"><span>Volume Backsound</span><span class="val-pill"><span id="bgmVolVal">22</span>%</span></label>
+        <input id="bgmVolIn" type="range" min="8" max="45" step="1" value="22" oninput="onBgmVolChange()">
+
+        <div id="bgmCustomWrap" style="display:none;margin-top:8px;padding:10px;background:var(--input-bg);border:1px solid var(--line);border-radius:10px">
+          <div class="row" style="flex-wrap:wrap">
+            <button class="btn btn-yellow btn-sm" type="button" onclick="document.getElementById('bgmFileIn').click()">+ Upload Audio</button>
+            <input id="bgmFileIn" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.wma,.mka,.amr,.3gp,.3gpp,.aiff,.aif,.alac,.mp2,.ac3,.caf" style="display:none" onchange="uploadCustomBgm(this.files)">
+            <select id="bgmBahanSelect" onchange="onPickBahanAudio(this.value)" style="flex:1;min-width:140px;padding:6px 8px;font-size:12px">
+              <option value="">-- Pilih dari bahan/ --</option>
+            </select>
+            <button class="btn btn-red btn-sm" type="button" onclick="clearCustomBgm()" title="Hapus audio custom">✕</button>
+          </div>
+          <div id="bgmCustomName" style="font-size:11px;color:var(--muted);margin-top:6px">Mendukung MP3, WAV, M4A, AAC, OGG, OPUS, FLAC, AMR, dll.</div>
+        </div>
+        <audio id="bgmPreview" controls style="display:none;width:100%;height:34px;margin-top:10px"></audio>
+      </section>
+
+      <section class="nle-panel" id="lpanel-export">
+        <div class="sec-title"><span>Metadata &amp; Render</span><span style="font-weight:500;text-transform:none">Output hasil/</span></div>
+        <label style="margin-top:0">Judul YouTube Shorts (≤ 70 karakter)</label>
+        <input id="ytTitleIn" placeholder="Otomatis dari Kartu #1 jika dikosongkan">
+        <label>Hashtag</label>
+        <input id="tagsIn" value="#Repostium #RepostiumMedia #BeritaTerkini #KabarDaerah">
+        <label>Pinned Comment</label>
+        <input id="pinIn" value="Menurut kamu bagaimana soal peristiwa ini? Tulis pendapatmu di kolom komentar.">
+
+        <div class="row" style="margin-top:12px">
+          <button class="btn btn-yellow" style="flex:1" id="renderBtn" type="button" onclick="startRender(false)"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>Ekspor ke hasil/ (Tahan QC)</button>
+          <button class="btn btn-green btn-sm" id="renderCleanBtn" type="button" onclick="startRender(true)">+ Auto-Bersih</button>
+        </div>
+        <div style="margin-top:10px">
+          <div class="log-box" id="logBox">Siap merender video Repostium (audio asli utuh + banner statis)...</div>
+        </div>
+
+        <div id="resultCard" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+          <div class="sec-title"><span>Hasil Akhir &amp; QC</span><button class="btn btn-green btn-sm" type="button" onclick="runCleanup()">✓ Lulus QC &amp; Bersihkan</button></div>
+          <div class="row" style="align-items:flex-start;flex-wrap:wrap">
+            <video id="resVideo" controls style="width:150px;border-radius:10px;border:1px solid var(--line)"></video>
+            <div style="flex:1;min-width:150px">
+              <label style="margin-top:0">QC Contact Sheet</label>
+              <a id="qcLink" target="_blank"><img id="qcImg" style="width:100%;border-radius:8px;border:1px solid var(--line)"></a>
+            </div>
+          </div>
           <label>Paket Metadata Upload</label>
-          <textarea id="resMeta" style="min-height:110px;font-size:11.5px"></textarea>
+          <textarea id="resMeta" style="min-height:105px;font-size:11.5px"></textarea>
         </div>
-      </div>
+      </section>
     </div>
   </div>
 
-  <!-- COLUMN 3: LIVE 9:16 TEXTBOX POSITION & SIZE EDITOR -->
-  <div class="card" id="boxPosCard">
-    <h2>5. Posisi &amp; Ukuran Textbox <span class="pill" id="posPill">Bawah (Default)</span></h2>
-    <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px">Seret kotak kuning di preview 9:16, pakai preset cepat, atau atur slider.</div>
-    <div class="row" style="margin-bottom:8px">
-      <button class="btn btn-ghost btn-sm" style="flex:1" onclick="setBoxPreset('top')">⬆ Atas</button>
-      <button class="btn btn-ghost btn-sm" style="flex:1" onclick="setBoxPreset('mid')">◼ Tengah</button>
-      <button class="btn btn-yellow btn-sm" style="flex:1" onclick="setBoxPreset('bottom')">⬇ Bawah (Default)</button>
+  <!-- PANE 2 (CENTER): DEDICATED 9:16 MONITOR + TIMELINE -->
+  <div class="nle-center" id="centerStagePane">
+    <div class="stage-toolbar">
+      <div class="snap-group">
+        <button id="btnPosTop" type="button" onclick="setBoxPreset('top')">Atas</button>
+        <button id="btnPosMid" type="button" onclick="setBoxPreset('mid')">Tengah</button>
+        <button id="btnPosBottom" class="active" type="button" onclick="setBoxPreset('bottom')">Bawah</button>
+      </div>
+      <div class="row" style="gap:6px">
+        <span id="totalClipDur" class="pill">0.0s</span>
+        <span class="pill" id="posPill">Bawah (Default)</span>
+      </div>
     </div>
 
-    <div id="stageWrap" style="position:relative;width:240px;height:426.67px;margin:0 auto;background:var(--stage-bg);border:1px solid var(--line);border-radius:12px;overflow:hidden;touch-action:none;user-select:none">
+    <div id="stageWrap" class="stage-viewport">
       <img id="stageBgBlurImg" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.12);display:none;pointer-events:none">
       <img id="stageBgImg" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;pointer-events:none">
-      <div id="stageEmptyHint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#52607a;font-size:11px;text-align:center;padding:16px;pointer-events:none">Preview Video 9:16<br>(Upload / pilih media untuk melihat frame asli)</div>
+      <div id="stageEmptyHint" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#667085;font-size:11px;text-align:center;padding:16px;pointer-events:none">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m10 8 6 4-6 4V8Z"/></svg>
+        <span>Monitor 9:16<br>Pilih media di panel Media</span>
+      </div>
       <div id="dragBox" style="position:absolute;left:50%;top:86.4583%;width:100%;height:27.0833%;transform:translate(-50%,-50%);transform-origin:center center;overflow:hidden;cursor:grab;touch-action:none;user-select:none">
         <div class="tpl-canvas" id="tplCanvas">
           <img class="tpl-bg" id="tplBgImg" src="/files/assets/repostium_textbox.png" alt="" draggable="false">
@@ -439,151 +493,173 @@ HTML_UI = r"""<!DOCTYPE html>
       </div>
     </div>
 
-    <div id="frameScrubWrap" style="display:none;margin-top:8px">
-      <label style="margin-top:0">Cek Frame Background (<span id="scrubVal">0.0</span>s)</label>
+    <div id="frameScrubWrap" style="display:none;width:100%">
+      <label style="margin-top:0"><span>Cek Frame Background</span><span class="val-pill"><span id="scrubVal">0.0</span>s</span></label>
       <input type="range" id="scrubRange" min="0" max="10" step="0.5" value="0" oninput="onScrub()">
     </div>
 
-    <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
-      <div class="row" style="justify-content:space-between;margin-bottom:6px">
-        <span style="font-size:11.5px;font-weight:800;color:var(--yellow);letter-spacing:.04em">CROP, ZOOM &amp; BLUR VIDEO</span>
-        <span class="pill" id="vidEditScopePill">Default</span>
+    <div class="nle-timeline" id="nleTimeline" aria-label="Timeline Track">
+      <div class="tl-row">
+        <span class="tl-lbl">V1</span>
+        <div class="tl-track" id="tlVideoTrack"></div>
       </div>
-      <div class="row" style="margin-bottom:6px">
-        <button class="btn btn-yellow btn-sm" id="btnFitFill" style="flex:1" onclick="setVideoFitMode('fill')">Fill 9:16</button>
-        <button class="btn btn-ghost btn-sm" id="btnFitContain" style="flex:1" onclick="setVideoFitMode('fit')">Fit + Blur (CapCut)</button>
-      </div>
-      <label style="margin-top:4px">Zoom Video (<span id="vidZoomVal">100</span>%)</label>
-      <input id="vidZoomIn" type="range" min="50" max="250" step="2" value="100" oninput="onVideoEditSlider()">
-      <div class="row">
-        <div style="flex:1">
-          <label>Crop X (<span id="vidPanXVal">0</span>%)</label>
-          <input id="vidPanXIn" type="range" min="-50" max="50" step="1" value="0" oninput="onVideoEditSlider()">
-        </div>
-        <div style="flex:1">
-          <label>Crop Y (<span id="vidPanYVal">0</span>%)</label>
-          <input id="vidPanYIn" type="range" min="-50" max="50" step="1" value="0" oninput="onVideoEditSlider()">
-        </div>
-      </div>
-      <label>Background Blur (<span id="vidBlurVal">65</span>%)</label>
-      <input id="vidBlurIn" type="range" min="0" max="100" step="2" value="65" oninput="onVideoEditSlider()">
-      <div class="row" style="margin-top:6px">
-        <button class="btn btn-ghost btn-sm" onclick="resetVideoEdit()">Reset Frame</button>
-        <button class="btn btn-ghost btn-sm" style="flex:1" onclick="applyVideoEditToAll()">Terapkan ke Semua</button>
+      <div class="tl-row">
+        <span class="tl-lbl">T1</span>
+        <div class="tl-track" id="tlTextTrack"></div>
       </div>
     </div>
+  </div>
 
-    <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
-      <label style="margin-top:0">Posisi Vertikal Textbox (<span id="boxYVal">86</span>%)</label>
-      <input id="boxYIn" type="range" min="14" max="87" step="0.5" value="86.5" oninput="onPosSlider()">
-      <div class="row">
-        <div style="flex:1">
-          <label>Kiri/Kanan (<span id="boxXVal">0</span>%)</label>
-          <input id="boxXIn" type="range" min="-25" max="25" step="1" value="0" oninput="onPosSlider()">
-        </div>
-        <div style="flex:1">
-          <label>Ukuran (<span id="boxScaleVal">100</span>%)</label>
-          <input id="boxScaleIn" type="range" min="65" max="105" step="1" value="100" oninput="onPosSlider()">
-        </div>
-      </div>
+  <!-- PANE 3 (RIGHT): INSPECTOR (FRAME & POSISI | BANNER & BRAND) -->
+  <div class="pane-card" id="boxPosCard">
+    <div class="pane-tabs two">
+      <button class="pane-tab active" data-rtab="frame" type="button" onclick="switchRightTab('frame')">Frame &amp; Posisi</button>
+      <button class="pane-tab" data-rtab="banner" type="button" onclick="switchRightTab('banner')">Banner &amp; Brand</button>
     </div>
-
-    <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
-      <div class="row" style="justify-content:space-between;margin-bottom:6px">
-        <span style="font-size:11.5px;font-weight:800;color:var(--yellow);letter-spacing:.04em">GAYA, WARNA &amp; BRANDING BANNER</span>
-        <span class="pill" id="banModePill">Resmi</span>
-      </div>
-      <div class="seg">
-        <button id="banModeOfficial" class="active" type="button" onclick="setBannerMode('official')">Resmi</button>
-        <button id="banModeBuilder" type="button" onclick="setBannerMode('builder')">Custom</button>
-        <button id="banModePng" type="button" onclick="setBannerMode('custom_png')">Upload PNG</button>
-      </div>
-
-      <div id="bannerBuilderWrap" style="display:none">
-        <label style="margin-top:2px">Preset Warna Cepat</label>
-        <div class="swatch-grid">
-          <button class="swatch-btn" type="button" onclick="applyBannerThemePreset('repostium')"><span class="swatch-dot" style="background:#FED815"></span>Kuning</button>
-          <button class="swatch-btn" type="button" onclick="applyBannerThemePreset('breaking')"><span class="swatch-dot" style="background:#DC2626"></span>Breaking</button>
-          <button class="swatch-btn" type="button" onclick="applyBannerThemePreset('blue')"><span class="swatch-dot" style="background:#1D4ED8"></span>Biru</button>
-          <button class="swatch-btn" type="button" onclick="applyBannerThemePreset('dark')"><span class="swatch-dot" style="background:#141821"></span>Gelap</button>
-          <button class="swatch-btn" type="button" onclick="applyBannerThemePreset('white')"><span class="swatch-dot" style="background:#F8FAFC"></span>Putih</button>
-          <button class="swatch-btn" type="button" onclick="applyBannerThemePreset('green')"><span class="swatch-dot" style="background:#047857"></span>Hijau</button>
+    <div class="pane-body">
+      <section class="nle-panel active" id="rpanel-frame">
+        <div class="sec-title"><span>Crop, Zoom &amp; Blur Video</span><span class="pill" id="vidEditScopePill">Default</span></div>
+        <div class="row" style="margin-bottom:8px">
+          <button class="btn btn-yellow btn-sm" id="btnFitFill" style="flex:1" type="button" onclick="setVideoFitMode('fill')">Fill 9:16</button>
+          <button class="btn btn-ghost btn-sm" id="btnFitContain" style="flex:1" type="button" onclick="setVideoFitMode('fit')">Fit + Blur (CapCut)</button>
         </div>
-
-        <label>Bentuk Banner</label>
-        <select id="banShapeIn" onchange="onBannerInput()">
-          <option value="classic">Classic Repostium</option>
-          <option value="rounded">Rounded Modern</option>
-          <option value="breaking">Breaking News TV</option>
-          <option value="minimal">Minimal Glass</option>
-          <option value="pill_ribbon">Pill Ribbon</option>
-        </select>
-
-        <label>Warna Kustom</label>
-        <div class="color-grid">
-          <div class="color-cell"><input type="color" id="banBgIn" value="#FED815" oninput="onBannerInput()"><span>Kotak</span></div>
-          <div class="color-cell"><input type="color" id="banTextIn" value="#0B0D11" oninput="onBannerInput()"><span>Teks</span></div>
-          <div class="color-cell"><input type="color" id="banAccentIn" value="#11141B" oninput="onBannerInput()"><span>Aksen</span></div>
-          <div class="color-cell"><input type="color" id="banTabBgIn" value="#0E1117" oninput="onBannerInput()"><span>Tab</span></div>
-          <div class="color-cell"><input type="color" id="banTabTextIn" value="#FFFFFF" oninput="onBannerInput()"><span>Label</span></div>
-        </div>
-
+        <label><span>Zoom Video</span><span class="val-pill"><span id="vidZoomVal">100</span>%</span></label>
+        <input id="vidZoomIn" type="range" min="50" max="250" step="2" value="100" oninput="onVideoEditSlider()">
         <div class="row">
           <div style="flex:1">
-            <label>Sudut (<span id="banRadVal">24</span>px)</label>
-            <input type="range" id="banRadIn" min="0" max="48" step="2" value="24" oninput="onBannerInput()">
+            <label><span>Crop X</span><span class="val-pill"><span id="vidPanXVal">0</span>%</span></label>
+            <input id="vidPanXIn" type="range" min="-50" max="50" step="1" value="0" oninput="onVideoEditSlider()">
           </div>
           <div style="flex:1">
-            <label>Opacity (<span id="banOpVal">100</span>%)</label>
-            <input type="range" id="banOpIn" min="35" max="100" step="5" value="100" oninput="onBannerInput()">
+            <label><span>Crop Y</span><span class="val-pill"><span id="vidPanYVal">0</span>%</span></label>
+            <input id="vidPanYIn" type="range" min="-50" max="50" step="1" value="0" oninput="onVideoEditSlider()">
           </div>
         </div>
-      </div>
-
-      <div id="bannerPngWrap" style="display:none">
-        <label style="margin-top:2px">Template PNG / Desain Sendiri</label>
-        <input type="file" id="banTplFileIn" accept="image/*" style="display:none" onchange="uploadBannerAsset(this.files,'template')">
-        <div class="row">
-          <button class="btn btn-yellow btn-sm" style="flex:1" type="button" onclick="document.getElementById('banTplFileIn').click()">Pilih PNG / Gambar</button>
-          <button class="btn btn-red btn-sm" type="button" onclick="clearBannerTemplate()">✕</button>
+        <label><span>Background Blur</span><span class="val-pill"><span id="vidBlurVal">65</span>%</span></label>
+        <input id="vidBlurIn" type="range" min="0" max="100" step="2" value="65" oninput="onVideoEditSlider()">
+        <div class="row" style="margin-top:8px">
+          <button class="btn btn-ghost btn-sm" type="button" onclick="resetVideoEdit()">Reset Frame</button>
+          <button class="btn btn-ghost btn-sm" style="flex:1" type="button" onclick="applyVideoEditToAll()">Terapkan ke Semua</button>
         </div>
-        <div id="banTplName" style="font-size:11px;color:var(--muted);margin-top:5px">Disarankan PNG transparan 1080×1920 atau strip 1080×520.</div>
-      </div>
 
-      <div id="bannerBrandWrap" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">
-        <div class="row" style="justify-content:space-between">
-          <label class="chk-row"><input type="checkbox" id="banShowSrcIn" checked onchange="onBannerInput()"> Tab Sumber</label>
-          <label class="chk-row"><input type="checkbox" id="banShowBrandIn" checked onchange="onBannerInput()"> Footer Brand</label>
+        <div class="sec-gap">
+          <div class="sec-title"><span>Posisi &amp; Ukuran Textbox</span><span style="font-weight:500;text-transform:none">Atau seret</span></div>
+          <label style="margin-top:0"><span>Posisi Vertikal</span><span class="val-pill"><span id="boxYVal">86</span>%</span></label>
+          <input id="boxYIn" type="range" min="14" max="87" step="0.5" value="86.5" oninput="onPosSlider()">
+          <div class="row">
+            <div style="flex:1">
+              <label><span>Kiri / Kanan</span><span class="val-pill"><span id="boxXVal">0</span>%</span></label>
+              <input id="boxXIn" type="range" min="-25" max="25" step="1" value="0" oninput="onPosSlider()">
+            </div>
+            <div style="flex:1">
+              <label><span>Ukuran</span><span class="val-pill"><span id="boxScaleVal">100</span>%</span></label>
+              <input id="boxScaleIn" type="range" min="65" max="105" step="1" value="100" oninput="onPosSlider()">
+            </div>
+          </div>
         </div>
-        <label>Nama / Handle Branding</label>
-        <input id="banBrandTextIn" value="@repostium.id" placeholder="@media_kamu atau kosongkan" oninput="onBannerInput()">
-        <label>Logo Kecil di Banner (Opsional)</label>
-        <input type="file" id="banLogoFileIn" accept="image/*" style="display:none" onchange="uploadBannerAsset(this.files,'logo')">
-        <div class="row">
-          <button class="btn btn-ghost btn-sm" type="button" onclick="useAppLogoInBanner()">Logo App</button>
-          <button class="btn btn-ghost btn-sm" style="flex:1" type="button" onclick="document.getElementById('banLogoFileIn').click()">Upload Logo</button>
-          <button class="btn btn-red btn-sm" type="button" onclick="clearBannerLogo()">✕</button>
-        </div>
-        <div id="banLogoName" style="font-size:11px;color:var(--muted);margin-top:4px">Tanpa logo tambahan.</div>
+      </section>
 
-        <label style="display:flex;justify-content:space-between">
-          <span>Geser Posisi Teks Vertikal</span>
-          <span><span id="banTextYOffVal">0</span>px</span>
-        </label>
-        <input type="range" id="banTextYOffIn" min="-60" max="60" step="2" value="0" oninput="onBannerInput()">
-
-        <label>Preset Brand Tersimpan</label>
-        <div class="row">
-          <select id="banPresetSel" style="flex:1" onchange="applySavedBannerPreset(this.value)"><option value="">-- Pilih Preset --</option></select>
-          <button class="btn btn-ghost btn-sm" type="button" onclick="saveBannerPreset()">Simpan</button>
-          <button class="btn btn-red btn-sm" type="button" onclick="deleteBannerPreset()">✕</button>
+      <section class="nle-panel" id="rpanel-banner">
+        <div class="sec-title"><span>Gaya, Warna &amp; Branding</span><span class="pill" id="banModePill">Resmi</span></div>
+        <div class="seg">
+          <button id="banModeOfficial" class="active" type="button" onclick="setBannerMode('official')">Resmi</button>
+          <button id="banModeBuilder" type="button" onclick="setBannerMode('builder')">Custom</button>
+          <button id="banModePng" type="button" onclick="setBannerMode('custom_png')">Upload PNG</button>
         </div>
-      </div>
+
+        <div id="bannerBuilderWrap" style="display:none">
+          <label style="margin-top:2px">Preset Warna Cepat</label>
+          <div class="swatch-grid">
+            <button class="swatch-btn" type="button" onclick="applyBannerThemePreset('repostium')"><span class="swatch-dot" style="background:#FED815"></span>Kuning</button>
+            <button class="swatch-btn" type="button" onclick="applyBannerThemePreset('breaking')"><span class="swatch-dot" style="background:#DC2626"></span>Breaking</button>
+            <button class="swatch-btn" type="button" onclick="applyBannerThemePreset('blue')"><span class="swatch-dot" style="background:#1D4ED8"></span>Biru</button>
+            <button class="swatch-btn" type="button" onclick="applyBannerThemePreset('dark')"><span class="swatch-dot" style="background:#141821"></span>Gelap</button>
+            <button class="swatch-btn" type="button" onclick="applyBannerThemePreset('white')"><span class="swatch-dot" style="background:#F8FAFC"></span>Putih</button>
+            <button class="swatch-btn" type="button" onclick="applyBannerThemePreset('green')"><span class="swatch-dot" style="background:#047857"></span>Hijau</button>
+          </div>
+
+          <label>Bentuk Banner</label>
+          <select id="banShapeIn" onchange="onBannerInput()">
+            <option value="classic">Classic Repostium</option>
+            <option value="rounded">Rounded Modern</option>
+            <option value="breaking">Breaking News TV</option>
+            <option value="minimal">Minimal Glass</option>
+            <option value="pill_ribbon">Pill Ribbon</option>
+          </select>
+
+          <label>Warna Kustom</label>
+          <div class="color-grid">
+            <div class="color-cell"><input type="color" id="banBgIn" value="#FED815" oninput="onBannerInput()"><span>Kotak</span></div>
+            <div class="color-cell"><input type="color" id="banTextIn" value="#0B0D11" oninput="onBannerInput()"><span>Teks</span></div>
+            <div class="color-cell"><input type="color" id="banAccentIn" value="#11141B" oninput="onBannerInput()"><span>Aksen</span></div>
+            <div class="color-cell"><input type="color" id="banTabBgIn" value="#0E1117" oninput="onBannerInput()"><span>Tab</span></div>
+            <div class="color-cell"><input type="color" id="banTabTextIn" value="#FFFFFF" oninput="onBannerInput()"><span>Label</span></div>
+          </div>
+
+          <div class="row">
+            <div style="flex:1">
+              <label><span>Sudut</span><span class="val-pill"><span id="banRadVal">24</span>px</span></label>
+              <input type="range" id="banRadIn" min="0" max="48" step="2" value="24" oninput="onBannerInput()">
+            </div>
+            <div style="flex:1">
+              <label><span>Opacity</span><span class="val-pill"><span id="banOpVal">100</span>%</span></label>
+              <input type="range" id="banOpIn" min="35" max="100" step="5" value="100" oninput="onBannerInput()">
+            </div>
+          </div>
+        </div>
+
+        <div id="bannerPngWrap" style="display:none">
+          <label style="margin-top:2px">Template PNG / Desain Sendiri</label>
+          <input type="file" id="banTplFileIn" accept="image/*" style="display:none" onchange="uploadBannerAsset(this.files,'template')">
+          <div class="row">
+            <button class="btn btn-yellow btn-sm" style="flex:1" type="button" onclick="document.getElementById('banTplFileIn').click()">Pilih PNG / Gambar</button>
+            <button class="btn btn-red btn-sm" type="button" onclick="clearBannerTemplate()">✕</button>
+          </div>
+          <div id="banTplName" style="font-size:11px;color:var(--muted);margin-top:5px">Disarankan PNG transparan 1080×1920 atau strip 1080×520.</div>
+        </div>
+
+        <div id="bannerBrandWrap" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">
+          <div class="row" style="justify-content:space-between">
+            <label class="chk-row"><input type="checkbox" id="banShowSrcIn" checked onchange="onBannerInput()"> Tab Sumber</label>
+            <label class="chk-row"><input type="checkbox" id="banShowBrandIn" checked onchange="onBannerInput()"> Footer Brand</label>
+          </div>
+          <label>Nama / Handle Branding</label>
+          <input id="banBrandTextIn" value="@repostium.id" placeholder="@media_kamu atau kosongkan" oninput="onBannerInput()">
+          <label>Logo Kecil di Banner (Opsional)</label>
+          <input type="file" id="banLogoFileIn" accept="image/*" style="display:none" onchange="uploadBannerAsset(this.files,'logo')">
+          <div class="row">
+            <button class="btn btn-ghost btn-sm" type="button" onclick="useAppLogoInBanner()">Logo App</button>
+            <button class="btn btn-ghost btn-sm" style="flex:1" type="button" onclick="document.getElementById('banLogoFileIn').click()">Upload Logo</button>
+            <button class="btn btn-red btn-sm" type="button" onclick="clearBannerLogo()">✕</button>
+          </div>
+          <div id="banLogoName" style="font-size:11px;color:var(--muted);margin-top:4px">Tanpa logo tambahan.</div>
+
+          <label><span>Geser Teks Vertikal</span><span class="val-pill"><span id="banTextYOffVal">0</span>px</span></label>
+          <input type="range" id="banTextYOffIn" min="-60" max="60" step="2" value="0" oninput="onBannerInput()">
+
+          <label>Preset Brand Tersimpan</label>
+          <div class="row">
+            <select id="banPresetSel" style="flex:1" onchange="applySavedBannerPreset(this.value)"><option value="">-- Pilih Preset --</option></select>
+            <button class="btn btn-ghost btn-sm" type="button" onclick="saveBannerPreset()">Simpan</button>
+            <button class="btn btn-red btn-sm" type="button" onclick="deleteBannerPreset()">✕</button>
+          </div>
+        </div>
+      </section>
     </div>
   </div>
 </div>
 
 <script>
+function switchLeftTab(tab) {
+  document.querySelectorAll('[data-ltab]').forEach(b => b.classList.toggle('active', b.dataset.ltab === tab));
+  document.querySelectorAll('[id^="lpanel-"]').forEach(p => p.classList.toggle('active', p.id === 'lpanel-' + tab));
+}
+
+function switchRightTab(tab) {
+  document.querySelectorAll('[data-rtab]').forEach(b => b.classList.toggle('active', b.dataset.rtab === tab));
+  document.querySelectorAll('[id^="rpanel-"]').forEach(p => p.classList.toggle('active', p.id === 'rpanel-' + tab));
+}
+
 let bahan = [];
 let activeMedia = null;
 let clips = [];
@@ -607,9 +683,9 @@ function renderCardsEditor() {
   const wrap = document.getElementById('cardsEditor');
   document.getElementById('cardCountPill').textContent = `${cards.length} kartu`;
   wrap.innerHTML = cards.map((c, i) => `
-    <div class="card-row ${i === selectedCardIdx ? 'selected' : ''}" onclick="selectedCardIdx=${i};updateLivePreview()">
+    <div class="card-row ${i === selectedCardIdx ? 'selected' : ''}" onclick="selectedCardIdx=${i};updateLivePreview();if(typeof renderNleTimeline==='function')renderNleTimeline()">
       <div class="row" style="justify-content:space-between;margin-bottom:5px">
-        <b>${i === 0 ? 'Kartu #1 (Judul Utama)' : 'Kartu #' + (i+1) + ' (Keterangan)'}</b>
+        <b style="font-size:12px">${i === 0 ? 'Kartu #1 · Judul' : 'Kartu #' + (i+1)}</b>
         <div class="row">
           <span style="font-size:11px;color:var(--muted)">Durasi(s):</span>
           <input type="number" step="0.5" value="${c.dur}" style="width:60px;padding:3px 6px;font-size:12px" oninput="cards[${i}].dur=parseFloat(this.value)||5;if(clipsAuto)autoFillClips(lastAutoMode);else renderClipsList()">
@@ -621,6 +697,7 @@ function renderCardsEditor() {
   `).join('');
   updateLivePreview();
   if (typeof renderClipsList === 'function') renderClipsList();
+  if (typeof renderNleTimeline === 'function') renderNleTimeline();
   if (typeof saveDraft === 'function') saveDraft();
 }
 
@@ -1342,7 +1419,7 @@ function renderBahanList() {
     <div class="media-item ${(activeMedia && activeMedia.name === b.name) || (b.type === 'audio' && bgmCustomSrc === b.src) ? 'active' : ''}" onclick="selectMedia(${i})">
       <button class="corner-del" type="button" title="Hapus file ini dari bahan/" onclick="event.stopPropagation();removeBahan(${i})">✕</button>
       <div class="row" style="flex:1;overflow:hidden">
-        ${b.type === 'audio' ? '<div style="width:36px;height:48px;border-radius:6px;flex-shrink:0;background:var(--ghost-bg);display:flex;align-items:center;justify-content:center;font-size:18px">🎵</div>' : `<img src="/api/frame?file=${encodeURIComponent(b.name)}&t=0.5" style="width:36px;height:48px;object-fit:cover;border-radius:6px;flex-shrink:0;background:var(--stage-bg)">`}
+        ${b.type === 'audio' ? '<div style="width:36px;height:48px;border-radius:6px;flex-shrink:0;background:var(--ghost-bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--yellow)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>' : `<img src="/api/frame?file=${encodeURIComponent(b.name)}&t=0.5" style="width:36px;height:48px;object-fit:cover;border-radius:6px;flex-shrink:0;background:var(--stage-bg)">`}
         <div style="overflow:hidden">
           <div style="font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${b.name}</div>
           <div style="font-size:11px;color:var(--muted)">${b.type.toUpperCase()} • ${b.dur}s • ${b.size_mb} MB</div>
@@ -1455,10 +1532,15 @@ function applyBoxPosition() {
   document.getElementById('boxScaleVal').textContent = Math.round(boxScale * 100);
 
   let label = `Y=${Math.round(boxY * 100)}%`;
-  if (Math.abs(boxY - 0.864583) < 0.015 && Math.abs(boxX) < 0.015 && Math.abs(boxScale - 1.0) < 0.02) label = 'Bawah (Default)';
-  else if (Math.abs(boxY - 0.19) < 0.02 && Math.abs(boxX) < 0.015) label = 'Atas';
-  else if (Math.abs(boxY - 0.50) < 0.02 && Math.abs(boxX) < 0.015) label = 'Tengah';
+  let activeKey = '';
+  if (Math.abs(boxY - 0.864583) < 0.015 && Math.abs(boxX) < 0.015 && Math.abs(boxScale - 1.0) < 0.02) { label = 'Bawah (Default)'; activeKey = 'bottom'; }
+  else if (Math.abs(boxY - 0.19) < 0.02 && Math.abs(boxX) < 0.015) { label = 'Atas'; activeKey = 'top'; }
+  else if (Math.abs(boxY - 0.50) < 0.02 && Math.abs(boxX) < 0.015) { label = 'Tengah'; activeKey = 'mid'; }
   document.getElementById('posPill').textContent = label;
+  ['top', 'mid', 'bottom'].forEach(k => {
+    const b = document.getElementById('btnPos' + k.charAt(0).toUpperCase() + k.slice(1));
+    if (b) b.classList.toggle('active', k === activeKey);
+  });
   if (typeof saveDraft === 'function') saveDraft();
 }
 
@@ -1619,6 +1701,25 @@ function removeClip(idx) {
   applyStageVideoTransform();
 }
 
+function renderNleTimeline() {
+  const vt = document.getElementById('tlVideoTrack');
+  const tt = document.getElementById('tlTextTrack');
+  if (vt) {
+    if (!clips.length) {
+      vt.innerHTML = '<div style="font-size:10px;color:var(--muted);padding:0 8px;display:flex;align-items:center">Belum ada klip di timeline</div>';
+    } else {
+      vt.innerHTML = clips.map((c, i) => `<div class="tl-seg ${selectedClipIdx === i ? 'active' : ''}" style="flex:${Math.max(1, Number(c.dur) || 1)}" onclick="selectClip(${i})" title="${String(c.src || '').replace('bahan/', '').replace(/"/g, '&quot;')}">${i + 1}</div>`).join('');
+    }
+  }
+  if (tt) {
+    if (!cards.length) {
+      tt.innerHTML = '';
+    } else {
+      tt.innerHTML = cards.map((c, i) => `<div class="tl-seg card-seg ${selectedCardIdx === i ? 'active' : ''}" style="flex:${Math.max(1, Number(c.dur) || 5)}" onclick="selectedCardIdx=${i};renderCardsEditor()" title="Kartu #${i + 1}">#${i + 1}</div>`).join('');
+    }
+  }
+}
+
 function renderClipsList() {
   const el = document.getElementById('clipsList');
   const total = Math.max(0, clips.reduce((s, c) => s + c.dur, 0) - 0.3 * Math.max(0, clips.length - 1));
@@ -1627,13 +1728,14 @@ function renderClipsList() {
   const pill = document.getElementById('totalClipDur');
   pill.textContent = origMode ? `${clips.length} klip • ${total.toFixed(1)}s (Asli)` : `${clips.length} klip • ${total.toFixed(1)}s / ${target.toFixed(0)}s`;
   pill.style.color = (!origMode && (total > 59.8 || (clips.length && total < target * 0.75))) ? 'var(--red)' : 'var(--green)';
+  renderNleTimeline();
   if (!clips.length) {
     el.innerHTML = origMode
-      ? `<div class="pill">Belum ada klip. Klik <b>▶ Pakai Utuh</b> untuk ikuti durasi klip aslinya.</div>`
-      : `<div class="pill">Belum ada klip. Klik <b>⚡ Highlight ~60s</b> (target saat ini: ${target.toFixed(1)}s).</div>`;
+      ? `<div class="pill">Belum ada klip. Klik <b>Pakai Utuh</b> untuk ikuti durasi klip aslinya.</div>`
+      : `<div class="pill">Belum ada klip. Klik <b>Sorotan ~60s</b> (target saat ini: ${target.toFixed(1)}s).</div>`;
     return;
   }
-  const warn = (!origMode && total < target * 0.75) ? `<div class="meta-box meta-warn" style="margin-bottom:8px">⚠ Total klip (${total.toFixed(1)}s) lebih pendek dari target (${target.toFixed(0)}s). Klik <b>⚡ Highlight ~60s</b> atau tambah klip lagi agar penuh ~1 menit!</div>` : '';
+  const warn = (!origMode && total < target * 0.75) ? `<div class="meta-box meta-warn" style="margin-bottom:8px">Total klip (${total.toFixed(1)}s) lebih pendek dari target (${target.toFixed(0)}s). Klik <b>Sorotan ~60s</b> atau tambah klip lagi agar penuh ~1 menit.</div>` : '';
   el.innerHTML = warn + clips.map((c, i) => {
     const modeTag = ((c.fit_mode || c.fitMode) === 'fit') ? 'Fit+Blur' : 'Fill';
     const zoomTag = Math.round((c.video_zoom || 1) * 100) + '%';
@@ -1657,7 +1759,7 @@ function onBgmChange() {
     wrap.style.display = 'block';
     const nameEl = document.getElementById('bgmCustomName');
     if (bgmCustomSrc && bgmCustomUrl) {
-      nameEl.textContent = `🎵 Aktif: ${bgmCustomName || bgmCustomSrc}`;
+      nameEl.textContent = `Aktif: ${bgmCustomName || bgmCustomSrc}`;
       nameEl.style.color = 'var(--text)';
       aud.src = bgmCustomUrl;
       aud.volume = vol;
@@ -1687,7 +1789,7 @@ async function uploadCustomBgm(files) {
   if (!files || !files.length) return;
   const f = files[0];
   const nameEl = document.getElementById('bgmCustomName');
-  nameEl.textContent = `⏳ Mengunggah ${f.name}...`;
+  nameEl.textContent = `Mengunggah ${f.name}...`;
   const fd = new FormData();
   fd.append('file', f);
   const res = await fetch('/api/upload-bgm', { method: 'POST', body: fd });
@@ -1753,7 +1855,7 @@ async function startRender(autoCleanup) {
   const origMode = isOriginalDurationMode();
   const targetDur = getTargetVideoDur();
   if (!origMode && totalClip < targetDur * 0.70) {
-    if (!confirm(`Total klip saat ini baru ${totalClip.toFixed(1)}s (target ${targetDur.toFixed(0)}s). Klik Cancel lalu tekan '⚡ Highlight ~60s' jika ingin penuh ~1 menit, atau OK untuk tetap render ${totalClip.toFixed(1)}s.`)) return;
+    if (!confirm(`Total klip saat ini baru ${totalClip.toFixed(1)}s (target ${targetDur.toFixed(0)}s). Klik Cancel lalu tekan 'Highlight ~60s' jika ingin penuh ~1 menit, atau OK untuk tetap render ${totalClip.toFixed(1)}s.`)) return;
   }
 
   const slug = document.getElementById('slugIn').value.trim() || 'berita_repostium';
@@ -1800,8 +1902,9 @@ async function startRender(autoCleanup) {
       pinned_comment: document.getElementById('pinIn').value.trim(),
     },
   };
-  const rBtns = [document.getElementById('renderBtn'), document.getElementById('renderCleanBtn')].filter(Boolean);
+  const rBtns = [document.getElementById('renderBtn'), document.getElementById('renderCleanBtn'), document.getElementById('topExportBtn')].filter(Boolean);
   rBtns.forEach(b => b.disabled = true);
+  switchLeftTab('export');
   document.getElementById('resultCard').style.display = 'none';
   await fetch('/api/render', {
     method: 'POST', headers: {'Content-Type':'application/json'},
@@ -1814,18 +1917,18 @@ async function pollStatus() {
   const res = await fetch('/api/status');
   const st = await res.json();
   const lb = document.getElementById('logBox');
-  const rBtns = [document.getElementById('renderBtn'), document.getElementById('renderCleanBtn')].filter(Boolean);
+  const rBtns = [document.getElementById('renderBtn'), document.getElementById('renderCleanBtn'), document.getElementById('topExportBtn')].filter(Boolean);
   if (st.logs && st.logs.length) {
     lb.textContent = st.logs.join('\n') + (st.error ? `\nERROR: ${st.error}` : '');
     lb.scrollTop = lb.scrollHeight;
   }
   if (st.running) {
     rBtns.forEach(b => b.disabled = true);
-    document.getElementById('renderBtn').textContent = '⏳ Sedang merender di server (aman refresh)...';
+    document.getElementById('renderBtn').textContent = 'Sedang merender di server...';
     setTimeout(pollStatus, 1000);
   } else {
     rBtns.forEach(b => b.disabled = false);
-    document.getElementById('renderBtn').textContent = '🎬 Render ke hasil/ & Tahan tmp/ untuk QC';
+    document.getElementById('renderBtn').innerHTML = '<svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>Ekspor ke hasil/ (Tahan QC)';
     if (st.status === 'done' && st.video_url) {
       document.getElementById('resultCard').style.display = 'block';
       const curSrc = document.getElementById('resVideo').getAttribute('data-url') || '';
@@ -1922,8 +2025,12 @@ function applyTheme(theme) {
   else document.documentElement.removeAttribute('data-theme');
   const icon = document.getElementById('themeIcon');
   const label = document.getElementById('themeLabel');
-  if (icon) icon.textContent = t === 'light' ? '🌙' : '☀️';
-  if (label) label.textContent = t === 'light' ? 'Mode Gelap' : 'Mode Terang';
+  if (icon) {
+    icon.innerHTML = t === 'light'
+      ? '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>'
+      : '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>';
+  }
+  if (label) label.textContent = t === 'light' ? 'Gelap' : 'Terang';
   try { localStorage.setItem('repostium_web_theme', t); } catch (e) {}
 }
 
