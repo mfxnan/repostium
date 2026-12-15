@@ -10,6 +10,13 @@
     --panel:#111318;
     --surface:#171a22;
     --surface2:#1e222d;
+    --topbar-bg:rgba(8,9,12,0.92);
+    --monitor-bg:#050608;
+    --stage-bg:#0b0c10;
+    --dock-bg:rgba(13,15,20,0.96);
+    --log-bg:#07080b;
+    --log-text:#9aa6bc;
+    --modal-bg:rgba(8,9,12,0.97);
     --line:rgba(255,255,255,0.08);
     --line-strong:rgba(255,255,255,0.15);
     --accent:#f4ce14;
@@ -18,6 +25,26 @@
     --green:#4ade80;
     --red:#f87171;
   }
+  [data-theme="light"]{
+    --bg:#f4f6f9;
+    --panel:#ffffff;
+    --surface:#eceff4;
+    --surface2:#dfe4ec;
+    --topbar-bg:rgba(255,255,255,0.94);
+    --monitor-bg:#e8ecf2;
+    --stage-bg:#14171f;
+    --dock-bg:rgba(255,255,255,0.96);
+    --log-bg:#f0f3f8;
+    --log-text:#334155;
+    --modal-bg:rgba(244,246,249,0.98);
+    --line:rgba(15,23,42,0.10);
+    --line-strong:rgba(15,23,42,0.18);
+    --accent:#f4ce14;
+    --text:#0f172a;
+    --muted:#5b6476;
+    --green:#16a34a;
+    --red:#dc2626;
+  }
   @font-face{font-family:"RepostiumTitle";src:url("fonts/PlusJakartaSans-ExtraBold.ttf") format("truetype");font-weight:800;font-style:normal}
   @font-face{font-family:"RepostiumLabel";src:url("fonts/NotoSans-Bold.ttf") format("truetype");font-weight:700;font-style:normal}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -25,16 +52,16 @@
   body{display:flex;flex-direction:column;min-height:100vh;padding-bottom:72px}
 
   /* Top App Bar (CapCut-style minimal header) */
-  .topbar{position:sticky;top:0;z-index:30;height:48px;padding:0 14px;background:rgba(8,9,12,0.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .topbar{position:sticky;top:0;z-index:30;height:48px;padding:0 14px;background:var(--topbar-bg);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}
   .brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;letter-spacing:-0.01em}
-  .brand-mark{width:22px;height:22px;border-radius:6px;background:var(--accent);color:#090a0d;font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center}
+  .brand-logo{width:24px;height:24px;border-radius:999px;object-fit:cover;display:block;flex-shrink:0}
   .gpu-tag{font-size:10.5px;color:var(--muted);background:var(--surface);border:1px solid var(--line);padding:2px 8px;border-radius:999px;font-weight:500}
-  .export-cta{border:0;background:var(--accent);color:#090a0d;font-weight:700;font-size:12px;padding:6px 14px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
-  .export-cta:active{opacity:.85}
+  .theme-btn{border:1px solid var(--line-strong);background:var(--surface);color:var(--text);font-weight:600;font-size:11.5px;padding:6px 11px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+  .theme-btn:active{opacity:.85}
 
   /* Monitor / 9:16 Stage */
-  .monitor-zone{background:#050608;padding:10px 14px 10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;align-items:center}
-  .stage-shell{position:relative;width:198px;height:352px;background:#0b0c10;border:1px solid var(--line-strong);border-radius:10px;overflow:hidden;touch-action:none;user-select:none;box-shadow:0 12px 32px rgba(0,0,0,0.55)}
+  .monitor-zone{background:var(--monitor-bg);padding:10px 14px 10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;align-items:center}
+  .stage-shell{position:relative;width:198px;height:352px;background:var(--stage-bg);border:1px solid var(--line-strong);border-radius:10px;overflow:hidden;touch-action:none;user-select:none;box-shadow:0 12px 32px rgba(0,0,0,0.45)}
   #stageBgImg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;pointer-events:none}
   #stageEmptyHint{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#5b6476;font-size:11px;text-align:center;padding:16px;pointer-events:none}
   #dragBox{position:absolute;left:50%;top:86.4583%;width:100%;height:27.0833%;transform:translate(-50%,-50%);transform-origin:center center;overflow:hidden;cursor:grab;touch-action:none;user-select:none}
@@ -108,20 +135,22 @@
   .meta-box{padding:8px 10px;border-radius:9px;font-size:11.5px;margin-top:8px;line-height:1.4}
   .meta-ok{background:rgba(74,222,128,0.08);border:1px solid rgba(74,222,128,0.22);color:#86efac}
   .meta-warn{background:rgba(248,113,113,0.1);border:1px solid rgba(248,113,113,0.25);color:#fca5a5}
+  [data-theme="light"] .meta-ok{background:rgba(22,163,74,0.1);border-color:rgba(22,163,74,0.3);color:#15803d}
+  [data-theme="light"] .meta-warn{background:rgba(220,38,38,0.08);border-color:rgba(220,38,38,0.28);color:#b91c1c}
 
   .progress-wrap{height:5px;background:var(--bg);border-radius:999px;overflow:hidden;margin:10px 0 8px}
   .progress-bar{height:100%;width:0%;background:var(--accent);transition:width .2s}
-  .log-box{background:#07080b;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-family:ui-monospace,monospace;font-size:10.5px;line-height:1.45;max-height:130px;overflow:auto;white-space:pre-wrap;color:#9aa6bc;margin-top:8px}
+  .log-box{background:var(--log-bg);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-family:ui-monospace,monospace;font-size:10.5px;line-height:1.45;max-height:130px;overflow:auto;white-space:pre-wrap;color:var(--log-text);margin-top:8px}
 
   /* Bottom Navigation Bar (CapCut Editor Dock) */
-  .bottom-dock{position:fixed;left:0;right:0;bottom:0;z-index:40;height:60px;background:rgba(13,15,20,0.96);backdrop-filter:blur(14px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom)}
+  .bottom-dock{position:fixed;left:0;right:0;bottom:0;z-index:40;height:60px;background:var(--dock-bg);backdrop-filter:blur(14px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom)}
   .dock-btn{border:0;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10.5px;font-weight:600;cursor:pointer;position:relative}
   .dock-btn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .dock-btn.active{color:var(--accent)}
   .dock-btn.active::after{content:"";position:absolute;top:0;width:20px;height:2px;border-radius:99px;background:var(--accent)}
 
   /* In-App Media Modal */
-  .media-modal{position:fixed;inset:0;background:#08090cf7;z-index:99;display:none;flex-direction:column;padding:14px}
+  .media-modal{position:fixed;inset:0;background:var(--modal-bg);z-index:99;display:none;flex-direction:column;padding:14px}
   .media-modal.open{display:flex}
   .media-grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;align-content:start}
   .m-tile{position:relative;aspect-ratio:9/12;background:var(--panel);border:1.5px solid var(--line);border-radius:9px;overflow:hidden;cursor:pointer}
@@ -140,13 +169,13 @@
 
 <header class="topbar">
   <div class="brand">
-    <div class="brand-mark">R</div>
+    <img class="brand-logo" src="logo.png" alt="Repostium">
     <span>Repostium</span>
     <span class="gpu-tag">GPU</span>
   </div>
-  <button class="export-cta" onclick="switchTab('export')">
-    <span>Export</span>
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+  <button class="theme-btn" id="themeToggleBtn" type="button" onclick="toggleTheme()">
+    <span id="themeIcon">☀️</span>
+    <span id="themeLabel">Mode Terang</span>
   </button>
 </header>
 
@@ -236,15 +265,16 @@
 
     <div class="panel">
       <label>Target Durasi Output</label>
-      <select id="targetDurIn" onchange="if(clipsAuto)autoFillClips(lastAutoMode);else renderClipsList()">
+      <select id="targetDurIn" onchange="onTargetDurChange()">
         <option value="59.5" selected>~1 Menit (59.5s — Standar)</option>
         <option value="45">45 Detik</option>
         <option value="30">30 Detik</option>
         <option value="cards">Ikuti Total Kartu Teks</option>
+        <option value="orig">Ikuti durasi klip video aslinya</option>
       </select>
       <div class="row" style="margin-top:8px">
         <button class="btn btn-soft btn-sm" style="flex:1" onclick="autoFillClips('highlights')">Highlight ~60s</button>
-        <button class="btn btn-soft btn-sm" style="flex:1" onclick="autoFillClips('full')">Pakai Utuh (≤1m)</button>
+        <button class="btn btn-soft btn-sm" style="flex:1" onclick="autoFillClips('full')">Pakai Utuh</button>
       </div>
       <div id="clipsList" style="margin-top:8px"></div>
     </div>
@@ -264,6 +294,10 @@
           <span style="font-size:11px;color:var(--muted)">▾</span>
         </summary>
         <div style="margin-top:8px">
+          <div class="row" style="margin-bottom:7px">
+            <button class="btn btn-soft btn-sm" type="button" onclick="pasteRawScript()">📋 Tempel Clipboard</button>
+            <button class="btn btn-danger btn-sm" type="button" onclick="clearRawScript()">Bersihkan</button>
+          </div>
           <textarea id="rawScriptIn" placeholder="Tempel teks 00–05 DETIK ... 55–60 DETIK di sini"></textarea>
           <div class="row" style="margin-top:7px">
             <button class="btn btn-primary btn-sm" style="flex:1" onclick="parseRawScript()">Parse Naskah</button>
@@ -272,15 +306,10 @@
         </div>
       </details>
 
-      <div class="row" style="margin-top:8px">
-        <div style="flex:1">
-          <label>Label Sumber (Tab Gelap)</label>
-          <input id="sourceIn" value="sc/" oninput="updateLivePreview()">
-        </div>
-        <div style="flex:1">
-          <label>Slug File</label>
-          <input id="slugIn" value="berita_repostium">
-        </div>
+      <div style="margin-top:8px">
+        <label>Label Sumber (Tab Gelap)</label>
+        <input id="sourceIn" value="sc/" oninput="updateLivePreview()">
+        <input type="hidden" id="slugIn" value="berita_repostium">
       </div>
     </div>
 
@@ -888,8 +917,28 @@ function onPosSlider() {
   window.addEventListener('mouseup', onEnd);
 })();
 
+function isOriginalDurationMode() {
+  return document.getElementById('targetDurIn').value === 'orig';
+}
+
+function onTargetDurChange() {
+  if (isOriginalDurationMode()) {
+    if (bahan.length) autoFillClips('full');
+    else renderClipsList();
+  } else {
+    if (clipsAuto) autoFillClips(lastAutoMode);
+    else renderClipsList();
+  }
+  saveDraft();
+}
+
 function getTargetVideoDur() {
   const mode = document.getElementById('targetDurIn').value;
+  if (mode === 'orig') {
+    if (clips.length) return clips.reduce((s, c) => s + (parseFloat(c.dur) || 0), 0);
+    if (bahan.length) return bahan.reduce((s, v) => s + (v.type === 'image' ? 5 : (parseFloat(v.dur) || 5)), 0);
+    return 0;
+  }
   if (mode === 'cards') {
     const sum = cards.reduce((s, c) => s + (parseFloat(c.dur) || 5), 0);
     return Math.min(59.5, Math.max(10.0, sum || 59.5));
@@ -899,15 +948,19 @@ function getTargetVideoDur() {
 
 function autoFillClips(mode = 'highlights') {
   if (!bahan.length) return alert('Pilih minimal 1 video/foto dari HP dulu.');
+  const origMode = isOriginalDurationMode();
   const target = getTargetVideoDur();
   clipsAuto = true;
-  lastAutoMode = mode;
+  lastAutoMode = origMode ? 'full' : mode;
   clips = [];
   selectedClipIdx = -1;
   if (bahan.length === 1) {
     const v = bahan[0];
     const vfx = cloneVfx(v);
-    if (v.type !== 'image' && mode === 'highlights' && v.dur > target + 3.0) {
+    if (origMode) {
+      const span = v.type === 'image' ? Math.max(5.0, cards.reduce((s, c) => s + (parseFloat(c.dur) || 5), 0) || 15.0) : Math.max(1.0, +Number(v.dur || 5).toFixed(2));
+      clips.push(Object.assign({ name: v.name, uri: v.uri, mime: v.mime, isImage: v.type === 'image', t0: 0, t1: span, dur: span, muteAudio: false }, vfx));
+    } else if (v.type !== 'image' && mode === 'highlights' && v.dur > target + 3.0) {
       const nSeg = 6;
       const segDur = +(target / nSeg).toFixed(2);
       const maxStart = Math.max(0, v.dur - segDur);
@@ -919,6 +972,11 @@ function autoFillClips(mode = 'highlights') {
     } else {
       const span = v.type === 'image' ? target : +Math.min(v.dur, target).toFixed(2);
       clips.push(Object.assign({ name: v.name, uri: v.uri, mime: v.mime, isImage: v.type === 'image', t0: 0, t1: span, dur: span, muteAudio: false }, vfx));
+    }
+  } else if (origMode) {
+    for (const v of bahan) {
+      const span = v.type === 'image' ? 5.0 : Math.max(1.0, +Number(v.dur || 5).toFixed(2));
+      clips.push(Object.assign({ name: v.name, uri: v.uri, mime: v.mime, isImage: v.type === 'image', t0: 0, t1: span, dur: span, muteAudio: false }, cloneVfx(v)));
     }
   } else {
     const totalAvail = bahan.reduce((s, v) => s + (parseFloat(v.dur) || 6), 0);
@@ -967,8 +1025,11 @@ function removeClip(idx) {
 function renderClipsList() {
   const el = document.getElementById('clipsList');
   const total = clips.reduce((s, c) => s + c.dur, 0);
+  const origMode = isOriginalDurationMode();
   const target = getTargetVideoDur();
-  document.getElementById('totalClipDur').textContent = `${clips.length} klip • ${total.toFixed(1)}s / ${target.toFixed(0)}s`;
+  document.getElementById('totalClipDur').textContent = origMode
+    ? `${clips.length} klip • ${total.toFixed(1)}s (Asli)`
+    : `${clips.length} klip • ${total.toFixed(1)}s / ${target.toFixed(0)}s`;
   if (!clips.length) { el.innerHTML = ''; return; }
   el.innerHTML = clips.map((c, i) => {
     const modeTag = (c.fitMode === 'fit') ? 'Fit+Blur' : 'Fill';
@@ -1048,6 +1109,32 @@ function updateLivePreview() {
 window.addEventListener('resize', () => { syncTemplateScale(); fitTemplateText(); });
 if (document.fonts && document.fonts.ready) {
   document.fonts.ready.then(() => fitTemplateText()).catch(() => {});
+}
+
+async function pasteRawScript() {
+  let txt = '';
+  try {
+    if (window.AndroidBridge && typeof AndroidBridge.readClipboardText === 'function') {
+      txt = AndroidBridge.readClipboardText() || '';
+    }
+  } catch (e) {}
+  if (!txt && navigator.clipboard && navigator.clipboard.readText) {
+    try { txt = await navigator.clipboard.readText(); } catch (e) {}
+  }
+  if (!txt || !txt.trim()) {
+    return alert('Clipboard kosong atau belum ada teks yang disalin.');
+  }
+  const el = document.getElementById('rawScriptIn');
+  el.value = txt;
+  saveDraft();
+  el.focus();
+}
+
+function clearRawScript() {
+  const el = document.getElementById('rawScriptIn');
+  el.value = '';
+  saveDraft();
+  el.focus();
 }
 
 function parseRawScript() {
@@ -1201,6 +1288,7 @@ function startGpuRender() {
     youtubeTitle: (document.getElementById('ytTitleIn').value.trim() || validCards[0].text).slice(0, 70),
     hashtags: document.getElementById('tagsIn').value.trim(),
     pinnedComment: document.getElementById('pinIn').value.trim(),
+    allowOver60: isOriginalDurationMode(),
   };
 
   switchTab('export');
@@ -1259,6 +1347,22 @@ function copySocial() {
   alert('Caption ≤ 500 karakter disalin!');
 }
 
+function applyTheme(theme) {
+  const t = theme === 'light' ? 'light' : 'dark';
+  if (t === 'light') document.documentElement.setAttribute('data-theme', 'light');
+  else document.documentElement.removeAttribute('data-theme');
+  const icon = document.getElementById('themeIcon');
+  const label = document.getElementById('themeLabel');
+  if (icon) icon.textContent = t === 'light' ? '🌙' : '☀️';
+  if (label) label.textContent = t === 'light' ? 'Mode Gelap' : 'Mode Terang';
+  try { localStorage.setItem('repostium_apk_theme', t); } catch (e) {}
+}
+
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+  applyTheme(cur === 'light' ? 'dark' : 'light');
+}
+
 function saveDraft() {
   try {
     localStorage.setItem('repostium_apk_draft_v1', JSON.stringify({
@@ -1307,6 +1411,7 @@ function restoreDraft() {
   if (el) el.addEventListener('input', saveDraft);
 });
 
+try { applyTheme(localStorage.getItem('repostium_apk_theme') || 'dark'); } catch (e) { applyTheme('dark'); }
 restoreDraft();
 applyBoxPosition();
 renderCardsEditor();

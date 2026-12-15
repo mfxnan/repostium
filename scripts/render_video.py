@@ -420,6 +420,7 @@ def render_project_video(
     box_x: float = 0.0,
     box_y: float = 0.864583,
     box_scale: float = 1.0,
+    cap_duration: bool = True,
 ) -> tuple[Path, Path]:
     """Single-pass render preserving original clip audio (+ optional subtle Repostium mood BGM) + unified static textbox/footer template."""
     tmp_dir = Path(tmp_dir)
@@ -443,10 +444,10 @@ def render_project_video(
             item["t1"] = round(t0 + float(item["dur"]), 2)
         plan.append(item)
 
-    # Cap total timeline strictly <= 59.8s (Meta Reels / YouTube Shorts < 1 minute)
+    # Cap total timeline strictly <= 59.8s unless user chose original clip duration ("orig")
     xfade_total = XFADE * max(0, len(plan) - 1)
     total_dur = sum(float(c["dur"]) for c in plan) - xfade_total
-    if total_dur > 59.8:
+    if cap_duration and total_dur > 59.8:
         scale = (59.5 + xfade_total) / sum(float(c["dur"]) for c in plan)
         for c in plan:
             c["dur"] = max(1.0, round(float(c["dur"]) * scale, 2))

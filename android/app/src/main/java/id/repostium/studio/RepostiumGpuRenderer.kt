@@ -134,7 +134,7 @@ class RepostiumGpuRenderer(private val context: Context) {
         // Normalize & cap timeline strictly <= 59.8s
         val plan = req.clips.map { it.copy(dur = max(1.0f, it.dur)) }.toMutableList()
         var totalDurSec = plan.sumOf { it.dur.toDouble() }.toFloat()
-        if (totalDurSec > 59.8f) {
+        if (!req.allowOver60 && totalDurSec > 59.8f) {
             val scale = 59.5f / totalDurSec
             for (i in plan.indices) {
                 val c = plan[i]

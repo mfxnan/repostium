@@ -136,6 +136,10 @@ final class ViewController: UIViewController,
         case "cancelRender":
             gpuRenderer.cancelCurrent()
 
+        case "readClipboard":
+            let txt = UIPasteboard.general.string ?? ""
+            callJS("window.onNativeClipboardText", rawString: txt)
+
         case "openLastVideo":
             guard let url = lastRenderedURL, FileManager.default.fileExists(atPath: url.path) else { return }
             let playerVC = AVPlayerViewController()
@@ -405,7 +409,8 @@ final class ViewController: UIViewController,
             clips: clips,
             youtubeTitle: (obj["youtubeTitle"] as? String) ?? "",
             hashtags: (obj["hashtags"] as? String) ?? "#Repostium #RepostiumMedia",
-            pinnedComment: (obj["pinnedComment"] as? String) ?? ""
+            pinnedComment: (obj["pinnedComment"] as? String) ?? "",
+            allowOver60: (obj["allowOver60"] as? Bool) ?? false
         )
 
         gpuRenderer.startRender(

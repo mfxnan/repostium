@@ -37,7 +37,8 @@ data class RenderRequest(
     val clips: List<ClipItem>,
     val youtubeTitle: String,
     val hashtags: String,
-    val pinnedComment: String
+    val pinnedComment: String,
+    val allowOver60: Boolean = false
 )
 
 data class MetaFinding(

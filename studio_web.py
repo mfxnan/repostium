@@ -200,11 +200,13 @@ HTML_UI = r"""<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/png" href="/files/assets/logo.png">
 <title>Repostium Studio — Original Audio + Textbox</title>
 <style>
   @font-face{font-family:"RepostiumTitle";src:url("/files/assets/fonts/PlusJakartaSans-ExtraBold.ttf") format("truetype");font-weight:800;font-style:normal}
   @font-face{font-family:"RepostiumLabel";src:url("/files/assets/fonts/NotoSans-Bold.ttf") format("truetype");font-weight:700;font-style:normal}
-  :root{--bg:#0b0d12;--card:#141821;--line:#252c3b;--yellow:#FED815;--y2:#E0B80B;--text:#eef2f8;--muted:#93a0b8;--red:#ff5a5f;--green:#2ecc71;}
+  :root{--bg:#0b0d12;--card:#141821;--input-bg:#0c0f16;--ghost-bg:#1c2230;--active-bg:#171b24;--pill-bg:#1e2534;--log-bg:#07090e;--log-text:#b8c6de;--stage-bg:#05070b;--line:#252c3b;--yellow:#FED815;--y2:#E0B80B;--text:#eef2f8;--muted:#93a0b8;--red:#ff5a5f;--green:#2ecc71;}
+  [data-theme="light"]{--bg:#f3f5f8;--card:#ffffff;--input-bg:#f8fafc;--ghost-bg:#e8edf4;--active-bg:#fefce8;--pill-bg:#e8edf4;--log-bg:#f1f5f9;--log-text:#334155;--stage-bg:#14171f;--line:#d5dde8;--yellow:#eab308;--y2:#ca8a04;--text:#0f172a;--muted:#5b6476;--red:#dc2626;--green:#16a34a;}
   *{box-sizing:border-box;margin:0;padding:0;font-family:Inter,system-ui,-apple-system,sans-serif}
   body{background:var(--bg);color:var(--text);min-height:100vh;padding:16px;-webkit-text-size-adjust:none}
   .tpl-canvas{position:absolute;left:0;top:0;width:1080px;height:520px;transform-origin:top left;pointer-events:none;overflow:hidden}
@@ -215,34 +217,36 @@ HTML_UI = r"""<!DOCTYPE html>
   #prevTitle{display:block;width:100%;text-align:center;color:#0b0d11;font-family:"RepostiumTitle","Plus Jakarta Sans",sans-serif;font-weight:800;font-size:52px;line-height:1.18;word-break:break-word}
   header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:14px 18px;background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:16px}
   .brand{display:flex;align-items:center;gap:12px}
-  .logo{background:#090b0f;border:1px solid rgba(255,255,255,.12);padding:8px 14px;border-radius:10px;font-weight:900;font-size:20px;letter-spacing:-.5px}
-  .logo em{font-style:normal;color:var(--yellow)}
+  .brand-logo{width:38px;height:38px;border-radius:999px;object-fit:cover;display:block;flex-shrink:0}
   .badge{font-size:11.5px;color:#0b0d11;background:var(--yellow);padding:4px 10px;border-radius:99px;font-weight:800}
   .grid{display:grid;grid-template-columns:340px 1fr 340px;gap:16px;align-items:start}
   @media(max-width:1180px){.grid{grid-template-columns:1fr}}
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
   h2{font-size:13.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--yellow);margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  [data-theme="light"] h2{color:#b45309}
   label{display:block;font-size:12px;color:var(--muted);margin:9px 0 4px}
-  input,textarea,select{width:100%;background:#0c0f16;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;outline:none}
+  input,textarea,select{width:100%;background:var(--input-bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;outline:none}
   input:focus,textarea:focus,select:focus{border-color:var(--yellow)}
   textarea{resize:vertical;min-height:66px;line-height:1.4}
   .row{display:flex;gap:8px;align-items:center}
   .btn{border:none;border-radius:10px;padding:8px 13px;font-weight:700;font-size:12.5px;cursor:pointer;transition:.15s}
   .btn-yellow{background:linear-gradient(90deg,var(--yellow),var(--y2));color:#0b0d11}
-  .btn-ghost{background:#1c2230;color:var(--text);border:1px solid var(--line)}
-  .btn-red{background:rgba(255,90,95,.15);color:#ff8a8e;border:1px solid rgba(255,90,95,.35)}
-  .btn-green{background:rgba(46,204,113,.16);color:#65e69b;border:1px solid rgba(46,204,113,.38)}
+  .btn-ghost{background:var(--ghost-bg);color:var(--text);border:1px solid var(--line)}
+  .btn-red{background:rgba(255,90,95,.15);color:var(--red);border:1px solid rgba(255,90,95,.35)}
+  .btn-green{background:rgba(46,204,113,.16);color:var(--green);border:1px solid rgba(46,204,113,.38)}
   .btn-sm{padding:5px 9px;font-size:11.5px}
-  .media-item{position:relative;display:flex;justify-content:space-between;align-items:center;padding:8px 32px 8px 10px;background:#0c0f16;border:1px solid var(--line);border-radius:10px;margin-bottom:7px;cursor:pointer}
-  .media-item.active{border-color:var(--yellow);background:#171b24}
+  .media-item{position:relative;display:flex;justify-content:space-between;align-items:center;padding:8px 32px 8px 10px;background:var(--input-bg);border:1px solid var(--line);border-radius:10px;margin-bottom:7px;cursor:pointer}
+  .media-item.active{border-color:var(--yellow);background:var(--active-bg)}
   .corner-del{position:absolute;top:5px;right:5px;width:19px;height:19px;border-radius:999px;border:1px solid rgba(255,90,95,.45);background:rgba(28,14,16,.92);color:#ff8a8e;font-size:10px;font-weight:800;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;z-index:3}
   .meta-box{margin-top:8px;padding:10px;border-radius:10px;font-size:12px;line-height:1.45}
   .meta-ok{background:rgba(46,204,113,.12);border:1px solid rgba(46,204,113,.35);color:#9bf2be}
   .meta-warn{background:rgba(255,90,95,.12);border:1px solid rgba(255,90,95,.38);color:#ffb3b5}
-  .clip-row,.card-row{position:relative;padding:9px 32px 9px 10px;background:#0c0f16;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;font-size:12px;cursor:pointer}
+  [data-theme="light"] .meta-ok{color:#15803d}
+  [data-theme="light"] .meta-warn{color:#b91c1c}
+  .clip-row,.card-row{position:relative;padding:9px 32px 9px 10px;background:var(--input-bg);border:1px solid var(--line);border-radius:10px;margin-bottom:8px;font-size:12px;cursor:pointer}
   .clip-row.selected,.card-row.selected{border-color:var(--yellow)}
-  .log-box{background:#07090e;border:1px solid var(--line);border-radius:10px;padding:10px;height:150px;overflow:auto;font-family:ui-monospace,monospace;font-size:11.5px;color:#b8c6de;white-space:pre-wrap}
-  .pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;background:#1e2534;color:var(--muted)}
+  .log-box{background:var(--log-bg);border:1px solid var(--line);border-radius:10px;padding:10px;height:150px;overflow:auto;font-family:ui-monospace,monospace;font-size:11.5px;color:var(--log-text);white-space:pre-wrap}
+  .pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;background:var(--pill-bg);color:var(--muted)}
   .dropzone{border:1.5px dashed var(--line);border-radius:12px;padding:11px;text-align:center;font-size:12px;color:var(--muted);cursor:pointer;margin-bottom:10px}
   .dropzone:hover{border-color:var(--yellow);color:var(--text)}
 </style>
@@ -250,14 +254,15 @@ HTML_UI = r"""<!DOCTYPE html>
 <body>
 <header>
   <div class="brand">
-    <div class="logo">Repost<em>ium</em></div>
+    <img class="brand-logo" src="/files/assets/logo.png" alt="Repostium">
     <div>
-      <div style="font-weight:800;font-size:15px">Interactive Studio (Audio Asli + Textbox Custom)</div>
-      <div style="font-size:12px;color:var(--muted)">Tanpa Voiceover • bahan/ → tmp/ (QC) → hasil/ (auto-bersih)</div>
+      <div style="font-weight:800;font-size:15px">Repostium Interactive Studio</div>
+      <div style="font-size:12px;color:var(--muted)">Audio Asli + Textbox • bahan/ → tmp/ (QC) → hasil/</div>
     </div>
   </div>
-  <div class="row">
-    <span class="badge">9:16 • MAX 60s • ORIGINAL AUDIO</span>
+  <div class="row" style="flex-wrap:wrap">
+    <span class="badge">9:16 • ORIGINAL AUDIO</span>
+    <button class="btn btn-ghost btn-sm" id="themeToggleBtn" type="button" onclick="toggleTheme()"><span id="themeIcon">☀️</span> <span id="themeLabel">Mode Terang</span></button>
     <button class="btn btn-red btn-sm" onclick="runCleanup()">🧹 Bersihkan bahan/ &amp; tmp/</button>
   </div>
 </header>
@@ -278,17 +283,18 @@ HTML_UI = r"""<!DOCTYPE html>
       <h2>2. Timeline Klip (Audio Asli Utuh) <span id="totalClipDur" class="pill">0.0s</span></h2>
       <div class="row" style="margin-bottom:8px">
         <label style="margin:0;white-space:nowrap">Target Durasi Akhir:</label>
-        <select id="targetDurIn" autocomplete="off" onchange="if(clipsAuto)autoFillClips(lastAutoMode);else renderClipsList();saveDraft();" style="padding:5px 8px;font-size:12px">
+        <select id="targetDurIn" autocomplete="off" onchange="onTargetDurChange()" style="padding:5px 8px;font-size:12px">
           <option value="59.5" selected>~1 Menit (59.5s — Standar Repostium)</option>
           <option value="45">45 Detik</option>
           <option value="30">30 Detik</option>
           <option value="cards">Ikuti Total Detik Kartu Teks</option>
+          <option value="orig">Ikuti durasi klip video aslinya</option>
         </select>
       </div>
       <div id="clipsList" style="max-height:310px;overflow:auto"></div>
       <div class="row" style="margin-top:8px;flex-wrap:wrap">
         <button class="btn btn-yellow btn-sm" style="flex:1" onclick="autoFillClips('highlights')">⚡ Highlight ~60s</button>
-        <button class="btn btn-ghost btn-sm" onclick="autoFillClips('continuous')">▶ 1 Klip Utuh</button>
+        <button class="btn btn-ghost btn-sm" onclick="autoFillClips('continuous')">▶ Pakai Utuh</button>
         <button class="btn btn-red btn-sm" onclick="clips=[];clipsAuto=false;renderClipsList()">✕</button>
       </div>
     </div>
@@ -298,22 +304,21 @@ HTML_UI = r"""<!DOCTYPE html>
   <div>
     <div class="card">
       <h2>3. Sumber &amp; Kartu Teks Kotak Kuning <span id="cardCountPill" class="pill">2 kartu</span></h2>
-      <div class="row" style="align-items:flex-end;flex-wrap:wrap">
-        <div style="flex:1.4;min-width:210px">
-          <label>Label Sumber di Tab Gelap (default: sc/)</label>
-          <div class="row">
-            <input id="sourceIn" value="sc/" oninput="updateLivePreview();saveDraft()">
-            <button class="btn btn-ghost btn-sm" style="white-space:nowrap" onclick="detectSourceOnly()" title="Deteksi @akun dari naskah di bawah">🔍 Deteksi</button>
-            <button class="btn btn-ghost btn-sm" onclick="document.getElementById('sourceIn').value='sc/';updateLivePreview();saveDraft()" title="Reset ke sc/">↺</button>
-          </div>
+      <div>
+        <label>Label Sumber di Tab Gelap (default: sc/)</label>
+        <div class="row">
+          <input id="sourceIn" value="sc/" oninput="updateLivePreview();saveDraft()">
+          <button class="btn btn-ghost btn-sm" style="white-space:nowrap" onclick="detectSourceOnly()" title="Deteksi @akun dari naskah di bawah">🔍 Deteksi</button>
+          <button class="btn btn-ghost btn-sm" onclick="document.getElementById('sourceIn').value='sc/';updateLivePreview();saveDraft()" title="Reset ke sc/">↺</button>
         </div>
-        <div style="flex:1;min-width:160px">
-          <label>Slug Project</label>
-          <input id="slugIn" value="berita_repostium">
-        </div>
+        <input type="hidden" id="slugIn" value="berita_repostium">
       </div>
 
       <label>Tempel Cepat Format Timestamp (00–05 DETIK Judul, 05–10 DETIK Keterangan, ...)</label>
+      <div class="row" style="margin-bottom:6px">
+        <button class="btn btn-ghost btn-sm" type="button" onclick="pasteRawScript()">📋 Tempel Clipboard</button>
+        <button class="btn btn-red btn-sm" type="button" onclick="clearRawScript()">Bersihkan</button>
+      </div>
       <textarea id="rawScriptIn" style="min-height:92px" placeholder="00–05 DETIK&#10;JUDUL BERITA UTAMA&#10;&#10;05–10 DETIK&#10;Keterangan pertama..."></textarea>
       <div class="row" style="margin-top:6px;margin-bottom:8px">
         <button class="btn btn-yellow btn-sm" onclick="parseRawScript()">⚡ Parse Otomatis (Kartu &amp; Judul Saja)</button>
@@ -349,7 +354,7 @@ HTML_UI = r"""<!DOCTYPE html>
           <input id="bgmVolIn" type="range" min="8" max="45" step="1" value="22" oninput="onBgmVolChange()">
         </div>
       </div>
-      <div id="bgmCustomWrap" style="display:none;margin-top:8px;padding:10px;background:#0c0f16;border:1px solid var(--line);border-radius:10px">
+      <div id="bgmCustomWrap" style="display:none;margin-top:8px;padding:10px;background:var(--input-bg);border:1px solid var(--line);border-radius:10px">
         <div class="row" style="flex-wrap:wrap">
           <button class="btn btn-yellow btn-sm" onclick="document.getElementById('bgmFileIn').click()">+ Upload File Audio Custom</button>
           <input id="bgmFileIn" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.wma,.mka,.amr,.3gp,.3gpp,.aiff,.aif,.alac,.mp2,.ac3,.caf" style="display:none" onchange="uploadCustomBgm(this.files)">
@@ -407,7 +412,7 @@ HTML_UI = r"""<!DOCTYPE html>
       <button class="btn btn-yellow btn-sm" style="flex:1" onclick="setBoxPreset('bottom')">⬇ Bawah (Default)</button>
     </div>
 
-    <div id="stageWrap" style="position:relative;width:240px;height:426.67px;margin:0 auto;background:#05070b;border:1px solid var(--line);border-radius:12px;overflow:hidden;touch-action:none;user-select:none">
+    <div id="stageWrap" style="position:relative;width:240px;height:426.67px;margin:0 auto;background:var(--stage-bg);border:1px solid var(--line);border-radius:12px;overflow:hidden;touch-action:none;user-select:none">
       <img id="stageBgBlurImg" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.12);display:none;pointer-events:none">
       <img id="stageBgImg" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;pointer-events:none">
       <div id="stageEmptyHint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#52607a;font-size:11px;text-align:center;padding:16px;pointer-events:none">Preview Video 9:16<br>(Upload / pilih media untuk melihat frame asli)</div>
@@ -516,6 +521,29 @@ function addCard() {
   cards.push({ text: '', dur: 5.0 });
   selectedCardIdx = cards.length - 1;
   renderCardsEditor();
+}
+
+async function pasteRawScript() {
+  if (!navigator.clipboard || !navigator.clipboard.readText) {
+    return alert('Browser memblokir akses clipboard otomatis. Tempel manual ke kotak teks (Ctrl+V / Tempel).');
+  }
+  try {
+    const txt = await navigator.clipboard.readText();
+    if (!txt || !txt.trim()) return alert('Clipboard kosong atau belum ada teks yang disalin.');
+    const el = document.getElementById('rawScriptIn');
+    el.value = txt;
+    saveDraft();
+    el.focus();
+  } catch (e) {
+    alert('Izin clipboard ditolak browser. Tempel manual ke kotak teks (Ctrl+V / Tempel).');
+  }
+}
+
+function clearRawScript() {
+  const el = document.getElementById('rawScriptIn');
+  el.value = '';
+  saveDraft();
+  el.focus();
 }
 
 async function parseRawScript() {
@@ -766,7 +794,7 @@ function renderBahanList() {
     <div class="media-item ${(activeMedia && activeMedia.name === b.name) || (b.type === 'audio' && bgmCustomSrc === b.src) ? 'active' : ''}" onclick="selectMedia(${i})">
       <button class="corner-del" type="button" title="Hapus file ini dari bahan/" onclick="event.stopPropagation();removeBahan(${i})">✕</button>
       <div class="row" style="flex:1;overflow:hidden">
-        ${b.type === 'audio' ? '<div style="width:36px;height:48px;border-radius:6px;flex-shrink:0;background:#1c2230;display:flex;align-items:center;justify-content:center;font-size:18px">🎵</div>' : `<img src="/api/frame?file=${encodeURIComponent(b.name)}&t=0.5" style="width:36px;height:48px;object-fit:cover;border-radius:6px;flex-shrink:0;background:#0b0d12">`}
+        ${b.type === 'audio' ? '<div style="width:36px;height:48px;border-radius:6px;flex-shrink:0;background:var(--ghost-bg);display:flex;align-items:center;justify-content:center;font-size:18px">🎵</div>' : `<img src="/api/frame?file=${encodeURIComponent(b.name)}&t=0.5" style="width:36px;height:48px;object-fit:cover;border-radius:6px;flex-shrink:0;background:var(--stage-bg)">`}
         <div style="overflow:hidden">
           <div style="font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${b.name}</div>
           <div style="font-size:11px;color:var(--muted)">${b.type.toUpperCase()} • ${b.dur}s • ${b.size_mb} MB</div>
@@ -932,9 +960,30 @@ function onPosSlider() {
   window.addEventListener('mouseup', onEnd);
 })();
 
+function isOriginalDurationMode() {
+  const sel = document.getElementById('targetDurIn');
+  return !!sel && sel.value === 'orig';
+}
+
+function onTargetDurChange() {
+  if (isOriginalDurationMode()) {
+    if (bahan.some(b => b.type !== 'audio')) autoFillClips('continuous');
+    else renderClipsList();
+  } else {
+    if (clipsAuto) autoFillClips(lastAutoMode);
+    else renderClipsList();
+  }
+  saveDraft();
+}
+
 function getTargetVideoDur() {
   const sel = document.getElementById('targetDurIn');
   const mode = sel ? sel.value : '59.5';
+  if (mode === 'orig') {
+    if (clips.length) return Math.max(0, clips.reduce((s, c) => s + (parseFloat(c.dur) || 0), 0) - 0.3 * Math.max(0, clips.length - 1));
+    const visuals = bahan.filter(b => b.type !== 'audio');
+    return visuals.reduce((s, v) => s + (v.type === 'image' ? 5 : (parseFloat(v.dur) || 5)), 0);
+  }
   if (mode === 'cards') {
     const sum = cards.reduce((s, c) => s + (parseFloat(c.dur) || 5), 0);
     return Math.min(59.5, Math.max(10.0, sum || 59.5));
@@ -945,15 +994,19 @@ function getTargetVideoDur() {
 function autoFillClips(mode = 'highlights') {
   const visuals = bahan.filter(b => b.type !== 'audio');
   if (!visuals.length) return alert('Belum ada video/foto di bahan/.');
+  const origMode = isOriginalDurationMode();
   const target = getTargetVideoDur();
   clipsAuto = true;
-  lastAutoMode = mode;
+  lastAutoMode = origMode ? 'continuous' : mode;
   clips = [];
   selectedClipIdx = -1;
   if (visuals.length === 1) {
     const v = visuals[0];
     const vfx = cloneVfx(v);
-    if (mode === 'highlights' && v.dur > target + 3.0) {
+    if (origMode) {
+      const span = v.type === 'image' ? Math.max(5.0, cards.reduce((s, c) => s + (parseFloat(c.dur) || 5), 0) || 15.0) : Math.max(1.0, +Number(v.dur || 5).toFixed(2));
+      clips.push(Object.assign({ name: `01_${v.name.slice(0,16)}`, src: v.src, t0: 0, t1: span, dur: span, zoom: [1.0, 1.03], censors: [] }, vfx));
+    } else if (mode === 'highlights' && v.dur > target + 3.0) {
       const nSeg = 6;
       const segDur = +((target + 0.3 * (nSeg - 1)) / nSeg).toFixed(2);
       const maxStart = Math.max(0, v.dur - segDur);
@@ -965,6 +1018,12 @@ function autoFillClips(mode = 'highlights') {
     } else {
       const span = +Math.min(v.dur, target).toFixed(2);
       clips.push(Object.assign({ name: `01_${v.name.slice(0,16)}`, src: v.src, t0: 0, t1: span, dur: span, zoom: [1.0, 1.03], censors: [] }, vfx));
+    }
+  } else if (origMode) {
+    for (let i = 0; i < visuals.length; i++) {
+      const v = visuals[i];
+      const span = v.type === 'image' ? 5.0 : Math.max(1.0, +Number(v.dur || 5).toFixed(2));
+      clips.push(Object.assign({ name: `${String(i+1).padStart(2,'0')}_${v.name.slice(0,16)}`, src: v.src, t0: 0, t1: span, dur: span, zoom: [1.0, 1.03], censors: [] }, cloneVfx(v)));
     }
   } else {
     const totalAvail = visuals.reduce((s, v) => s + v.dur, 0);
@@ -1015,15 +1074,18 @@ function removeClip(idx) {
 function renderClipsList() {
   const el = document.getElementById('clipsList');
   const total = Math.max(0, clips.reduce((s, c) => s + c.dur, 0) - 0.3 * Math.max(0, clips.length - 1));
+  const origMode = isOriginalDurationMode();
   const target = getTargetVideoDur();
   const pill = document.getElementById('totalClipDur');
-  pill.textContent = `${clips.length} klip • ${total.toFixed(1)}s / ${target.toFixed(0)}s`;
-  pill.style.color = (total > 59.8 || (clips.length && total < target * 0.75)) ? '#ff8a8e' : '#65e69b';
+  pill.textContent = origMode ? `${clips.length} klip • ${total.toFixed(1)}s (Asli)` : `${clips.length} klip • ${total.toFixed(1)}s / ${target.toFixed(0)}s`;
+  pill.style.color = (!origMode && (total > 59.8 || (clips.length && total < target * 0.75))) ? 'var(--red)' : 'var(--green)';
   if (!clips.length) {
-    el.innerHTML = `<div class="pill">Belum ada klip. Klik <b>⚡ Highlight ~60s</b> (target saat ini: ${target.toFixed(1)}s).</div>`;
+    el.innerHTML = origMode
+      ? `<div class="pill">Belum ada klip. Klik <b>▶ Pakai Utuh</b> untuk ikuti durasi klip aslinya.</div>`
+      : `<div class="pill">Belum ada klip. Klik <b>⚡ Highlight ~60s</b> (target saat ini: ${target.toFixed(1)}s).</div>`;
     return;
   }
-  const warn = (total < target * 0.75) ? `<div class="meta-box meta-warn" style="margin-bottom:8px">⚠ Total klip (${total.toFixed(1)}s) lebih pendek dari target (${target.toFixed(0)}s). Klik <b>⚡ Highlight ~60s</b> atau tambah klip lagi agar penuh ~1 menit!</div>` : '';
+  const warn = (!origMode && total < target * 0.75) ? `<div class="meta-box meta-warn" style="margin-bottom:8px">⚠ Total klip (${total.toFixed(1)}s) lebih pendek dari target (${target.toFixed(0)}s). Klik <b>⚡ Highlight ~60s</b> atau tambah klip lagi agar penuh ~1 menit!</div>` : '';
   el.innerHTML = warn + clips.map((c, i) => {
     const modeTag = ((c.fit_mode || c.fitMode) === 'fit') ? 'Fit+Blur' : 'Fill';
     const zoomTag = Math.round((c.video_zoom || 1) * 100) + '%';
@@ -1140,8 +1202,9 @@ async function startRender(autoCleanup) {
   if (!clips.length) autoFillClips('highlights');
   if (!clips.length) return alert('Tambahkan minimal 1 klip video/foto dari bahan/.');
   const totalClip = Math.max(0, clips.reduce((s, c) => s + c.dur, 0) - 0.3 * Math.max(0, clips.length - 1));
+  const origMode = isOriginalDurationMode();
   const targetDur = getTargetVideoDur();
-  if (totalClip < targetDur * 0.70) {
+  if (!origMode && totalClip < targetDur * 0.70) {
     if (!confirm(`Total klip saat ini baru ${totalClip.toFixed(1)}s (target ${targetDur.toFixed(0)}s). Klik Cancel lalu tekan '⚡ Highlight ~60s' jika ingin penuh ~1 menit, atau OK untuk tetap render ${totalClip.toFixed(1)}s.`)) return;
   }
 
@@ -1159,6 +1222,7 @@ async function startRender(autoCleanup) {
     box_x: +boxX.toFixed(4),
     box_y: +boxY.toFixed(6),
     box_scale: +boxScale.toFixed(3),
+    cap_duration: !origMode,
     cards: validCards,
     clips,
     metadata: {
@@ -1282,6 +1346,23 @@ function restoreDraft() {
   if (el) el.addEventListener('input', saveDraft);
 });
 
+function applyTheme(theme) {
+  const t = theme === 'light' ? 'light' : 'dark';
+  if (t === 'light') document.documentElement.setAttribute('data-theme', 'light');
+  else document.documentElement.removeAttribute('data-theme');
+  const icon = document.getElementById('themeIcon');
+  const label = document.getElementById('themeLabel');
+  if (icon) icon.textContent = t === 'light' ? '🌙' : '☀️';
+  if (label) label.textContent = t === 'light' ? 'Mode Gelap' : 'Mode Terang';
+  try { localStorage.setItem('repostium_web_theme', t); } catch (e) {}
+}
+
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+  applyTheme(cur === 'light' ? 'dark' : 'light');
+}
+
+try { applyTheme(localStorage.getItem('repostium_web_theme') || 'dark'); } catch (e) { applyTheme('dark'); }
 restoreDraft();
 applyBoxPosition();
 renderCardsEditor();

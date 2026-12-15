@@ -70,15 +70,70 @@ from media_backend import extract_single_frame_pil, probe_video_meta, transform_
 from meta_checker import auto_soften_text, check_meta_safety
 from parse_script import detect_source_from_text, parse_timestamped_script
 
-BG = "#0B0D12"
-CARD = "#141821"
-FIELD = "#0C0F16"
-LINE = "#252C3B"
-YELLOW = "#FED815"
-TEXT = "#EEF2F8"
-MUTED = "#93A0B8"
-GREEN = "#2ECC71"
-RED = "#FF5A5F"
+THEMES = {
+    "dark": {
+        "BG": "#0B0D12",
+        "CARD": "#141821",
+        "FIELD": "#0C0F16",
+        "LINE": "#252C3B",
+        "YELLOW": "#FED815",
+        "TEXT": "#EEF2F8",
+        "MUTED": "#93A0B8",
+        "GREEN": "#2ECC71",
+        "RED": "#FF5A5F",
+        "GHOST_BG": "#1C2230",
+        "GHOST_ACT": "#2A3244",
+        "DANGER_BG": "#3B1A1E",
+        "DANGER_FG": "#FF8A8E",
+        "SUCC_BG": "#183A27",
+        "SUCC_FG": "#65E69B",
+        "PILL_BG": "#1E2534",
+        "META_OK_BG": "#14291E",
+        "META_OK_FG": "#9BF2BE",
+        "META_WARN_BG": "#3B1A1E",
+        "META_WARN_FG": "#FFB3B5",
+        "LOG_BG": "#07090E",
+        "LOG_FG": "#B8C6DE",
+        "STAGE_BG": "#050608",
+        "HEAD_FG": "#FED815",
+    },
+    "light": {
+        "BG": "#F3F5F8",
+        "CARD": "#FFFFFF",
+        "FIELD": "#F8FAFC",
+        "LINE": "#CBD5E1",
+        "YELLOW": "#FACC15",
+        "TEXT": "#0F172A",
+        "MUTED": "#475569",
+        "GREEN": "#16A34A",
+        "RED": "#DC2626",
+        "GHOST_BG": "#E2E8F0",
+        "GHOST_ACT": "#CBD5E1",
+        "DANGER_BG": "#FEE2E2",
+        "DANGER_FG": "#B91C1C",
+        "SUCC_BG": "#DCFCE7",
+        "SUCC_FG": "#15803D",
+        "PILL_BG": "#E2E8F0",
+        "META_OK_BG": "#DCFCE7",
+        "META_OK_FG": "#166534",
+        "META_WARN_BG": "#FEE2E2",
+        "META_WARN_FG": "#991B1B",
+        "LOG_BG": "#F1F5F9",
+        "LOG_FG": "#334155",
+        "STAGE_BG": "#14171F",
+        "HEAD_FG": "#B45309",
+    },
+}
+
+BG = THEMES["dark"]["BG"]
+CARD = THEMES["dark"]["CARD"]
+FIELD = THEMES["dark"]["FIELD"]
+LINE = THEMES["dark"]["LINE"]
+YELLOW = THEMES["dark"]["YELLOW"]
+TEXT = THEMES["dark"]["TEXT"]
+MUTED = THEMES["dark"]["MUTED"]
+GREEN = THEMES["dark"]["GREEN"]
+RED = THEMES["dark"]["RED"]
 
 CANVAS_W, CANVAS_H = 270, 480
 TARGET_OPTIONS = [
@@ -86,6 +141,7 @@ TARGET_OPTIONS = [
     ("45 Detik", "45"),
     ("30 Detik", "30"),
     ("Ikuti Total Detik Kartu Teks", "cards"),
+    ("Ikuti durasi klip video aslinya", "orig"),
 ]
 MOOD_OPTIONS = [
     ("Tanpa Backsound (Audio Asli Murni)", "none"),
@@ -127,7 +183,8 @@ class RepostiumDesktopApp:
         self.root.title("Repostium Studio Desktop — Ringan & Tanpa Web Server")
         self.root.geometry("1160x780")
         self.root.minsize(920, 660)
-        self.root.configure(bg=BG)
+        self.theme_mode = self._load_saved_theme()
+        self.root.configure(bg=THEMES[self.theme_mode]["BG"])
 
         self.bahan_items: list[dict] = []
         self.external_items: list[dict] = []
@@ -157,12 +214,17 @@ class RepostiumDesktopApp:
         self.rendering = False
         self.log_queue: queue.Queue = queue.Queue()
         self.preview_photo = None
+        self.app_icon_photo = None
+        self.header_logo_photo = None
         self.drag_origin = None
         self.audio_proc: subprocess.Popen | None = None
         self.last_result: dict | None = None
+        self.meta_has_warn = False
 
+        self._load_logo_images()
         self._setup_styles()
         self._build_ui()
+        self._apply_theme()
         self.refresh_bahan()
         self.refresh_cards_list()
         self.refresh_clips_list()
@@ -170,42 +232,166 @@ class RepostiumDesktopApp:
         self.root.after(120, self._poll_queue)
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
 
+    def _load_saved_theme(self) -> str:
+        try:
+            p = REPO_ROOT / ".studio" / "desktop_theme.txt"
+            if p.exists():
+                val = p.read_text(encoding="utf-8").strip().lower()
+                if val in ("dark", "light"):
+                    return val
+        except Exception:
+            pass
+        return "dark"
+
+    def _save_theme(self):
+        try:
+            p = REPO_ROOT / ".studio" / "desktop_theme.txt"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(self.theme_mode, encoding="utf-8")
+        except Exception:
+            pass
+
+    def _load_logo_images(self):
+        for base in (REPO_ROOT, _BUNDLE_ROOT):
+            lp = base / "assets" / "logo.png"
+            if lp.exists():
+                try:
+                    im = Image.open(lp).convert("RGBA")
+                    self.app_icon_photo = ImageTk.PhotoImage(im.resize((64, 64), Image.LANCZOS))
+                    self.root.iconphoto(True, self.app_icon_photo)
+                    self.header_logo_photo = ImageTk.PhotoImage(im.resize((30, 30), Image.LANCZOS))
+                    break
+                except Exception:
+                    pass
+
     def _setup_styles(self):
         st = ttk.Style()
         try:
             st.theme_use("clam")
         except Exception:
             pass
-        st.configure("TCombobox", fieldbackground=FIELD, background=CARD, foreground=TEXT)
+        th = THEMES[self.theme_mode]
+        st.configure("TCombobox", fieldbackground=th["FIELD"], background=th["CARD"], foreground=th["TEXT"])
 
     def _btn(self, parent, text, cmd, bg="#1C2230", fg=TEXT, width=None):
+        role = "ghost"
+        if bg == YELLOW:
+            role = "yellow"
+        elif bg == "#3B1A1E":
+            role = "danger"
+        elif bg == "#183A27":
+            role = "success"
         kw = dict(
             text=text, command=cmd, bg=bg, fg=fg,
-            activebackground=YELLOW if bg == YELLOW else "#2A3244",
-            activeforeground="#0B0D11" if bg == YELLOW else TEXT,
+            activebackground=YELLOW if role == "yellow" else "#2A3244",
+            activeforeground="#0B0D11" if role == "yellow" else TEXT,
             relief="flat", bd=0, padx=10, pady=5, cursor="hand2",
             font=("Segoe UI", 9, "bold"),
         )
         if width:
             kw["width"] = width
-        return tk.Button(parent, **kw)
+        btn = tk.Button(parent, **kw)
+        btn._rep_role = role  # type: ignore
+        return btn
 
     def _label_frame(self, parent, title: str):
-        outer = tk.Frame(parent, bg=CARD, highlightbackground=LINE, highlightthickness=1, padx=10, pady=8)
-        hdr = tk.Label(outer, text=title.upper(), bg=CARD, fg=YELLOW, font=("Segoe UI", 9, "bold"), anchor="w")
+        th = THEMES[self.theme_mode]
+        outer = tk.Frame(parent, bg=th["CARD"], highlightbackground=th["LINE"], highlightthickness=1, padx=10, pady=8)
+        outer._rep_role = "card"  # type: ignore
+        hdr = tk.Label(outer, text=title.upper(), bg=th["CARD"], fg=th["HEAD_FG"], font=("Segoe UI", 9, "bold"), anchor="w")
+        hdr._rep_role = "heading"  # type: ignore
         hdr.pack(fill="x", pady=(0, 6))
         return outer
+
+    def toggle_theme(self):
+        self.theme_mode = "light" if self.theme_mode == "dark" else "dark"
+        self._save_theme()
+        self._apply_theme()
+
+    def _apply_theme(self):
+        th = THEMES[self.theme_mode]
+        self._setup_styles()
+        self.root.configure(bg=th["BG"])
+        if hasattr(self, "theme_btn"):
+            self.theme_btn.configure(text="🌙 Mode Gelap" if self.theme_mode == "light" else "☀️ Mode Terang")
+
+        def _walk(w: tk.Widget):
+            role = getattr(w, "_rep_role", None)
+            if isinstance(w, tk.Canvas):
+                w.configure(bg=th["STAGE_BG"], highlightbackground=th["LINE"])
+            elif isinstance(w, tk.Listbox):
+                w.configure(
+                    bg=th["FIELD"], fg=th["TEXT"],
+                    selectbackground=th["YELLOW"] if role == "accent_sel" else th["LINE"],
+                    selectforeground="#0B0D11" if role == "accent_sel" else th["TEXT"],
+                    highlightbackground=th["LINE"],
+                )
+            elif isinstance(w, tk.Text):
+                if role == "log":
+                    w.configure(bg=th["LOG_BG"], fg=th["LOG_FG"], highlightbackground=th["LINE"])
+                else:
+                    w.configure(bg=th["FIELD"], fg=th["TEXT"], insertbackground=th["YELLOW"], highlightbackground=th["LINE"])
+            elif isinstance(w, tk.Entry):
+                w.configure(bg=th["FIELD"], fg=th["TEXT"], insertbackground=th["YELLOW"], highlightbackground=th["LINE"])
+            elif isinstance(w, tk.Scale):
+                w.configure(bg=th["CARD"], fg=th["TEXT"], troughcolor=th["FIELD"])
+            elif isinstance(w, tk.Button):
+                if role == "yellow":
+                    w.configure(bg=th["YELLOW"], fg="#0B0D11", activebackground=th["YELLOW"], activeforeground="#0B0D11")
+                elif role == "danger":
+                    w.configure(bg=th["DANGER_BG"], fg=th["DANGER_FG"], activebackground=th["DANGER_BG"], activeforeground=th["DANGER_FG"])
+                elif role == "success":
+                    w.configure(bg=th["SUCC_BG"], fg=th["SUCC_FG"], activebackground=th["SUCC_BG"], activeforeground=th["SUCC_FG"])
+                else:
+                    w.configure(bg=th["GHOST_BG"], fg=th["TEXT"], activebackground=th["GHOST_ACT"], activeforeground=th["TEXT"])
+            elif isinstance(w, tk.Label):
+                if role == "heading":
+                    w.configure(bg=th["CARD"], fg=th["HEAD_FG"])
+                elif role == "pill":
+                    w.configure(bg=th["PILL_BG"])
+                elif role == "meta":
+                    w.configure(
+                        bg=th["META_WARN_BG"] if self.meta_has_warn else th["META_OK_BG"],
+                        fg=th["META_WARN_FG"] if self.meta_has_warn else th["META_OK_FG"],
+                    )
+                elif role == "muted":
+                    w.configure(bg=th["CARD"], fg=th["MUTED"])
+                else:
+                    w.configure(bg=th["CARD"], fg=th["TEXT"])
+            elif isinstance(w, tk.Frame):
+                if role == "card":
+                    w.configure(bg=th["CARD"], highlightbackground=th["LINE"])
+                elif role == "bg":
+                    w.configure(bg=th["BG"])
+                else:
+                    pbg = str(w.cget("bg"))
+                    w.configure(bg=th["BG"] if pbg in (THEMES["dark"]["BG"], THEMES["light"]["BG"]) else th["CARD"])
+            for ch in w.winfo_children():
+                _walk(ch)
+
+        _walk(self.root)
+        if hasattr(self, "clips"):
+            self.refresh_clips_list()
+        if hasattr(self, "vid_fit_var"):
+            self._sync_vid_edit_vars()
 
     def _build_ui(self):
         # Top Header
         top = tk.Frame(self.root, bg=CARD, highlightbackground=LINE, highlightthickness=1, padx=12, pady=8)
+        top._rep_role = "card"  # type: ignore
         top.pack(fill="x", padx=10, pady=(10, 6))
-        tk.Label(top, text="Repostium", bg="#090B0F", fg=TEXT, font=("Segoe UI", 13, "bold"), padx=10, pady=3).pack(side="left")
-        tk.Label(top, text=" Desktop Studio (Ringan • Tanpa Web Server)", bg=CARD, fg=TEXT, font=("Segoe UI", 11, "bold")).pack(side="left", padx=8)
+        if self.header_logo_photo is not None:
+            tk.Label(top, image=self.header_logo_photo, bg=CARD, bd=0).pack(side="left", padx=(0, 6))
+        else:
+            tk.Label(top, text="Repostium", bg=YELLOW, fg="#0B0D11", font=("Segoe UI", 12, "bold"), padx=8, pady=3).pack(side="left", padx=(0, 6))
+        tk.Label(top, text="Repostium Desktop Studio (Ringan • Tanpa Web Server)", bg=CARD, fg=TEXT, font=("Segoe UI", 11, "bold")).pack(side="left", padx=4)
         self._btn(top, "🧹 Bersihkan bahan/ & tmp/", self.run_cleanup, bg="#3B1A1E", fg="#FF8A8E").pack(side="right")
+        self.theme_btn = self._btn(top, "☀️ Mode Terang", self.toggle_theme)
+        self.theme_btn.pack(side="right", padx=(0, 6))
 
         # Main 3-column container (Col 3 = Live 9:16 Textbox Positioner!)
         self.body = tk.Frame(self.root, bg=BG)
+        self.body._rep_role = "bg"  # type: ignore
         self.body.pack(fill="both", expand=True, padx=10, pady=(0, 10))
         self.body.grid_rowconfigure(0, weight=1)
         self.body.grid_columnconfigure(0, weight=0, minsize=300)
@@ -214,6 +400,7 @@ class RepostiumDesktopApp:
 
         # ---- COLUMN 1: BAHAN & TIMELINE ----
         col1 = tk.Frame(self.body, bg=BG, width=300)
+        col1._rep_role = "bg"  # type: ignore
         col1.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
 
         f_bahan = self._label_frame(col1, "1. Bahan Mentah (PC / bahan/)")
@@ -224,6 +411,7 @@ class RepostiumDesktopApp:
         self._btn(r_b, "↻", self.refresh_bahan).pack(side="left", padx=(0, 4))
         self._btn(r_b, "✕", self.remove_selected_bahan, bg="#3B1A1E", fg="#FF8A8E").pack(side="right")
         self.bahan_lb = tk.Listbox(f_bahan, height=5, bg=FIELD, fg=TEXT, selectbackground=YELLOW, selectforeground="#0B0D11", bd=0, highlightthickness=1, highlightbackground=LINE, font=("Segoe UI", 9))
+        self.bahan_lb._rep_role = "accent_sel"  # type: ignore
         self.bahan_lb.pack(fill="x")
         self.bahan_lb.bind("<<ListboxSelect>>", self._on_bahan_select)
         self.bahan_lb.bind("<Double-Button-1>", self._on_bahan_double_click)
@@ -232,11 +420,14 @@ class RepostiumDesktopApp:
         f_tl = self._label_frame(col1, "2. Timeline Klip (Audio Asli Utuh)")
         f_tl.pack(fill="both", expand=True)
         self.clip_pill = tk.Label(f_tl, text="0 klip • 0.0s / 60s", bg="#1E2534", fg=GREEN, font=("Segoe UI", 8, "bold"), padx=8, pady=2)
+        self.clip_pill._rep_role = "pill"  # type: ignore
         self.clip_pill.pack(anchor="w", pady=(0, 6))
 
         r_td = tk.Frame(f_tl, bg=CARD)
         r_td.pack(fill="x", pady=(0, 6))
-        tk.Label(r_td, text="Target:", bg=CARD, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
+        lbl_t = tk.Label(r_td, text="Target:", bg=CARD, fg=MUTED, font=("Segoe UI", 8))
+        lbl_t._rep_role = "muted"  # type: ignore
+        lbl_t.pack(side="left")
         self.target_var = tk.StringVar(value=TARGET_OPTIONS[0][0])
         self.target_cb = ttk.Combobox(r_td, textvariable=self.target_var, values=[x[0] for x in TARGET_OPTIONS], state="readonly", width=26)
         self.target_cb.pack(side="right", fill="x", expand=True, padx=(4, 0))
@@ -250,12 +441,13 @@ class RepostiumDesktopApp:
         r_c1 = tk.Frame(f_tl, bg=CARD)
         r_c1.pack(fill="x", pady=(0, 4))
         self._btn(r_c1, "⚡ Highlight ~60s", lambda: self.auto_fill_clips("highlights"), bg=YELLOW, fg="#0B0D11").pack(side="left", fill="x", expand=True, padx=(0, 4))
-        self._btn(r_c1, "▶ 1 Klip", lambda: self.auto_fill_clips("continuous")).pack(side="left", padx=(0, 4))
+        self._btn(r_c1, "▶ Utuh", lambda: self.auto_fill_clips("continuous")).pack(side="left", padx=(0, 4))
         self._btn(r_c1, "✕ Klip", self.remove_selected_clip, bg="#3B1A1E", fg="#FF8A8E").pack(side="left", padx=(0, 4))
         self._btn(r_c1, "✕ All", self.clear_clips, bg="#3B1A1E", fg="#FF8A8E").pack(side="right")
 
         # ---- COLUMN 2: SUMBER, SCRIPT, BGM & RENDER ----
         col2 = tk.Frame(self.body, bg=BG)
+        col2._rep_role = "bg"  # type: ignore
         col2.grid(row=0, column=1, sticky="nsew")
 
         f_script = self._label_frame(col2, "3. Sumber (sc/) & Kartu Teks Kotak Kuning")
@@ -263,17 +455,24 @@ class RepostiumDesktopApp:
 
         r_src = tk.Frame(f_script, bg=CARD)
         r_src.pack(fill="x", pady=(0, 6))
-        tk.Label(r_src, text="Sumber:", bg=CARD, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
+        lbl_s = tk.Label(r_src, text="Sumber:", bg=CARD, fg=MUTED, font=("Segoe UI", 8))
+        lbl_s._rep_role = "muted"  # type: ignore
+        lbl_s.pack(side="left")
         self.source_var = tk.StringVar(value="sc/")
         self.source_var.trace_add("write", lambda *_: self.update_card_preview_text())
-        tk.Entry(r_src, textvariable=self.source_var, bg=FIELD, fg=TEXT, insertbackground=YELLOW, bd=0, highlightthickness=1, highlightbackground=LINE, width=18).pack(side="left", padx=4, ipady=4)
+        tk.Entry(r_src, textvariable=self.source_var, bg=FIELD, fg=TEXT, insertbackground=YELLOW, bd=0, highlightthickness=1, highlightbackground=LINE, width=22).pack(side="left", fill="x", expand=True, padx=4, ipady=4)
         self._btn(r_src, "🔍 Deteksi", self.detect_source_only).pack(side="left", padx=(0, 3))
-        self._btn(r_src, "↺ sc/", lambda: self.source_var.set("sc/")).pack(side="left", padx=(0, 10))
-        tk.Label(r_src, text="Slug:", bg=CARD, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
+        self._btn(r_src, "↺ sc/", lambda: self.source_var.set("sc/")).pack(side="left")
         self.slug_var = tk.StringVar(value="berita_repostium")
-        tk.Entry(r_src, textvariable=self.slug_var, bg=FIELD, fg=TEXT, insertbackground=YELLOW, bd=0, highlightthickness=1, highlightbackground=LINE).pack(side="left", fill="x", expand=True, padx=(4, 0), ipady=4)
 
-        tk.Label(f_script, text="Tempel Format Timestamp (00–05 DETIK Judul, 05–10 DETIK Keterangan...):", bg=CARD, fg=MUTED, font=("Segoe UI", 8), anchor="w").pack(fill="x")
+        r_raw_hdr = tk.Frame(f_script, bg=CARD)
+        r_raw_hdr.pack(fill="x", pady=(0, 2))
+        lbl_raw = tk.Label(r_raw_hdr, text="Tempel Format Timestamp (00–05 DETIK Judul, 05–10 DETIK Keterangan...):", bg=CARD, fg=MUTED, font=("Segoe UI", 8), anchor="w")
+        lbl_raw._rep_role = "muted"  # type: ignore
+        lbl_raw.pack(side="left")
+        self._btn(r_raw_hdr, "Bersihkan", self.clear_raw_script, bg="#3B1A1E", fg="#FF8A8E").pack(side="right", padx=(4, 0))
+        self._btn(r_raw_hdr, "📋 Tempel Clipboard", self.paste_raw_script).pack(side="right")
+
         self.raw_script_txt = tk.Text(f_script, height=4, bg=FIELD, fg=TEXT, insertbackground=YELLOW, bd=0, highlightthickness=1, highlightbackground=LINE, font=("Segoe UI", 9), wrap="word")
         self.raw_script_txt.pack(fill="x", pady=(2, 4))
         r_parse = tk.Frame(f_script, bg=CARD)
@@ -285,6 +484,7 @@ class RepostiumDesktopApp:
         r_cards = tk.Frame(f_script, bg=CARD)
         r_cards.pack(fill="x", pady=(0, 4))
         self.cards_lb = tk.Listbox(r_cards, height=4, width=38, bg=FIELD, fg=TEXT, selectbackground=YELLOW, selectforeground="#0B0D11", bd=0, highlightthickness=1, highlightbackground=LINE, font=("Segoe UI", 8))
+        self.cards_lb._rep_role = "accent_sel"  # type: ignore
         self.cards_lb.pack(side="left", fill="both", expand=True, padx=(0, 6))
         self.cards_lb.bind("<<ListboxSelect>>", self._on_card_select)
 
@@ -295,7 +495,9 @@ class RepostiumDesktopApp:
         self.card_edit_txt.bind("<KeyRelease>", self._on_card_edit)
         c_btns = tk.Frame(c_edit, bg=CARD)
         c_btns.pack(fill="x")
-        tk.Label(c_btns, text="Dur(s):", bg=CARD, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
+        lbl_d = tk.Label(c_btns, text="Dur(s):", bg=CARD, fg=MUTED, font=("Segoe UI", 8))
+        lbl_d._rep_role = "muted"  # type: ignore
+        lbl_d.pack(side="left")
         self.card_dur_var = tk.StringVar(value="5.0")
         e_dur = tk.Entry(c_btns, textvariable=self.card_dur_var, width=5, bg=FIELD, fg=TEXT, bd=0, highlightthickness=1, highlightbackground=LINE)
         e_dur.pack(side="left", padx=4, ipady=2)
@@ -304,6 +506,7 @@ class RepostiumDesktopApp:
         self._btn(c_btns, "✕", self.del_card, bg="#3B1A1E", fg="#FF8A8E").pack(side="left")
 
         self.meta_lbl = tk.Label(f_script, text="✓ Semua teks kartu aman dari kata pemicu moderasi Meta.", bg="#14291E", fg="#9BF2BE", font=("Segoe UI", 8), anchor="w", padx=8, pady=4, wraplength=540, justify="left")
+        self.meta_lbl._rep_role = "meta"  # type: ignore
         self.meta_lbl.pack(fill="x", pady=(4, 0))
 
         # Backsound, Metadata & Render
@@ -326,7 +529,9 @@ class RepostiumDesktopApp:
         r_bgm_c.pack(fill="x", pady=(0, 6))
         self._btn(r_bgm_c, "🎵 Pilih Audio Custom...", self.pick_custom_bgm, bg="#1C2230").pack(side="left")
         self.bgm_custom_var = tk.StringVar(value="Belum ada audio custom (klik Pilih Audio atau klik 2x file [AUD])")
-        tk.Label(r_bgm_c, textvariable=self.bgm_custom_var, bg=CARD, fg=MUTED, font=("Segoe UI", 8), anchor="w").pack(side="left", fill="x", expand=True, padx=6)
+        lbl_bc = tk.Label(r_bgm_c, textvariable=self.bgm_custom_var, bg=CARD, fg=MUTED, font=("Segoe UI", 8), anchor="w")
+        lbl_bc._rep_role = "muted"  # type: ignore
+        lbl_bc.pack(side="left", fill="x", expand=True, padx=6)
         self._btn(r_bgm_c, "✕", self.clear_custom_bgm, bg="#3B1A1E", fg="#FF8A8E").pack(side="right")
 
         r_meta = tk.Frame(f_ren, bg=CARD)
@@ -352,6 +557,7 @@ class RepostiumDesktopApp:
         self.render_clean_btn.pack(side="left")
 
         self.log_txt = tk.Text(f_ren, height=6, bg="#07090E", fg="#B8C6DE", bd=0, highlightthickness=1, highlightbackground=LINE, font=("Consolas", 8), state="disabled")
+        self.log_txt._rep_role = "log"  # type: ignore
         self.log_txt.pack(fill="both", expand=True, pady=(0, 6))
 
         r_res = tk.Frame(f_ren, bg=CARD)
@@ -530,16 +736,19 @@ class RepostiumDesktopApp:
         return self.default_video_edit
 
     def _sync_vid_edit_vars(self):
+        th = THEMES[self.theme_mode]
         cfg = self._clone_vfx(self._active_vfx_target())
         self.vid_fit_var.set(cfg["fit_mode"])
         if hasattr(self, "btn_fit_fill"):
+            self.btn_fit_fill._rep_role = "yellow" if cfg["fit_mode"] == "fill" else "ghost"  # type: ignore
+            self.btn_fit_contain._rep_role = "yellow" if cfg["fit_mode"] == "fit" else "ghost"  # type: ignore
             self.btn_fit_fill.configure(
-                bg=YELLOW if cfg["fit_mode"] == "fill" else "#1C2230",
-                fg="#0B0D11" if cfg["fit_mode"] == "fill" else TEXT,
+                bg=th["YELLOW"] if cfg["fit_mode"] == "fill" else th["GHOST_BG"],
+                fg="#0B0D11" if cfg["fit_mode"] == "fill" else th["TEXT"],
             )
             self.btn_fit_contain.configure(
-                bg=YELLOW if cfg["fit_mode"] == "fit" else "#1C2230",
-                fg="#0B0D11" if cfg["fit_mode"] == "fit" else TEXT,
+                bg=th["YELLOW"] if cfg["fit_mode"] == "fit" else th["GHOST_BG"],
+                fg="#0B0D11" if cfg["fit_mode"] == "fit" else th["TEXT"],
             )
         self.vid_zoom_var.set(int(round(cfg["video_zoom"] * 100)))
         self.vid_panx_var.set(int(round(cfg["pan_x"] * 100)))
@@ -833,16 +1042,29 @@ class RepostiumDesktopApp:
     def _on_canvas_up(self, _ev):
         self.drag_origin = None
 
+    def is_orig_dur_mode(self) -> bool:
+        return dict(TARGET_OPTIONS).get(self.target_var.get(), "59.5") == "orig"
+
     def get_target_dur(self) -> float:
         label = self.target_var.get()
         mode = dict(TARGET_OPTIONS).get(label, "59.5")
+        if mode == "orig":
+            if self.clips:
+                return max(0.0, sum(float(c.get("dur") or 0.0) for c in self.clips) - 0.3 * max(0, len(self.clips) - 1))
+            visuals = [x for x in self.bahan_items if x["type"] != "audio"]
+            return sum((5.0 if v["type"] == "image" else float(v.get("dur") or 5.0)) for v in visuals)
         if mode == "cards":
             s = sum(float(c.get("dur") or 5.0) for c in self.cards)
             return min(59.5, max(10.0, s or 59.5))
         return min(59.5, max(10.0, float(mode)))
 
     def _on_target_change(self):
-        if self.clips_auto:
+        if self.is_orig_dur_mode():
+            if any(x["type"] != "audio" for x in self.bahan_items):
+                self.auto_fill_clips("continuous")
+            else:
+                self.refresh_clips_list()
+        elif self.clips_auto:
             self.auto_fill_clips(self.last_auto_mode)
         else:
             self.refresh_clips_list()
@@ -852,15 +1074,19 @@ class RepostiumDesktopApp:
         if not visuals:
             messagebox.showwarning("Bahan Kosong", "Tambahkan video/foto lewat tombol '+ Pilih Video/Foto PC' atau taruh di folder bahan/.")
             return
+        orig_mode = self.is_orig_dur_mode()
         target = self.get_target_dur()
         self.clips_auto = True
-        self.last_auto_mode = mode
+        self.last_auto_mode = "continuous" if orig_mode else mode
         self.clips = []
         self.selected_clip_idx = -1
         if len(visuals) == 1:
             v = visuals[0]
             vfx = self._clone_vfx(v)
-            if mode == "highlights" and v["dur"] > target + 3.0:
+            if orig_mode:
+                span = max(5.0, sum(float(c.get("dur") or 5.0) for c in self.cards) or 15.0) if v["type"] == "image" else max(1.0, round(float(v.get("dur") or 5.0), 2))
+                self.clips.append({"name": f"01_{Path(v['name']).stem[:16]}", "src": v["src"], "t0": 0.0, "t1": span, "dur": span, "zoom": [1.0, 1.03], "censors": [], **vfx})
+            elif mode == "highlights" and v["dur"] > target + 3.0:
                 n_seg = 6
                 seg_dur = round((target + 0.3 * (n_seg - 1)) / n_seg, 2)
                 max_st = max(0.0, v["dur"] - seg_dur)
@@ -871,6 +1097,10 @@ class RepostiumDesktopApp:
             else:
                 span = round(min(v["dur"], target), 2)
                 self.clips.append({"name": f"01_{Path(v['name']).stem[:16]}", "src": v["src"], "t0": 0.0, "t1": span, "dur": span, "zoom": [1.0, 1.03], "censors": [], **vfx})
+        elif orig_mode:
+            for idx, v in enumerate(visuals):
+                span = 5.0 if v["type"] == "image" else max(1.0, round(float(v.get("dur") or 5.0), 2))
+                self.clips.append({"name": f"{idx+1:02d}_{Path(v['name']).stem[:16]}", "src": v["src"], "t0": 0.0, "t1": span, "dur": span, "zoom": [1.0, 1.03], "censors": [], **self._clone_vfx(v)})
         else:
             tot_avail = sum(v["dur"] for v in visuals)
             need_sum = target + 0.3 * max(0, len(visuals) - 1)
@@ -891,11 +1121,14 @@ class RepostiumDesktopApp:
         self._redraw_canvas(fetch_frame=False)
 
     def refresh_clips_list(self):
+        th = THEMES[self.theme_mode]
         self.clips_lb.delete(0, "end")
         total = max(0.0, sum(c["dur"] for c in self.clips) - 0.3 * max(0, len(self.clips) - 1))
+        orig_mode = self.is_orig_dur_mode()
         target = self.get_target_dur()
-        ok_color = RED if (total > 59.8 or (self.clips and total < target * 0.75)) else GREEN
-        self.clip_pill.configure(text=f"{len(self.clips)} klip • {total:.1f}s / {target:.0f}s", fg=ok_color)
+        ok_color = th["RED"] if (not orig_mode and (total > 59.8 or (self.clips and total < target * 0.75))) else th["GREEN"]
+        pill_txt = f"{len(self.clips)} klip • {total:.1f}s (Asli)" if orig_mode else f"{len(self.clips)} klip • {total:.1f}s / {target:.0f}s"
+        self.clip_pill.configure(text=pill_txt, fg=ok_color, bg=th["PILL_BG"])
         for i, c in enumerate(self.clips, 1):
             nm = Path(c["src"]).name[:20]
             mode_tag = "Fit+Blur" if c.get("fit_mode") == "fit" else "Fill"
@@ -903,6 +1136,20 @@ class RepostiumDesktopApp:
             self.clips_lb.insert("end", f"#{i} {nm} | {c['t0']}→{c['t1']}s ({mode_tag} {zm_tag})")
         if 0 <= self.selected_clip_idx < len(self.clips):
             self.clips_lb.selection_set(self.selected_clip_idx)
+
+    def paste_raw_script(self):
+        try:
+            txt = self.root.clipboard_get()
+        except Exception:
+            txt = ""
+        if not str(txt).strip():
+            return messagebox.showinfo("Info", "Clipboard kosong atau belum ada teks yang disalin.")
+        self.raw_script_txt.delete("1.0", "end")
+        self.raw_script_txt.insert("1.0", txt)
+
+    def clear_raw_script(self):
+        self.raw_script_txt.delete("1.0", "end")
+        self.raw_script_txt.focus_set()
 
     def parse_raw_script(self):
         raw = self.raw_script_txt.get("1.0", "end").strip()
@@ -995,13 +1242,16 @@ class RepostiumDesktopApp:
         self.check_meta_live()
 
     def check_meta_live(self):
+        th = THEMES[self.theme_mode]
         combined = " ".join(c["text"] for c in self.cards)
         issues = check_meta_safety(combined)
         if not issues:
-            self.meta_lbl.configure(text="✓ Semua teks kartu aman dari kata pemicu moderasi Meta.", bg="#14291E", fg="#9BF2BE")
+            self.meta_has_warn = False
+            self.meta_lbl.configure(text="✓ Semua teks kartu aman dari kata pemicu moderasi Meta.", bg=th["META_OK_BG"], fg=th["META_OK_FG"])
         else:
+            self.meta_has_warn = True
             s = "; ".join(f'"{x["found"]}" → {x["suggestion"]}' for x in issues[:4])
-            self.meta_lbl.configure(text=f"⚠ Kata Sensitif Meta: {s}", bg="#3B1A1E", fg="#FFB3B5")
+            self.meta_lbl.configure(text=f"⚠ Kata Sensitif Meta: {s}", bg=th["META_WARN_BG"], fg=th["META_WARN_FG"])
 
     def soften_all_cards(self):
         for c in self.cards:
@@ -1091,8 +1341,9 @@ class RepostiumDesktopApp:
         if not self.clips:
             return
         total_clip = max(0.0, sum(c["dur"] for c in self.clips) - 0.3 * max(0, len(self.clips) - 1))
+        orig_mode = self.is_orig_dur_mode()
         target_dur = self.get_target_dur()
-        if total_clip < target_dur * 0.70:
+        if not orig_mode and total_clip < target_dur * 0.70:
             if not messagebox.askyesno("Konfirmasi Durasi", f"Total klip baru {total_clip:.1f}s (target {target_dur:.0f}s). Tetap lanjut render?"):
                 return
 
@@ -1109,6 +1360,7 @@ class RepostiumDesktopApp:
             "box_x": round(float(self.box_x), 4),
             "box_y": round(float(self.box_y), 6),
             "box_scale": round(float(self.box_scale), 3),
+            "cap_duration": not orig_mode,
             "cards": valid_cards,
             "clips": self.clips,
             "metadata": {

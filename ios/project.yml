@@ -8,8 +8,8 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     PRODUCT_BUNDLE_IDENTIFIER: id.repostium.studio
-    MARKETING_VERSION: "1.0.9"
-    CURRENT_PROJECT_VERSION: "10"
+    MARKETING_VERSION: "1.1.0"
+    CURRENT_PROJECT_VERSION: "11"
     INFOPLIST_FILE: RepostiumStudio/Info.plist
     CODE_SIGNING_ALLOWED: "NO"
     CODE_SIGNING_REQUIRED: "NO"
@@ -31,6 +31,8 @@ targets:
       - path: RepostiumStudio/Resources/studio.html
         buildPhase: resources
       - path: RepostiumStudio/Resources/repostium_textbox.png
+        buildPhase: resources
+      - path: RepostiumStudio/Resources/logo.png
         buildPhase: resources
       - path: RepostiumStudio/Resources/fonts
         type: folder

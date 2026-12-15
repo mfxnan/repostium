@@ -37,4 +37,5 @@ struct RenderRequest {
     let youtubeTitle: String
     let hashtags: String
     let pinnedComment: String
+    let allowOver60: Bool
 }

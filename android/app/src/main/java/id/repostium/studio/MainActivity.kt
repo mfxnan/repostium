@@ -539,6 +539,21 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun readClipboardText(): String {
+            return try {
+                val cm = getSystemService(android.content.ClipboardManager::class.java)
+                val clip = cm?.primaryClip
+                if (clip != null && clip.itemCount > 0) {
+                    clip.getItemAt(0).coerceToText(this@MainActivity)?.toString() ?: ""
+                } else {
+                    ""
+                }
+            } catch (_: Exception) {
+                ""
+            }
+        }
+
+        @JavascriptInterface
         fun parseScript(rawText: String): String {
             val parsed = RepostiumScriptParser.parseTimestampedScript(rawText)
             val cardsArr = JSONArray()
@@ -683,7 +698,8 @@ class MainActivity : AppCompatActivity() {
                         clips = clips,
                         youtubeTitle = obj.optString("youtubeTitle", ""),
                         hashtags = obj.optString("hashtags", "#Repostium #RepostiumMedia"),
-                        pinnedComment = obj.optString("pinnedComment", "")
+                        pinnedComment = obj.optString("pinnedComment", ""),
+                        allowOver60 = obj.optBoolean("allowOver60", false)
                     )
 
                     gpuRenderer.startRender(

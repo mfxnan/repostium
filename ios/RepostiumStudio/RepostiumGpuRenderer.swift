@@ -333,7 +333,7 @@ final class RepostiumGpuRenderer {
             )
         }
         var totalDurSec = plan.reduce(0.0) { $0 + $1.dur }
-        if totalDurSec > 59.8 {
+        if !req.allowOver60 && totalDurSec > 59.8 {
             let scale = 59.5 / totalDurSec
             plan = plan.map { c in
                 let nd = max(1.0, c.dur * scale)
