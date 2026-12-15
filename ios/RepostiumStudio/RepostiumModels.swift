@@ -16,6 +16,11 @@ struct ClipItem {
     let t1: Double
     let dur: Double
     let muteAudio: Bool
+    let fitMode: String
+    let videoZoom: Double
+    let panX: Double
+    let panY: Double
+    let bgBlur: Double
 }
 
 struct RenderRequest {

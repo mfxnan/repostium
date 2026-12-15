@@ -660,7 +660,12 @@ class MainActivity : AppCompatActivity() {
                                 t0 = cl.optDouble("t0", 0.0).toFloat(),
                                 t1 = cl.optDouble("t1", 5.0).toFloat(),
                                 dur = cl.optDouble("dur", 5.0).toFloat(),
-                                muteAudio = cl.optBoolean("muteAudio", false)
+                                muteAudio = cl.optBoolean("muteAudio", false),
+                                fitMode = cl.optString("fitMode", "fill"),
+                                videoZoom = cl.optDouble("videoZoom", 1.0).toFloat(),
+                                panX = cl.optDouble("panX", 0.0).toFloat(),
+                                panY = cl.optDouble("panY", 0.0).toFloat(),
+                                bgBlur = cl.optDouble("bgBlur", 65.0).toFloat()
                             )
                         )
                     }

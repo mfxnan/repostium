@@ -62,10 +62,11 @@ if sys.platform == "win32":
 
     subprocess.Popen = _QuietPopen  # type: ignore
 
+import numpy as np
 from cleanup import cleanup_workspace
 from inspect_bahan import AUDIO_EXTS, VIDEO_EXTS, ffprobe_info
 from make_video import _compact_social_post, run_project_pipeline
-from media_backend import extract_single_frame_pil, probe_video_meta
+from media_backend import extract_single_frame_pil, probe_video_meta, transform_canvas_rgb
 from meta_checker import auto_soften_text, check_meta_safety
 from parse_script import detect_source_from_text, parse_timestamped_script
 
@@ -131,6 +132,15 @@ class RepostiumDesktopApp:
         self.bahan_items: list[dict] = []
         self.external_items: list[dict] = []
         self.active_media: dict | None = None
+        self.selected_clip_idx: int = -1
+        self.default_video_edit: dict = {
+            "fit_mode": "fill",
+            "video_zoom": 1.0,
+            "pan_x": 0.0,
+            "pan_y": 0.0,
+            "bg_blur": 65.0,
+        }
+        self.raw_preview_pil = None
         self.clips: list[dict] = []
         self.clips_auto = False
         self.last_auto_mode = "highlights"
@@ -211,11 +221,13 @@ class RepostiumDesktopApp:
         r_b = tk.Frame(f_bahan, bg=CARD)
         r_b.pack(fill="x", pady=(0, 6))
         self._btn(r_b, "+ Pilih Video/Foto PC", self.pick_pc_files, bg=YELLOW, fg="#0B0D11").pack(side="left", fill="x", expand=True, padx=(0, 4))
-        self._btn(r_b, "↻ Refresh", self.refresh_bahan).pack(side="right")
+        self._btn(r_b, "↻", self.refresh_bahan).pack(side="left", padx=(0, 4))
+        self._btn(r_b, "✕", self.remove_selected_bahan, bg="#3B1A1E", fg="#FF8A8E").pack(side="right")
         self.bahan_lb = tk.Listbox(f_bahan, height=5, bg=FIELD, fg=TEXT, selectbackground=YELLOW, selectforeground="#0B0D11", bd=0, highlightthickness=1, highlightbackground=LINE, font=("Segoe UI", 9))
         self.bahan_lb.pack(fill="x")
         self.bahan_lb.bind("<<ListboxSelect>>", self._on_bahan_select)
         self.bahan_lb.bind("<Double-Button-1>", self._on_bahan_double_click)
+        self.bahan_lb.bind("<Delete>", lambda _e: self.remove_selected_bahan())
 
         f_tl = self._label_frame(col1, "2. Timeline Klip (Audio Asli Utuh)")
         f_tl.pack(fill="both", expand=True)
@@ -232,12 +244,15 @@ class RepostiumDesktopApp:
 
         self.clips_lb = tk.Listbox(f_tl, height=9, bg=FIELD, fg=TEXT, selectbackground="#252C3B", bd=0, highlightthickness=1, highlightbackground=LINE, font=("Segoe UI", 9))
         self.clips_lb.pack(fill="both", expand=True, pady=(0, 6))
+        self.clips_lb.bind("<<ListboxSelect>>", self._on_clip_select)
+        self.clips_lb.bind("<Delete>", lambda _e: self.remove_selected_clip())
 
         r_c1 = tk.Frame(f_tl, bg=CARD)
         r_c1.pack(fill="x", pady=(0, 4))
         self._btn(r_c1, "⚡ Highlight ~60s", lambda: self.auto_fill_clips("highlights"), bg=YELLOW, fg="#0B0D11").pack(side="left", fill="x", expand=True, padx=(0, 4))
-        self._btn(r_c1, "▶ 1 Klip Utuh", lambda: self.auto_fill_clips("continuous")).pack(side="left", padx=(0, 4))
-        self._btn(r_c1, "✕", self.clear_clips, bg="#3B1A1E", fg="#FF8A8E").pack(side="right")
+        self._btn(r_c1, "▶ 1 Klip", lambda: self.auto_fill_clips("continuous")).pack(side="left", padx=(0, 4))
+        self._btn(r_c1, "✕ Klip", self.remove_selected_clip, bg="#3B1A1E", fg="#FF8A8E").pack(side="left", padx=(0, 4))
+        self._btn(r_c1, "✕ All", self.clear_clips, bg="#3B1A1E", fg="#FF8A8E").pack(side="right")
 
         # ---- COLUMN 2: SUMBER, SCRIPT, BGM & RENDER ----
         col2 = tk.Frame(self.body, bg=BG)
@@ -376,11 +391,40 @@ class RepostiumDesktopApp:
         self.box_x_var = tk.IntVar(value=0)
         self.box_scale_var = tk.IntVar(value=100)
 
-        tk.Scale(self.col3, from_=14.0, to=87.0, resolution=0.5, orient="horizontal", variable=self.box_y_var, command=lambda _v: self._on_pos_slider(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Posisi Vertikal (%)", font=("Segoe UI", 8)).pack(fill="x")
+        tk.Scale(self.col3, from_=14.0, to=87.0, resolution=0.5, orient="horizontal", variable=self.box_y_var, command=lambda _v: self._on_pos_slider(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Posisi Vertikal Textbox (%)", font=("Segoe UI", 8)).pack(fill="x")
         r_sl = tk.Frame(self.col3, bg=CARD)
         r_sl.pack(fill="x")
-        tk.Scale(r_sl, from_=-25, to=25, resolution=1, orient="horizontal", variable=self.box_x_var, command=lambda _v: self._on_pos_slider(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Kiri/Kanan (%)", font=("Segoe UI", 8), length=128).pack(side="left", fill="x", expand=True, padx=(0, 4))
+        tk.Scale(r_sl, from_=-25, to=25, resolution=1, orient="horizontal", variable=self.box_x_var, command=lambda _v: self._on_pos_slider(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Box X (%)", font=("Segoe UI", 8), length=128).pack(side="left", fill="x", expand=True, padx=(0, 4))
         tk.Scale(r_sl, from_=65, to=105, resolution=1, orient="horizontal", variable=self.box_scale_var, command=lambda _v: self._on_pos_slider(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Ukuran (%)", font=("Segoe UI", 8), length=128).pack(side="right", fill="x", expand=True)
+
+        # Video Crop / Resize / Zoom / Background Blur controls
+        r_vf = tk.Frame(self.col3, bg=CARD)
+        r_vf.pack(fill="x", pady=(6, 2))
+        self.vid_fit_var = tk.StringVar(value="fill")
+        self.btn_fit_fill = self._btn(r_vf, "Fill 9:16", lambda: self.set_video_fit_mode("fill"), bg=YELLOW, fg="#0B0D11")
+        self.btn_fit_fill.pack(side="left", fill="x", expand=True, padx=(0, 3))
+        self.btn_fit_contain = self._btn(r_vf, "Fit + Blur", lambda: self.set_video_fit_mode("fit"))
+        self.btn_fit_contain.pack(side="left", fill="x", expand=True)
+
+        self.vid_zoom_var = tk.IntVar(value=100)
+        self.vid_panx_var = tk.IntVar(value=0)
+        self.vid_pany_var = tk.IntVar(value=0)
+        self.vid_blur_var = tk.IntVar(value=65)
+
+        r_vz = tk.Frame(self.col3, bg=CARD)
+        r_vz.pack(fill="x")
+        tk.Scale(r_vz, from_=50, to=250, resolution=2, orient="horizontal", variable=self.vid_zoom_var, command=lambda _v: self._on_vid_edit_slider(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Zoom Video (%)", font=("Segoe UI", 8), length=128).pack(side="left", fill="x", expand=True, padx=(0, 4))
+        tk.Scale(r_vz, from_=0, to=100, resolution=2, orient="horizontal", variable=self.vid_blur_var, command=lambda _v: self._on_vid_edit_slider(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Bg Blur (%)", font=("Segoe UI", 8), length=128).pack(side="right", fill="x", expand=True)
+
+        r_vp = tk.Frame(self.col3, bg=CARD)
+        r_vp.pack(fill="x")
+        tk.Scale(r_vp, from_=-50, to=50, resolution=1, orient="horizontal", variable=self.vid_panx_var, command=lambda _v: self._on_vid_edit_slider(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Crop X (%)", font=("Segoe UI", 8), length=128).pack(side="left", fill="x", expand=True, padx=(0, 4))
+        tk.Scale(r_vp, from_=-50, to=50, resolution=1, orient="horizontal", variable=self.vid_pany_var, command=lambda _v: self._on_vid_edit_slider(), bg=CARD, fg=TEXT, highlightthickness=0, troughcolor=FIELD, label="Crop Y (%)", font=("Segoe UI", 8), length=128).pack(side="right", fill="x", expand=True)
+
+        r_va = tk.Frame(self.col3, bg=CARD)
+        r_va.pack(fill="x", pady=(3, 0))
+        self._btn(r_va, "Reset Frame", self.reset_video_edit).pack(side="left", padx=(0, 4))
+        self._btn(r_va, "Terapkan ke Semua", self.apply_video_edit_all).pack(side="right", fill="x", expand=True)
 
     def set_box_preset(self, pos: str):
         if pos == "top":
@@ -468,15 +512,100 @@ class RepostiumDesktopApp:
         if added:
             self.refresh_bahan()
 
+    def _clone_vfx(self, src: dict | None) -> dict:
+        s = src or self.default_video_edit
+        return {
+            "fit_mode": "fit" if str(s.get("fit_mode", "fill")).lower() == "fit" else "fill",
+            "video_zoom": max(0.5, min(2.5, float(s.get("video_zoom", 1.0) or 1.0))),
+            "pan_x": max(-0.5, min(0.5, float(s.get("pan_x", 0.0) or 0.0))),
+            "pan_y": max(-0.5, min(0.5, float(s.get("pan_y", 0.0) or 0.0))),
+            "bg_blur": max(0.0, min(100.0, float(s.get("bg_blur", 65.0) if s.get("bg_blur") is not None else 65.0))),
+        }
+
+    def _active_vfx_target(self) -> dict:
+        if 0 <= self.selected_clip_idx < len(self.clips):
+            return self.clips[self.selected_clip_idx]
+        if self.active_media is not None:
+            return self.active_media
+        return self.default_video_edit
+
+    def _sync_vid_edit_vars(self):
+        cfg = self._clone_vfx(self._active_vfx_target())
+        self.vid_fit_var.set(cfg["fit_mode"])
+        if hasattr(self, "btn_fit_fill"):
+            self.btn_fit_fill.configure(
+                bg=YELLOW if cfg["fit_mode"] == "fill" else "#1C2230",
+                fg="#0B0D11" if cfg["fit_mode"] == "fill" else TEXT,
+            )
+            self.btn_fit_contain.configure(
+                bg=YELLOW if cfg["fit_mode"] == "fit" else "#1C2230",
+                fg="#0B0D11" if cfg["fit_mode"] == "fit" else TEXT,
+            )
+        self.vid_zoom_var.set(int(round(cfg["video_zoom"] * 100)))
+        self.vid_panx_var.set(int(round(cfg["pan_x"] * 100)))
+        self.vid_pany_var.set(int(round(cfg["pan_y"] * 100)))
+        self.vid_blur_var.set(int(round(cfg["bg_blur"])))
+
+    def _commit_vid_edit(self, next_vfx: dict):
+        if 0 <= self.selected_clip_idx < len(self.clips):
+            self.clips[self.selected_clip_idx].update(next_vfx)
+        elif self.active_media is not None:
+            self.active_media.update(next_vfx)
+            for c in self.clips:
+                if c.get("src") == self.active_media.get("src"):
+                    c.update(next_vfx)
+        else:
+            self.default_video_edit.update(next_vfx)
+        self._sync_vid_edit_vars()
+        self.refresh_clips_list()
+        self._redraw_canvas(fetch_frame=False)
+
+    def set_video_fit_mode(self, mode: str):
+        cur = self._clone_vfx(self._active_vfx_target())
+        cur["fit_mode"] = "fit" if mode == "fit" else "fill"
+        if cur["fit_mode"] == "fit" and cur["bg_blur"] <= 0:
+            cur["bg_blur"] = 65.0
+        self._commit_vid_edit(cur)
+
+    def _on_vid_edit_slider(self):
+        cur = self._clone_vfx(self._active_vfx_target())
+        cur.update({
+            "video_zoom": float(self.vid_zoom_var.get()) / 100.0,
+            "pan_x": float(self.vid_panx_var.get()) / 100.0,
+            "pan_y": float(self.vid_pany_var.get()) / 100.0,
+            "bg_blur": float(self.vid_blur_var.get()),
+        })
+        self._commit_vid_edit(cur)
+
+    def reset_video_edit(self):
+        self._commit_vid_edit({"fit_mode": "fill", "video_zoom": 1.0, "pan_x": 0.0, "pan_y": 0.0, "bg_blur": 65.0})
+
+    def apply_video_edit_all(self):
+        vfx = self._clone_vfx(self._active_vfx_target())
+        self.default_video_edit.update(vfx)
+        for it in self.bahan_items:
+            it.update(vfx)
+        for c in self.clips:
+            c.update(vfx)
+        self._sync_vid_edit_vars()
+        self.refresh_clips_list()
+        self._redraw_canvas(fetch_frame=False)
+
     def refresh_bahan(self):
         bahan_dir = REPO_ROOT / "bahan"
         bahan_dir.mkdir(exist_ok=True)
-        items = list(self.external_items)
+        prev_vfx = {it["path"]: self._clone_vfx(it) for it in self.bahan_items}
+        items = []
+        for it in self.external_items:
+            merged = dict(it)
+            merged.update(prev_vfx.get(it["path"], self._clone_vfx(None)))
+            items.append(merged)
         for p in sorted(bahan_dir.iterdir()):
             if not p.is_file() or p.name.startswith("."):
                 continue
             item = self._probe_file(p, f"bahan/{p.name}")
             if item:
+                item.update(prev_vfx.get(item["path"], self._clone_vfx(None)))
                 items.append(item)
         self.bahan_items = items
         self.bahan_lb.delete(0, "end")
@@ -488,6 +617,67 @@ class RepostiumDesktopApp:
                     self.bahan_lb.selection_set(idx)
                     self._select_media(it)
                     break
+
+    def remove_selected_bahan(self):
+        sel = self.bahan_lb.curselection()
+        if not sel:
+            return
+        idx = sel[0]
+        if idx < 0 or idx >= len(self.bahan_items):
+            return
+        target = self.bahan_items[idx]
+        self.external_items = [x for x in self.external_items if x["path"] != target["path"]]
+        if str(target.get("src", "")).startswith("bahan/"):
+            try:
+                Path(target["path"]).unlink(missing_ok=True)
+            except Exception:
+                pass
+        self.clips = [c for c in self.clips if c.get("src") != target.get("src")]
+        if self.selected_clip_idx >= len(self.clips):
+            self.selected_clip_idx = -1
+        if self.active_media and self.active_media.get("path") == target.get("path"):
+            self.active_media = None
+            self.raw_preview_pil = None
+            self.preview_photo = None
+        self.refresh_bahan()
+        self.refresh_clips_list()
+        if not self.active_media:
+            self._redraw_canvas(fetch_frame=False)
+
+    def remove_selected_clip(self):
+        sel = self.clips_lb.curselection()
+        if not sel:
+            return
+        idx = sel[0]
+        if idx < 0 or idx >= len(self.clips):
+            return
+        self.clips.pop(idx)
+        self.clips_auto = False
+        self.selected_clip_idx = -1
+        self.refresh_clips_list()
+        self._sync_vid_edit_vars()
+        self._redraw_canvas(fetch_frame=False)
+
+    def _on_clip_select(self, _evt=None):
+        sel = self.clips_lb.curselection()
+        if not sel:
+            return
+        idx = sel[0]
+        if idx < 0 or idx >= len(self.clips):
+            return
+        self.selected_clip_idx = idx
+        c = self.clips[idx]
+        m = next((x for x in self.bahan_items if x.get("src") == c.get("src")), None)
+        if m is not None and m.get("type") != "audio":
+            self.active_media = m
+            self.media_lbl.configure(text=f"Klip #{idx+1}: {m['name'][:26]} ({c['t0']}→{c['t1']}s)")
+            self.scrub_scale.configure(to=max(0.5, m["dur"] - 0.1))
+            self.scrub_var.set(round(min(max(0.0, m["dur"] - 0.1), float(c.get("t0", 0.0)) + 0.2), 1))
+            self._sync_vid_edit_vars()
+            self._redraw_canvas(fetch_frame=True)
+        else:
+            self._sync_vid_edit_vars()
+            self._redraw_canvas(fetch_frame=False)
 
     def _on_bahan_select(self, _evt=None):
         sel = self.bahan_lb.curselection()
@@ -507,9 +697,11 @@ class RepostiumDesktopApp:
 
     def _select_media(self, it: dict):
         self.active_media = it
+        self.selected_clip_idx = -1
         self.media_lbl.configure(text=f"Preview: {it['name'][:28]} ({it['dur']}s)")
         self.scrub_scale.configure(to=max(0.5, it["dur"] - 0.1))
         self.scrub_var.set(round(min(1.0, it["dur"] * 0.2), 1))
+        self._sync_vid_edit_vars()
         self._redraw_canvas(fetch_frame=True)
 
     def _on_scrub(self):
@@ -582,23 +774,24 @@ class RepostiumDesktopApp:
     def _redraw_canvas(self, fetch_frame: bool = False):
         self.canvas.delete("all")
         if fetch_frame and self.active_media:
-            im = extract_single_frame_pil(Path(self.active_media["path"]), float(self.scrub_var.get()))
-            if im is not None:
-                fw, fh = im.size
-                ar = CANVAS_W / CANVAS_H
-                if (fw / fh) > ar:
-                    ch = fh
-                    cw = int(round(ch * ar))
-                else:
-                    cw = fw
-                    ch = int(round(cw / ar))
-                x0 = max(0, (fw - cw) // 2)
-                y0 = max(0, (fh - ch) // 2)
-                crop = im.crop((x0, y0, x0 + cw, y0 + ch)).resize((CANVAS_W, CANVAS_H), Image.Resampling.BILINEAR)
-                self.preview_photo = ImageTk.PhotoImage(crop)
-        if self.preview_photo is not None:
+            self.raw_preview_pil = extract_single_frame_pil(Path(self.active_media["path"]), float(self.scrub_var.get()))
+        if self.raw_preview_pil is not None:
+            cfg = self._clone_vfx(self._active_vfx_target())
+            arr = np.asarray(self.raw_preview_pil.convert("RGB"), dtype=np.uint8)
+            comp = transform_canvas_rgb(
+                arr,
+                CANVAS_W,
+                CANVAS_H,
+                fit_mode=cfg["fit_mode"],
+                zoom=cfg["video_zoom"],
+                pan_x=cfg["pan_x"],
+                pan_y=cfg["pan_y"],
+                bg_blur=cfg["bg_blur"],
+            )
+            self.preview_photo = ImageTk.PhotoImage(Image.fromarray(comp))
             self.canvas.create_image(0, 0, anchor="nw", image=self.preview_photo)
         else:
+            self.preview_photo = None
             self.canvas.create_text(CANVAS_W // 2, CANVAS_H // 2, text="Preview Video 9:16\n(Pilih media di kiri)", fill="#52607A", font=("Segoe UI", 9), justify="center")
 
         # Scaled & positioned Repostium official unified template PNG preview
@@ -663,8 +856,10 @@ class RepostiumDesktopApp:
         self.clips_auto = True
         self.last_auto_mode = mode
         self.clips = []
+        self.selected_clip_idx = -1
         if len(visuals) == 1:
             v = visuals[0]
+            vfx = self._clone_vfx(v)
             if mode == "highlights" and v["dur"] > target + 3.0:
                 n_seg = 6
                 seg_dur = round((target + 0.3 * (n_seg - 1)) / n_seg, 2)
@@ -672,23 +867,28 @@ class RepostiumDesktopApp:
                 for i in range(n_seg):
                     t0 = round((max_st * i) / max(1, n_seg - 1), 2)
                     t1 = round(min(v["dur"], t0 + seg_dur), 2)
-                    self.clips.append({"name": f"{i+1:02d}_hl_{int(round(t0))}s", "src": v["src"], "t0": t0, "t1": t1, "dur": round(t1 - t0, 2), "zoom": [1.0, 1.03], "censors": []})
+                    self.clips.append({"name": f"{i+1:02d}_hl_{int(round(t0))}s", "src": v["src"], "t0": t0, "t1": t1, "dur": round(t1 - t0, 2), "zoom": [1.0, 1.03], "censors": [], **vfx})
             else:
                 span = round(min(v["dur"], target), 2)
-                self.clips.append({"name": f"01_{Path(v['name']).stem[:16]}", "src": v["src"], "t0": 0.0, "t1": span, "dur": span, "zoom": [1.0, 1.03], "censors": []})
+                self.clips.append({"name": f"01_{Path(v['name']).stem[:16]}", "src": v["src"], "t0": 0.0, "t1": span, "dur": span, "zoom": [1.0, 1.03], "censors": [], **vfx})
         else:
             tot_avail = sum(v["dur"] for v in visuals)
             need_sum = target + 0.3 * max(0, len(visuals) - 1)
             for idx, v in enumerate(visuals):
                 share = v["dur"] if tot_avail <= need_sum else min(v["dur"], max(2.5, need_sum * (v["dur"] / tot_avail)))
                 span = round(share, 2)
-                self.clips.append({"name": f"{idx+1:02d}_{Path(v['name']).stem[:16]}", "src": v["src"], "t0": 0.0, "t1": span, "dur": span, "zoom": [1.0, 1.03], "censors": []})
+                self.clips.append({"name": f"{idx+1:02d}_{Path(v['name']).stem[:16]}", "src": v["src"], "t0": 0.0, "t1": span, "dur": span, "zoom": [1.0, 1.03], "censors": [], **self._clone_vfx(v)})
         self.refresh_clips_list()
+        self._sync_vid_edit_vars()
+        self._redraw_canvas(fetch_frame=False)
 
     def clear_clips(self):
         self.clips = []
         self.clips_auto = False
+        self.selected_clip_idx = -1
         self.refresh_clips_list()
+        self._sync_vid_edit_vars()
+        self._redraw_canvas(fetch_frame=False)
 
     def refresh_clips_list(self):
         self.clips_lb.delete(0, "end")
@@ -697,8 +897,12 @@ class RepostiumDesktopApp:
         ok_color = RED if (total > 59.8 or (self.clips and total < target * 0.75)) else GREEN
         self.clip_pill.configure(text=f"{len(self.clips)} klip • {total:.1f}s / {target:.0f}s", fg=ok_color)
         for i, c in enumerate(self.clips, 1):
-            nm = Path(c["src"]).name[:24]
-            self.clips_lb.insert("end", f"#{i} {nm} | {c['t0']}→{c['t1']}s ({c['dur']}s)")
+            nm = Path(c["src"]).name[:20]
+            mode_tag = "Fit+Blur" if c.get("fit_mode") == "fit" else "Fill"
+            zm_tag = f"{int(round(float(c.get('video_zoom', 1.0)) * 100))}%"
+            self.clips_lb.insert("end", f"#{i} {nm} | {c['t0']}→{c['t1']}s ({mode_tag} {zm_tag})")
+        if 0 <= self.selected_clip_idx < len(self.clips):
+            self.clips_lb.selection_set(self.selected_clip_idx)
 
     def parse_raw_script(self):
         raw = self.raw_script_txt.get("1.0", "end").strip()

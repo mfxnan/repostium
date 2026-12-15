@@ -383,7 +383,12 @@ final class ViewController: UIViewController,
                 t0: (cl["t0"] as? NSNumber)?.doubleValue ?? 0.0,
                 t1: (cl["t1"] as? NSNumber)?.doubleValue ?? 5.0,
                 dur: (cl["dur"] as? NSNumber)?.doubleValue ?? 5.0,
-                muteAudio: (cl["muteAudio"] as? Bool) ?? false
+                muteAudio: (cl["muteAudio"] as? Bool) ?? false,
+                fitMode: (cl["fitMode"] as? String) ?? "fill",
+                videoZoom: (cl["videoZoom"] as? NSNumber)?.doubleValue ?? 1.0,
+                panX: (cl["panX"] as? NSNumber)?.doubleValue ?? 0.0,
+                panY: (cl["panY"] as? NSNumber)?.doubleValue ?? 0.0,
+                bgBlur: (cl["bgBlur"] as? NSNumber)?.doubleValue ?? 65.0
             )
         }
 

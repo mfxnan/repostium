@@ -190,10 +190,12 @@ class RepostiumGpuRenderer(private val context: Context) {
             }
 
             val videoEffects = listOf<Effect>(
-                Presentation.createForWidthAndHeight(
-                    RepostiumCardRenderer.OUT_W,
-                    RepostiumCardRenderer.OUT_H,
-                    Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
+                RepostiumVideoCanvasEffect(
+                    fitMode = clip.fitMode,
+                    zoom = clip.videoZoom,
+                    panX = clip.panX,
+                    panY = clip.panY,
+                    bgBlur = clip.bgBlur
                 ),
                 RepostiumColorGradeEffect(),
                 overlayEffect

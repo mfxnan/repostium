@@ -28,6 +28,7 @@ from media_backend import (
     iter_clip_frames_rgb,
     probe_video_meta,
     save_contact_sheet,
+    transform_canvas_rgb,
 )
 
 W, H, FPS = 1080, 1920, 30
@@ -346,14 +347,35 @@ def interp_box(keyframes, u: float):
     return keyframes[-1][1]
 
 
-def render_clip(src_path: Path, t_start: float, t_end: float, out_dur: float,
-                censors=None, zoom_range=(1.00, 1.03)):
+def render_clip(
+    src_path: Path,
+    t_start: float,
+    t_end: float,
+    out_dur: float,
+    censors=None,
+    zoom_range=(1.00, 1.03),
+    fit_mode: str = "fill",
+    video_zoom: float = 1.0,
+    pan_x: float = 0.0,
+    pan_y: float = 0.0,
+    bg_blur: float = 65.0,
+):
     """Yield processed 1080x1920 RGB uint8 frames one-by-one with O(1) RAM."""
     n_out = max(1, int(round(out_dur * FPS)))
+    mode = (fit_mode or "fill").strip().lower()
+    vz = max(0.35, min(3.0, float(video_zoom or 1.0)))
+    px = max(-0.55, min(0.55, float(pan_x or 0.0)))
+    py = max(-0.55, min(0.55, float(pan_y or 0.0)))
+    blur = max(0.0, min(100.0, float(bg_blur if bg_blur is not None else 65.0)))
+    custom_canvas = (mode != "fill") or abs(px) > 1e-4 or abs(py) > 1e-4 or abs(vz - 1.0) > 1e-3
+
     for i, src_fr in enumerate(iter_clip_frames_rgb(src_path, t_start, t_end, n_out=n_out, target_fps=FPS)):
         u = i / max(1, n_out - 1)
-        zoom = zoom_range[0] + (zoom_range[1] - zoom_range[0]) * u
-        fr = fill_resize_rgb(src_fr, W, H, zoom=zoom)
+        if custom_canvas:
+            fr = transform_canvas_rgb(src_fr, W, H, fit_mode=mode, zoom=vz, pan_x=px, pan_y=py, bg_blur=blur)
+        else:
+            zoom = zoom_range[0] + (zoom_range[1] - zoom_range[0]) * u
+            fr = fill_resize_rgb(src_fr, W, H, zoom=zoom)
         if censors:
             for c in censors:
                 u_min, u_max = c.get("active", [0.0, 1.0])
@@ -581,13 +603,26 @@ def render_project_video(
         is_first = (idx == 0)
         is_last = (idx == len(plan) - 1)
 
+        raw_zoom = item.get("zoom", [1.00, 1.03])
+        if isinstance(raw_zoom, (int, float)):
+            z_range = (float(raw_zoom), float(raw_zoom))
+            vz_default = float(raw_zoom)
+        else:
+            z_range = tuple(raw_zoom) if isinstance(raw_zoom, (list, tuple)) and len(raw_zoom) >= 2 else (1.00, 1.03)
+            vz_default = 1.0
+
         for i, n_out, fr in render_clip(
             src,
             float(item.get("t0", 0.0)),
             float(item.get("t1", float(item.get("t0", 0.0)) + float(item["dur"]))),
             float(item["dur"]),
             censors=item.get("censors", []),
-            zoom_range=tuple(item.get("zoom", [1.00, 1.03])),
+            zoom_range=z_range,
+            fit_mode=str(item.get("fit_mode", item.get("fitMode", "fill"))),
+            video_zoom=float(item.get("video_zoom", item.get("videoZoom", vz_default))),
+            pan_x=float(item.get("pan_x", item.get("panX", 0.0))),
+            pan_y=float(item.get("pan_y", item.get("panY", 0.0))),
+            bg_blur=float(item.get("bg_blur", item.get("bgBlur", 65.0))),
         ):
             if is_first and i < fi:
                 fr = (fr.astype(np.float32) * (i / max(1, fi))).astype(np.uint8)

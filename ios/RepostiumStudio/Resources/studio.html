@@ -409,6 +409,7 @@
   }
   .filmstrip::-webkit-scrollbar { display: none; }
   .media-item {
+    position: relative;
     flex: 0 0 124px;
     background: var(--surface-2);
     border: 1px solid var(--border);
@@ -422,6 +423,36 @@
   .media-item.active {
     border-color: var(--accent);
     background: #1a1c22;
+  }
+  .corner-del {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 19px;
+    height: 19px;
+    border-radius: 999px;
+    border: 1px solid rgba(239, 68, 68, 0.5);
+    background: rgba(16, 12, 14, 0.9);
+    color: #fca5a5;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    z-index: 3;
+  }
+  .stage-bg-blur {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scale(1.12);
+    display: none;
+    pointer-events: none;
   }
   .media-thumb {
     width: 100%;
@@ -475,12 +506,18 @@
   details.drawer summary::-webkit-details-marker { display: none; }
 
   .clip-row {
-    background: var(--surface);
+    position: relative;
+    background: var(--surface-2);
     border: 1px solid var(--border);
     border-radius: 8px;
-    padding: 7px 9px;
+    padding: 7px 30px 7px 9px;
     margin-top: 6px;
     font-size: 11.5px;
+    cursor: pointer;
+  }
+  .clip-row.selected {
+    border-color: var(--accent);
+    background: rgba(250, 204, 21, 0.06);
   }
 
   /* Text cards */
@@ -620,6 +657,7 @@
 <!-- ALWAYS-VISIBLE 9:16 MONITOR STAGE -->
 <section class="monitor-section">
   <div class="stage-wrap" id="stageWrap">
+    <img class="stage-bg-blur" id="stageBgBlurImg" alt="">
     <img class="stage-bg" id="stageBgImg" alt="">
     <div class="stage-empty" id="stageEmptyHint">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
@@ -651,7 +689,7 @@
     <div class="section-card">
       <div class="section-head">
         <h2 class="section-title">Bahan Video &amp; Foto</h2>
-        <button class="btn btn-red btn-sm" type="button" onclick="clearBahan()">Hapus</button>
+        <button class="btn btn-red btn-sm" type="button" onclick="clearBahan()">Hapus Semua</button>
       </div>
       <div class="row">
         <button class="btn btn-yellow" style="flex:1" type="button" onclick="sendNative('pickGallery')">Galeri Foto</button>
@@ -664,7 +702,36 @@
 
     <div class="section-card">
       <div class="section-head">
-        <h2 class="section-title">Durasi &amp; Susunan Klip</h2>
+        <h2 class="section-title">Crop, Zoom &amp; Background Blur</h2>
+        <span class="pill" id="vidEditScopePill">Default</span>
+      </div>
+      <div class="row">
+        <button class="btn btn-yellow btn-sm" id="btnFitFill" style="flex:1" type="button" onclick="setVideoFitMode('fill')">Fill 9:16</button>
+        <button class="btn btn-ghost btn-sm" id="btnFitContain" style="flex:1" type="button" onclick="setVideoFitMode('fit')">Fit + Blur (CapCut)</button>
+      </div>
+      <label>Zoom Video (<b id="vidZoomVal">100</b>%)</label>
+      <input type="range" id="vidZoomIn" min="50" max="250" step="2" value="100" oninput="onVideoEditSlider()">
+      <div class="row">
+        <div style="flex:1">
+          <label>Crop Geser X (<b id="vidPanXVal">0</b>%)</label>
+          <input type="range" id="vidPanXIn" min="-50" max="50" step="1" value="0" oninput="onVideoEditSlider()">
+        </div>
+        <div style="flex:1">
+          <label>Crop Geser Y (<b id="vidPanYVal">0</b>%)</label>
+          <input type="range" id="vidPanYIn" min="-50" max="50" step="1" value="0" oninput="onVideoEditSlider()">
+        </div>
+      </div>
+      <label>Background Blur (<b id="vidBlurVal">65</b>%)</label>
+      <input type="range" id="vidBlurIn" min="0" max="100" step="2" value="65" oninput="onVideoEditSlider()">
+      <div class="row" style="margin-top:8px">
+        <button class="btn btn-ghost btn-sm" type="button" onclick="resetVideoEdit()">Reset Frame</button>
+        <button class="btn btn-ghost btn-sm" style="flex:1" type="button" onclick="applyVideoEditToAll()">Terapkan ke Semua Klip</button>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-head">
+        <h2 class="section-title">Durasi &amp; Timeline Klip</h2>
         <span class="pill" id="totalClipDur">0 klip • 0.0s / 60s</span>
       </div>
       <label for="targetDurIn">Target Durasi Output</label>
@@ -677,10 +744,7 @@
         <button class="btn btn-ghost btn-sm" style="flex:1" type="button" onclick="autoFillClips('highlights')">Auto Highlight</button>
         <button class="btn btn-ghost btn-sm" style="flex:1" type="button" onclick="autoFillClips('sequential')">Utuh Berurutan</button>
       </div>
-      <details class="drawer">
-        <summary><span>Detail Klip Terpakai</span><span>▾</span></summary>
-        <div id="clipsList"></div>
-      </details>
+      <div id="clipsList" style="margin-top:8px"></div>
     </div>
   </section>
 
@@ -876,10 +940,132 @@ function escHtml(s) {
   return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+var selectedClipIdx = -1;
+var defaultVideoEdit = { fitMode: 'fill', videoZoom: 1.0, panX: 0.0, panY: 0.0, bgBlur: 65 };
+
+function cloneVfx(src) {
+  const s = src || defaultVideoEdit;
+  return {
+    fitMode: (s.fitMode === 'fit') ? 'fit' : 'fill',
+    videoZoom: Math.max(0.5, Math.min(2.5, Number(s.videoZoom) || 1.0)),
+    panX: Math.max(-0.5, Math.min(0.5, Number(s.panX) || 0.0)),
+    panY: Math.max(-0.5, Math.min(0.5, Number(s.panY) || 0.0)),
+    bgBlur: Math.max(0, Math.min(100, Number(s.bgBlur !== undefined ? s.bgBlur : 65))),
+  };
+}
+
+function getActiveVideoEditTarget() {
+  if (selectedClipIdx >= 0 && clips[selectedClipIdx]) return clips[selectedClipIdx];
+  if (activeMedia) return activeMedia;
+  return defaultVideoEdit;
+}
+
+function applyStageVideoTransform() {
+  const cfg = cloneVfx(getActiveVideoEditTarget());
+  const img = document.getElementById('stageBgImg');
+  const blurImg = document.getElementById('stageBgBlurImg');
+  if (img) {
+    img.style.objectFit = (cfg.fitMode === 'fit') ? 'contain' : 'cover';
+    img.style.transform = `translate(${(cfg.panX * 100).toFixed(2)}%, ${(cfg.panY * 100).toFixed(2)}%) scale(${cfg.videoZoom.toFixed(3)})`;
+  }
+  const needBg = (cfg.fitMode === 'fit') || (cfg.videoZoom < 0.995) || Math.abs(cfg.panX) > 0.005 || Math.abs(cfg.panY) > 0.005;
+  if (blurImg) {
+    if (needBg && cfg.bgBlur > 0.5 && img && img.style.display !== 'none' && img.src) {
+      blurImg.src = img.src;
+      blurImg.style.display = 'block';
+      blurImg.style.filter = `blur(${Math.max(2, Math.round(cfg.bgBlur * 0.22))}px) brightness(0.85)`;
+    } else {
+      blurImg.style.display = 'none';
+    }
+  }
+
+  const fBtn = document.getElementById('btnFitFill');
+  const cBtn = document.getElementById('btnFitContain');
+  if (fBtn && cBtn) {
+    fBtn.className = 'btn btn-sm ' + (cfg.fitMode === 'fill' ? 'btn-yellow' : 'btn-ghost');
+    cBtn.className = 'btn btn-sm ' + (cfg.fitMode === 'fit' ? 'btn-yellow' : 'btn-ghost');
+  }
+  const zmEl = document.getElementById('vidZoomIn');
+  const pxEl = document.getElementById('vidPanXIn');
+  const pyEl = document.getElementById('vidPanYIn');
+  const blEl = document.getElementById('vidBlurIn');
+  if (zmEl) zmEl.value = Math.round(cfg.videoZoom * 100);
+  if (pxEl) pxEl.value = Math.round(cfg.panX * 100);
+  if (pyEl) pyEl.value = Math.round(cfg.panY * 100);
+  if (blEl) blEl.value = Math.round(cfg.bgBlur);
+  const zv = document.getElementById('vidZoomVal');
+  const xv = document.getElementById('vidPanXVal');
+  const yv = document.getElementById('vidPanYVal');
+  const bv = document.getElementById('vidBlurVal');
+  if (zv) zv.textContent = Math.round(cfg.videoZoom * 100);
+  if (xv) xv.textContent = Math.round(cfg.panX * 100);
+  if (yv) yv.textContent = Math.round(cfg.panY * 100);
+  if (bv) bv.textContent = Math.round(cfg.bgBlur);
+
+  const scope = document.getElementById('vidEditScopePill');
+  if (scope) {
+    if (selectedClipIdx >= 0 && clips[selectedClipIdx]) {
+      scope.textContent = `Klip #${selectedClipIdx + 1}`;
+    } else if (activeMedia) {
+      scope.textContent = activeMedia.name.slice(0, 16);
+    } else {
+      scope.textContent = 'Default';
+    }
+  }
+}
+
+function commitVideoEditToTarget(next) {
+  if (selectedClipIdx >= 0 && clips[selectedClipIdx]) {
+    Object.assign(clips[selectedClipIdx], next);
+  } else if (activeMedia) {
+    Object.assign(activeMedia, next);
+    clips.forEach(c => {
+      if (c.path === activeMedia.path) Object.assign(c, next);
+    });
+  } else {
+    Object.assign(defaultVideoEdit, next);
+  }
+  applyStageVideoTransform();
+  renderClipsList();
+}
+
+function setVideoFitMode(mode) {
+  const cur = cloneVfx(getActiveVideoEditTarget());
+  cur.fitMode = (mode === 'fit') ? 'fit' : 'fill';
+  if (cur.fitMode === 'fit' && cur.bgBlur <= 0) cur.bgBlur = 65;
+  commitVideoEditToTarget(cur);
+}
+
+function onVideoEditSlider() {
+  const next = {
+    fitMode: cloneVfx(getActiveVideoEditTarget()).fitMode,
+    videoZoom: (parseFloat(document.getElementById('vidZoomIn').value) || 100) / 100.0,
+    panX: (parseFloat(document.getElementById('vidPanXIn').value) || 0) / 100.0,
+    panY: (parseFloat(document.getElementById('vidPanYIn').value) || 0) / 100.0,
+    bgBlur: parseFloat(document.getElementById('vidBlurIn').value) || 0,
+  };
+  commitVideoEditToTarget(next);
+}
+
+function resetVideoEdit() {
+  commitVideoEditToTarget({ fitMode: 'fill', videoZoom: 1.0, panX: 0.0, panY: 0.0, bgBlur: 65 });
+}
+
+function applyVideoEditToAll() {
+  const vfx = cloneVfx(getActiveVideoEditTarget());
+  Object.assign(defaultVideoEdit, vfx);
+  bahan.forEach(b => Object.assign(b, vfx));
+  clips.forEach(c => Object.assign(c, vfx));
+  applyStageVideoTransform();
+  renderClipsList();
+}
+
 window.onNativeMediaPicked = function(items) {
   if (!Array.isArray(items) || !items.length) return;
   for (const it of items) {
-    if (!bahan.some(x => x.path === it.path)) bahan.push(it);
+    if (!bahan.some(x => x.path === it.path)) {
+      bahan.push(Object.assign(cloneVfx(defaultVideoEdit), it));
+    }
   }
   renderBahanList();
   if (!activeMedia && bahan.length) selectMedia(0);
@@ -889,12 +1075,41 @@ window.onNativeMediaPicked = function(items) {
 function clearBahan() {
   bahan = [];
   activeMedia = null;
+  selectedClipIdx = -1;
   clips = [];
   document.getElementById('stageBgImg').style.display = 'none';
+  document.getElementById('stageBgImg').removeAttribute('src');
+  const blurImg = document.getElementById('stageBgBlurImg');
+  if (blurImg) { blurImg.style.display = 'none'; blurImg.removeAttribute('src'); }
   document.getElementById('stageEmptyHint').style.display = 'flex';
   document.getElementById('frameScrubWrap').style.display = 'none';
   renderBahanList();
   renderClipsList();
+  applyStageVideoTransform();
+}
+
+function removeBahan(idx) {
+  const removed = bahan[idx];
+  if (!removed) return;
+  bahan.splice(idx, 1);
+  clips = clips.filter(c => c.path !== removed.path);
+  if (selectedClipIdx >= clips.length) selectedClipIdx = -1;
+  if (activeMedia && activeMedia.path === removed.path) {
+    activeMedia = null;
+    if (bahan.length) {
+      selectMedia(Math.min(idx, bahan.length - 1));
+    } else {
+      document.getElementById('stageBgImg').style.display = 'none';
+      document.getElementById('stageBgImg').removeAttribute('src');
+      const blurImg = document.getElementById('stageBgBlurImg');
+      if (blurImg) { blurImg.style.display = 'none'; blurImg.removeAttribute('src'); }
+      document.getElementById('stageEmptyHint').style.display = 'flex';
+      document.getElementById('frameScrubWrap').style.display = 'none';
+    }
+  }
+  renderBahanList();
+  renderClipsList();
+  applyStageVideoTransform();
 }
 
 function renderBahanList() {
@@ -905,6 +1120,7 @@ function renderBahanList() {
   }
   box.innerHTML = bahan.map((b, i) => `
     <div class="media-item ${activeMedia && activeMedia.path === b.path ? 'active' : ''}" onclick="selectMedia(${i})">
+      <button class="corner-del" type="button" title="Hapus video ini" onclick="event.stopPropagation();removeBahan(${i})">✕</button>
       ${b.thumb ? `<img class="media-thumb" src="${b.thumb}" alt="">` : '<div class="media-thumb-empty">Media</div>'}
       <div class="media-name">${escHtml(b.name)}</div>
       <div class="media-meta">${escHtml((b.type || 'video').toUpperCase())} • ${b.dur}s</div>
@@ -916,12 +1132,15 @@ function selectMedia(idx) {
   const m = bahan[idx];
   if (!m) return;
   activeMedia = m;
+  selectedClipIdx = -1;
   const range = document.getElementById('scrubRange');
   range.max = Math.max(0.5, m.dur - 0.1).toFixed(1);
   range.value = Math.min(1.0, m.dur * 0.2).toFixed(1);
   document.getElementById('scrubVal').textContent = range.value;
   document.getElementById('frameScrubWrap').style.display = (m.type === 'video') ? 'block' : 'none';
   renderBahanList();
+  renderClipsList();
+  applyStageVideoTransform();
   loadFrame(parseFloat(range.value) || 0);
 }
 
@@ -944,6 +1163,7 @@ window.onNativeFrameReady = function(dataUrl) {
   img.src = dataUrl;
   img.style.display = 'block';
   document.getElementById('stageEmptyHint').style.display = 'none';
+  applyStageVideoTransform();
 };
 
 function syncTemplateScale() {
@@ -1045,8 +1265,10 @@ function autoFillClips(mode = 'highlights') {
   clipsAuto = true;
   lastAutoMode = mode;
   clips = [];
+  selectedClipIdx = -1;
   if (bahan.length === 1) {
     const v = bahan[0];
+    const vfx = cloneVfx(v);
     if (v.type !== 'image' && mode === 'highlights' && v.dur > target + 3.0) {
       const nSeg = 6;
       const segDur = +(target / nSeg).toFixed(2);
@@ -1054,21 +1276,54 @@ function autoFillClips(mode = 'highlights') {
       for (let i = 0; i < nSeg; i++) {
         const t0 = +((maxStart * i) / Math.max(1, nSeg - 1)).toFixed(2);
         const t1 = +Math.min(v.dur, t0 + segDur).toFixed(2);
-        clips.push({ name: v.name, path: v.path, isImage: false, t0, t1, dur: +(t1 - t0).toFixed(2), muteAudio: false });
+        clips.push(Object.assign({ name: v.name, path: v.path, isImage: false, t0, t1, dur: +(t1 - t0).toFixed(2), muteAudio: false }, vfx));
       }
     } else {
       const span = v.type === 'image' ? target : +Math.min(v.dur, target).toFixed(2);
-      clips.push({ name: v.name, path: v.path, isImage: v.type === 'image', t0: 0, t1: span, dur: span, muteAudio: false });
+      clips.push(Object.assign({ name: v.name, path: v.path, isImage: v.type === 'image', t0: 0, t1: span, dur: span, muteAudio: false }, vfx));
     }
   } else {
     const totalAvail = bahan.reduce((s, v) => s + (parseFloat(v.dur) || 6), 0);
     for (const v of bahan) {
       const share = totalAvail <= target ? v.dur : Math.min(v.dur, Math.max(2.5, target * (v.dur / totalAvail)));
       const span = +share.toFixed(2);
-      clips.push({ name: v.name, path: v.path, isImage: v.type === 'image', t0: 0, t1: span, dur: span, muteAudio: false });
+      clips.push(Object.assign({ name: v.name, path: v.path, isImage: v.type === 'image', t0: 0, t1: span, dur: span, muteAudio: false }, cloneVfx(v)));
     }
   }
   renderClipsList();
+  applyStageVideoTransform();
+}
+
+function selectClip(idx) {
+  const c = clips[idx];
+  if (!c) return;
+  selectedClipIdx = idx;
+  const m = bahan.find(x => x.path === c.path);
+  if (m) {
+    activeMedia = m;
+    renderBahanList();
+    if (m.type === 'video') {
+      const range = document.getElementById('scrubRange');
+      range.max = Math.max(0.5, m.dur - 0.1).toFixed(1);
+      range.value = Math.min(m.dur - 0.1, c.t0 + 0.2).toFixed(1);
+      document.getElementById('scrubVal').textContent = range.value;
+      document.getElementById('frameScrubWrap').style.display = 'block';
+    } else {
+      document.getElementById('frameScrubWrap').style.display = 'none';
+    }
+    loadFrame(c.t0 || 0);
+  }
+  renderClipsList();
+  applyStageVideoTransform();
+}
+
+function removeClip(idx) {
+  clips.splice(idx, 1);
+  clipsAuto = false;
+  if (selectedClipIdx === idx) selectedClipIdx = -1;
+  else if (selectedClipIdx > idx) selectedClipIdx -= 1;
+  renderClipsList();
+  applyStageVideoTransform();
 }
 
 function renderClipsList() {
@@ -1077,15 +1332,17 @@ function renderClipsList() {
   const target = getTargetVideoDur();
   document.getElementById('totalClipDur').textContent = `${clips.length} klip • ${total.toFixed(1)}s / ${target.toFixed(0)}s`;
   if (!clips.length) { el.innerHTML = ''; return; }
-  el.innerHTML = clips.map((c, i) => `
-    <div class="clip-row">
-      <div class="row" style="justify-content:space-between">
-        <b>#${i+1} ${escHtml(c.name.slice(0,26))}</b>
-        <button class="btn btn-red btn-sm" style="padding:2px 7px" type="button" onclick="clips.splice(${i},1);clipsAuto=false;renderClipsList()">✕</button>
+  el.innerHTML = clips.map((c, i) => {
+    const modeTag = (c.fitMode === 'fit') ? 'Fit+Blur' : 'Fill';
+    const zoomTag = Math.round((c.videoZoom || 1) * 100) + '%';
+    return `
+      <div class="clip-row ${selectedClipIdx === i ? 'selected' : ''}" onclick="selectClip(${i})">
+        <button class="corner-del" type="button" title="Hapus klip dari timeline" onclick="event.stopPropagation();removeClip(${i})">✕</button>
+        <div><b>#${i+1} ${escHtml(c.name.slice(0,26))}</b></div>
+        <div style="color:var(--muted);margin-top:2px">${c.t0}s → ${c.t1}s (${c.dur}s) • ${modeTag} ${zoomTag}</div>
       </div>
-      <div style="color:var(--muted);margin-top:2px">${c.t0}s → ${c.t1}s (${c.dur}s)</div>
-    </div>
-  `).join('');
+    `;
+  }).join('');
 }
 
 function cleanScriptStr(s) {

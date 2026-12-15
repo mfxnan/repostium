@@ -16,7 +16,12 @@ data class ClipItem(
     val t0: Float,
     val t1: Float,
     val dur: Float,
-    val muteAudio: Boolean = false
+    val muteAudio: Boolean = false,
+    val fitMode: String = "fill",
+    val videoZoom: Float = 1.0f,
+    val panX: Float = 0.0f,
+    val panY: Float = 0.0f,
+    val bgBlur: Float = 65f
 )
 
 data class RenderRequest(

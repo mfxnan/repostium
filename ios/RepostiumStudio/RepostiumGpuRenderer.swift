@@ -14,11 +14,30 @@ final class RepostiumClipInstruction: NSObject, AVVideoCompositionInstructionPro
 
     let trackID: CMPersistentTrackID
     let preferredTransform: CGAffineTransform
+    let fitMode: String
+    let videoZoom: Double
+    let panX: Double
+    let panY: Double
+    let bgBlur: Double
 
-    init(timeRange: CMTimeRange, trackID: CMPersistentTrackID, preferredTransform: CGAffineTransform) {
+    init(
+        timeRange: CMTimeRange,
+        trackID: CMPersistentTrackID,
+        preferredTransform: CGAffineTransform,
+        fitMode: String = "fill",
+        videoZoom: Double = 1.0,
+        panX: Double = 0.0,
+        panY: Double = 0.0,
+        bgBlur: Double = 65.0
+    ) {
         self.timeRange = timeRange
         self.trackID = trackID
         self.preferredTransform = preferredTransform
+        self.fitMode = fitMode
+        self.videoZoom = videoZoom
+        self.panX = panX
+        self.panY = panY
+        self.bgBlur = bgBlur
         self.requiredSourceTrackIDs = [NSNumber(value: trackID)]
         super.init()
     }
@@ -104,7 +123,7 @@ final class RepostiumMetalCompositor: NSObject, AVVideoCompositing {
         }
 
         let rawImg = CIImage(cvPixelBuffer: srcBuf)
-        var frame = orientAndCropToVertical(rawImg, preferredTransform: instr.preferredTransform)
+        var frame = renderCanvasFrame(rawImg, instr: instr)
 
         // Contrast 1.06 + subtle brightness lift + top/bottom dark vignette on Metal GPU
         if let graded = CIFilter(name: "CIColorControls", parameters: [
@@ -165,7 +184,7 @@ final class RepostiumMetalCompositor: NSObject, AVVideoCompositing {
         request.finish(withComposedVideoFrame: dstBuf)
     }
 
-    private func orientAndCropToVertical(_ raw: CIImage, preferredTransform: CGAffineTransform) -> CIImage {
+    private func renderCanvasFrame(_ raw: CIImage, instr: RepostiumClipInstruction) -> CIImage {
         let ext = raw.extent
         let w = ext.width
         let h = ext.height
@@ -177,8 +196,8 @@ final class RepostiumMetalCompositor: NSObject, AVVideoCompositing {
         let normOrigin = CGAffineTransform(translationX: -ext.minX, y: -ext.minY)
         let toTopDown = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: h)
         let rotOnly = CGAffineTransform(
-            a: preferredTransform.a, b: preferredTransform.b,
-            c: preferredTransform.c, d: preferredTransform.d,
+            a: instr.preferredTransform.a, b: instr.preferredTransform.b,
+            c: instr.preferredTransform.c, d: instr.preferredTransform.d,
             tx: 0, ty: 0
         )
         let rotRect = CGRect(x: 0, y: 0, width: w, height: h).applying(rotOnly)
@@ -194,12 +213,54 @@ final class RepostiumMetalCompositor: NSObject, AVVideoCompositing {
             .concatenating(fromTopDown)
 
         let oriented = raw.transformed(by: fullOrient)
-        let scale = max(Self.outW / outW, Self.outH / outH)
-        let scaledW = outW * scale
-        let scaledH = outH * scale
-        let cropTx = CGAffineTransform(scaleX: scale, y: scale)
-            .translatedBy(x: ((Self.outW - scaledW) / 2.0) / scale, y: ((Self.outH - scaledH) / 2.0) / scale)
-        return oriented.transformed(by: cropTx).cropped(to: Self.outRect)
+        let isFit = instr.fitMode.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "fit"
+        let zoom = CGFloat(max(0.35, min(3.0, instr.videoZoom)))
+        let px = CGFloat(max(-0.55, min(0.55, instr.panX)))
+        let py = CGFloat(max(-0.55, min(0.55, instr.panY)))
+        let blurPct = max(0.0, min(100.0, instr.bgBlur))
+
+        let coverScale = max(Self.outW / outW, Self.outH / outH)
+        let containScale = min(Self.outW / outW, Self.outH / outH)
+        let baseScale = isFit ? containScale : coverScale
+        let fgScale = baseScale * zoom
+
+        // Fast path when fill mode is zoomed >= 1.0 and centered
+        if !isFit && zoom >= 0.999 && abs(px) < 0.0005 && abs(py) < 0.0005 {
+            let scaledW = outW * fgScale
+            let scaledH = outH * fgScale
+            let cropTx = CGAffineTransform(scaleX: fgScale, y: fgScale)
+                .translatedBy(x: ((Self.outW - scaledW) / 2.0) / fgScale, y: ((Self.outH - scaledH) / 2.0) / fgScale)
+            return oriented.transformed(by: cropTx).cropped(to: Self.outRect)
+        }
+
+        // Background layer (blurred cover or solid black)
+        var bg: CIImage = CIImage(color: .black).cropped(to: Self.outRect)
+        if blurPct > 0.5 {
+            let bgScaledW = outW * coverScale
+            let bgScaledH = outH * coverScale
+            let bgTx = CGAffineTransform(scaleX: coverScale, y: coverScale)
+                .translatedBy(x: ((Self.outW - bgScaledW) / 2.0) / coverScale, y: ((Self.outH - bgScaledH) / 2.0) / coverScale)
+            let cover = oriented.transformed(by: bgTx).cropped(to: Self.outRect)
+            let radius = CGFloat(blurPct * 0.45)
+            if let blurred = cover.clampedToExtent().applyingGaussianBlur(sigma: radius)
+                .cropped(to: Self.outRect)
+                .applyingFilter("CIColorMatrix", parameters: [
+                    "inputRVector": CIVector(x: 0.85, y: 0, z: 0, w: 0),
+                    "inputGVector": CIVector(x: 0, y: 0.85, z: 0, w: 0),
+                    "inputBVector": CIVector(x: 0, y: 0, z: 0.85, w: 0),
+                    "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1)
+                ]) as CIImage? {
+                bg = blurred
+            }
+        }
+
+        let cx = Self.outW * (0.5 + px)
+        let cy = Self.outH * (0.5 - py)
+        let fgTx = CGAffineTransform(translationX: -outW / 2.0, y: -outH / 2.0)
+            .scaledBy(x: fgScale, y: fgScale)
+            .translatedBy(x: cx / fgScale, y: cy / fgScale)
+        let fg = oriented.transformed(by: fgTx)
+        return fg.composited(over: bg).cropped(to: Self.outRect)
     }
 }
 
@@ -265,14 +326,22 @@ final class RepostiumGpuRenderer {
         onCanceled: @escaping () -> Void
     ) throws {
         var plan = req.clips.map {
-            ClipItem(name: $0.name, path: $0.path, isImage: $0.isImage, t0: max(0, $0.t0), t1: max(0.5, $0.t1), dur: max(1.0, $0.dur), muteAudio: $0.muteAudio)
+            ClipItem(
+                name: $0.name, path: $0.path, isImage: $0.isImage,
+                t0: max(0, $0.t0), t1: max(0.5, $0.t1), dur: max(1.0, $0.dur), muteAudio: $0.muteAudio,
+                fitMode: $0.fitMode, videoZoom: $0.videoZoom, panX: $0.panX, panY: $0.panY, bgBlur: $0.bgBlur
+            )
         }
         var totalDurSec = plan.reduce(0.0) { $0 + $1.dur }
         if totalDurSec > 59.8 {
             let scale = 59.5 / totalDurSec
             plan = plan.map { c in
                 let nd = max(1.0, c.dur * scale)
-                return ClipItem(name: c.name, path: c.path, isImage: c.isImage, t0: c.t0, t1: c.t0 + nd, dur: nd, muteAudio: c.muteAudio)
+                return ClipItem(
+                    name: c.name, path: c.path, isImage: c.isImage,
+                    t0: c.t0, t1: c.t0 + nd, dur: nd, muteAudio: c.muteAudio,
+                    fitMode: c.fitMode, videoZoom: c.videoZoom, panX: c.panX, panY: c.panY, bgBlur: c.bgBlur
+                )
             }
             totalDurSec = plan.reduce(0.0) { $0 + $1.dur }
         }
@@ -348,7 +417,12 @@ final class RepostiumGpuRenderer {
                 RepostiumClipInstruction(
                     timeRange: outSegRange,
                     trackID: videoCompTrack.trackID,
-                    preferredTransform: srcVTrack.preferredTransform
+                    preferredTransform: srcVTrack.preferredTransform,
+                    fitMode: clip.fitMode,
+                    videoZoom: clip.videoZoom,
+                    panX: clip.panX,
+                    panY: clip.panY,
+                    bgBlur: clip.bgBlur
                 )
             )
             cursor = CMTimeAdd(cursor, segRange.duration)
