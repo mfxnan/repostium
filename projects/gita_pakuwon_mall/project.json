@@ -1,0 +1,95 @@
+{
+  "slug": "gita_pakuwon_mall",
+  "source": "SC/gittaputrys",
+  "textbox_template": "repostium_textbox.png",
+  "bgm": {
+    "mood": "berita",
+    "volume": 0.14
+  },
+  "censor_notice": "",
+  "cards": [
+    {
+      "text": "MASIH INGAT POLEMIK PEREMPUAN YANG SEMPAT VIRAL SETELAH BERSELISIH DENGAN PETUGAS KEBERSIHAN DI PAKUWON MALL SURABAYA",
+      "dur": 5.0
+    },
+    {
+      "text": "PEREMPUAN BERNAMA GITA, PEMILIK AKUN THREADS @GITTAPUTRYS, KINI AKHIRNYA MENYAMPAIKAN PERMINTAAN MAAF SECARA TERBUKA",
+      "dur": 5.0
+    },
+    {
+      "text": "KASUS INI BERMULA KETIKA GITA MENGUNGGAH VIDEO SAAT DIRINYA BERSELISIH DENGAN SUNARSIH, SEORANG PETUGAS KEBERSIHAN DI MAL TERSEBUT",
+      "dur": 5.0
+    },
+    {
+      "text": "SUNARSIH SEBELUMNYA MENDAPAT SOROTAN SETELAH MENGINGATKAN GITA TERKAIT ATURAN PENGGUNAAN FASILITAS TOILET DI AREA MAL",
+      "dur": 5.0
+    },
+    {
+      "text": "UNGGAHAN TERSEBUT KEMUDIAN RAMAI DIPERBINCANGKAN DAN MENUAI BERAGAM REAKSI DARI WARGANET",
+      "dur": 5.0
+    },
+    {
+      "text": "DALAM PERNYATAAN TERBARUNYA PADA SABTU, 12 DESEMBER 2026, GITA MENGAKUI KESALAHAN ATAS UCAPAN DAN TINDAKANNYA",
+      "dur": 5.0
+    },
+    {
+      "text": "IA SECARA KHUSUS MENYAMPAIKAN PERMOHONAN MAAF KEPADA IBU SUNARSIH SERTA SELURUH PIHAK YANG MERASA DIRUGIKAN",
+      "dur": 5.0
+    },
+    {
+      "text": "GITA JUGA MENGUCAPKAN TERIMA KASIH KEPADA PIHAK PAKUWON MALL DAN CAREFEST ID YANG TELAH MENJEMBATANI PERMOHONAN MAAF TERSEBUT",
+      "dur": 5.0
+    },
+    {
+      "text": "UNGGAHAN PERMINTAAN MAAF ITU KEMBALI MENARIK PERHATIAN WARGANET DAN MENJADI PERKEMBANGAN TERBARU DARI POLEMIK YANG SEBELUMNYA VIRAL",
+      "dur": 5.0
+    },
+    {
+      "text": "MESKI DEMIKIAN, PERMINTAAN MAAF DI MEDIA SOSIAL MENJADI AWAL DARI PENYELESAIAN, BUKAN BERARTI SELURUH PERSOALAN OTOMATIS SELESAI",
+      "dur": 5.0
+    },
+    {
+      "text": "PERISTIWA INI JUGA MENJADI PENGINGAT PENTINGNYA MENGHARGAI PEKERJA YANG MENJALANKAN TUGASNYA DAN MENJAGA SIKAP KETIKA BERHADAPAN DENGAN ORANG LAIN",
+      "dur": 5.0
+    },
+    {
+      "text": "BAGAIMANA MENURUT KALIAN, APAKAH PERMINTAAN MAAF INI SUDAH CUKUP UNTUK MENYELESAIKAN POLEMIK TERSEBUT, TULISKAN PENDAPAT KALIAN DI KOLOM KOMENTAR",
+      "dur": 5.0
+    }
+  ],
+  "clips": [
+    {
+      "name": "01_gita_pernyataan_awal",
+      "src": "bahan/video_gita.mp4",
+      "t0": 0.0,
+      "t1": 26.0,
+      "dur": 26.0,
+      "zoom": [1.0, 1.02],
+      "censors": []
+    },
+    {
+      "name": "02_gita_lanjut_maaf",
+      "src": "bahan/video_gita.mp4",
+      "t0": 30.0,
+      "t1": 56.5,
+      "dur": 26.5,
+      "zoom": [1.0, 1.02],
+      "censors": []
+    },
+    {
+      "name": "03_foto_momen_maaf",
+      "src": "bahan/IMG_4151.JPG",
+      "t0": 0.0,
+      "t1": 7.6,
+      "dur": 7.6,
+      "zoom": [1.0, 1.05],
+      "censors": []
+    }
+  ],
+  "metadata": {
+    "youtube_title": "Polemik Pakuwon Mall Surabaya Berakhir Damai, Gita Minta Maaf",
+    "facebook_caption": "Pemilik akun Threads @gittaputrys, Gita, akhirnya meminta maaf secara terbuka kepada petugas kebersihan Pakuwon Mall Surabaya, Ibu Sunarsih (12/12/2026).\n\nGita mengakui kesalahan atas ucapannya dan berterima kasih kepada Pakuwon Mall serta Carefest ID yang memfasilitasi mediasi tersebut.\n\nMenurutmu, apakah permintaan maaf ini cukup menyelesaikan polemik? Tulis pendapatmu di komentar 👇",
+    "hashtags": "#Repostium #Surabaya #PakuwonMall #BeritaTerkini #Viral",
+    "pinned_comment": "Kalau menurut kalian, pelajaran paling penting apa yang bisa diambil dari kejadian ini? Yuk diskusi sehat di kolom komentar 👇"
+  }
+}

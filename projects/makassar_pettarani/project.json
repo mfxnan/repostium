@@ -1,0 +1,33 @@
+{
+  "slug": "makassar_pettarani",
+  "source": "SC/warga",
+  "textbox_template": "repostium_textbox.png",
+  "cards": [
+    {"text": "SUASANA MEMANAS! PENGEMUDI MOBIL YANG DIDUGA MENABRAK TIGA PENGENDARA MOTOR DI MAKASSAR NYARIS JADI SASARAN AMUKAN MASSA", "dur": 5.0},
+    {"text": "PERISTIWA INI TERJADI DI JALAN AP PETTARANI, MAKASSAR, SABTU DINI HARI, 12 DESEMBER 2026.", "dur": 7.8},
+    {"text": "DALAM REKAMAN YANG BEREDAR, SEJUMLAH WARGA TERLIHAT MENGERUMUNI PENGEMUDI HINGGA PETUGAS HARUS TURUN TANGAN MENGENDALIKAN SITUASI.", "dur": 7.8},
+    {"text": "PETUGAS KEMUDIAN BERUPAYA MENGAMANKAN PENGEMUDI AGAR TIDAK TERJADI AKSI MAIN HAKIM SENDIRI.", "dur": 7.8},
+    {"text": "SEMENTARA ITU, TIGA PENGENDARA MOTOR YANG TERDAMPAK MENGALAMI LUKA-LUKA DAN DILARIKAN KE RUMAH SAKIT.", "dur": 7.8},
+    {"text": "PENGEMUDI DIKETAHUI MERUPAKAN OKNUM ANGGOTA TNI AD BERINISIAL SERMA SSA, BERUSIA 28 TAHUN.", "dur": 7.8},
+    {"text": "PERKEMBANGAN TERAKHIR, PENGEMUDI TELAH DISERAHKAN KEPADA POLISI MILITER TNI UNTUK MENJALANI PENANGANAN LEBIH LANJUT.", "dur": 7.8},
+    {"text": "INSIDEN INI MENJADI PENGINGAT BAHWA KEMARAHAN ATAS SUATU KEJADIAN TIDAK BOLEH BERUJUNG PADA AKSI MAIN HAKIM SENDIRI.", "dur": 7.8}
+  ],
+  "clips": [
+    {"name": "01_hook_petugas_massa", "src": "bahan/makassar.mp4", "t0": 0.5, "t1": 16.5, "dur": 16.0, "zoom": [1.0, 1.03], "censors": []},
+    {"name": "02_kerumunan_flyover", "src": "bahan/makassar.mp4", "t0": 33.4, "t1": 35.6, "dur": 2.2, "zoom": [1.0, 1.02], "censors": []},
+    {"name": "03_petugas_mengawal", "src": "bahan/makassar.mp4", "t0": 55.0, "t1": 62.8, "dur": 7.8, "zoom": [1.0, 1.03], "censors": []},
+    {"name": "04_pengemudi_diamankan", "src": "bahan/makassar.mp4", "t0": 63.0, "t1": 71.5, "dur": 8.5, "zoom": [1.0, 1.03], "censors": []},
+    {"name": "05_pengawalan_lanjut", "src": "bahan/makassar.mp4", "t0": 79.8, "t1": 82.9, "dur": 3.1, "zoom": [1.0, 1.02], "censors": []},
+    {"name": "06_digiring_massa", "src": "bahan/makassar.mp4", "t0": 89.9, "t1": 93.4, "dur": 3.5, "zoom": [1.0, 1.02], "censors": []},
+    {"name": "07_kerumunan_besar", "src": "bahan/makassar.mp4", "t0": 95.8, "t1": 102.0, "dur": 6.2, "zoom": [1.0, 1.03], "censors": []},
+    {"name": "08_pengawalan_pepohonan", "src": "bahan/makassar.mp4", "t0": 109.2, "t1": 115.8, "dur": 6.6, "zoom": [1.0, 1.03], "censors": []},
+    {"name": "09_situasi_flyover", "src": "bahan/makassar.mp4", "t0": 129.0, "t1": 132.0, "dur": 3.0, "zoom": [1.0, 1.02], "censors": []},
+    {"name": "10_jalan_kondusif", "src": "bahan/makassar.mp4", "t0": 134.2, "t1": 139.5, "dur": 5.3, "zoom": [1.0, 1.03], "censors": []}
+  ],
+  "metadata": {
+    "youtube_title": "Pengemudi Nyaris Diamuk Massa di AP Pettarani Makassar",
+    "facebook_caption": "Suasana sempat memanas di Jalan AP Pettarani, Makassar, Sabtu dini hari (12/12/2026). Pengemudi mobil yang diduga menabrak tiga pengendara motor nyaris menjadi sasaran amukan massa sebelum petugas turun tangan mengamankan situasi.\n\nTiga pengendara motor yang terdampak dilarikan ke rumah sakit. Pengemudi diketahui merupakan oknum anggota TNI AD berinisial Serma SSA (28) dan kini telah diserahkan kepada Polisi Militer TNI untuk penanganan lebih lanjut.\n\nKemarahan atas suatu kejadian tetap tidak boleh berujung pada aksi main hakim sendiri. Serahkan proses sepenuhnya kepada aparat berwenang.\n\nMenurut kamu, bagaimana seharusnya warga bersikap saat situasi seperti ini terjadi? Tulis pendapatmu di kolom komentar 👇",
+    "hashtags": "#Repostium #RepostiumMedia #Makassar #APPettarani #InfoMakassar #BeritaTerkini #KabarDaerah #Sulsel #MainHakimSendiri #KeselamatanBerkendara",
+    "pinned_comment": "Emosi warga bisa dimengerti, tapi proses hukum tetap harus jadi jalan utama. Kalau kamu ada di lokasi, apa yang akan kamu lakukan? Yuk diskusi sehat 👇"
+  }
+}
