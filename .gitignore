@@ -39,6 +39,8 @@ android/local.properties
 android/.idea/
 *.apk
 *.aab
+*.jks
+*.keystore
 
 # iOS XcodeGen / build / copied assets
 ios/RepostiumStudio.xcodeproj/

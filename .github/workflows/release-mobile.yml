@@ -38,10 +38,25 @@ jobs:
 
       - name: Build & verify Release APK
         working-directory: android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          REPOSTIUM_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          REPOSTIUM_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          REPOSTIUM_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$REPOSTIUM_KEYSTORE_PASSWORD" ]; then
+            echo "::error::ANDROID_KEYSTORE_* secrets missing! Refusing to sign release with ephemeral debug keystore."
+            exit 1
+          fi
+          export REPOSTIUM_KEYSTORE_FILE="$RUNNER_TEMP/repostium-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$REPOSTIUM_KEYSTORE_FILE"
+          trap 'rm -f "$REPOSTIUM_KEYSTORE_FILE"' EXIT
+
           gradle assembleRelease
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk
+          CERT_OUT=$("$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk)
+          echo "$CERT_OUT"
+          echo "$CERT_OUT" | grep -q "CN=Repostium Studio"
           cp app/build/outputs/apk/release/app-release.apk ../RepostiumStudio-GPU.apk
           ls -lh ../RepostiumStudio-GPU.apk
 

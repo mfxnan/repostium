@@ -11,8 +11,20 @@ android {
         applicationId = "id.repostium.studio"
         minSdk = 24
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.1.0"
+        versionCode = 11
+        versionName = "1.1.1"
+    }
+
+    signingConfigs {
+        create("release") {
+            val ksPath = System.getenv("REPOSTIUM_KEYSTORE_FILE")
+            if (!ksPath.isNullOrBlank() && file(ksPath).exists()) {
+                storeFile = file(ksPath)
+                storePassword = System.getenv("REPOSTIUM_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("REPOSTIUM_KEY_ALIAS")
+                keyPassword = System.getenv("REPOSTIUM_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -22,7 +34,12 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug")
+            val relKs = System.getenv("REPOSTIUM_KEYSTORE_FILE")
+            signingConfig = if (!relKs.isNullOrBlank() && file(relKs).exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 
