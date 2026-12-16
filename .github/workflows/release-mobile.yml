@@ -126,6 +126,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Download APK artifact
         uses: actions/download-artifact@v4
@@ -149,28 +151,64 @@ jobs:
           elif [ -n "$TAG_INPUT" ]; then
             TAG="$TAG_INPUT"
           else
-            TAG="v1.0.6"
+            TAG="v1.2.2"
           fi
-          cat << 'EOF' > /tmp/release_notes.md
-          ## Repostium Studio Mobile GPU
 
-          ### Unduhan Langsung
-          - **Android (`RepostiumStudio-GPU.apk`):** Rendering full GPU (`MediaCodec H.264 + OpenGL ES + Media3 Transformer`).
-          - **iPhone / iPad (`RepostiumStudio-iOS.ipa`, unsigned):** Rendering full GPU (`Metal CoreImage + VideoToolbox H.264` + AppIcon resmi Repostium).
+          python3 - "$TAG" << 'PY'
+          import pathlib, re, subprocess, sys
 
-          ### Cara Pemasangan
-          - **Android:** Unduh dan instal langsung file `RepostiumStudio-GPU.apk`.
-          - **iOS (.ipa unsigned):** Unduh `RepostiumStudio-iOS.ipa`, pasang lewat **Sideloadly / AltStore / SideStore**, lalu aktifkan **Trust** di *Settings → General → VPN & Device Management*.
+          tag = sys.argv[1].strip()
+          changelog_path = pathlib.Path("CHANGELOG.md")
+          version_notes = ""
+          if changelog_path.exists():
+              txt = changelog_path.read_text(encoding="utf-8")
+              m = re.search(rf"^## \[{re.escape(tag)}\][^\n]*\n(.*?)(?=^## \[|\Z)", txt, flags=re.M | re.S)
+              if m:
+                  version_notes = m.group(1).strip()
 
-          ### Fitur Utama
-          - Template gabungan resmi `repostium_textbox.png`, label sumber `SC/<akun>`, dan teks ALL-CAPS rata tengah berganti-ganti.
-          - Audio asli video utuh (tanpa voiceover) + 5 backsound identitas Repostium + **Audio Custom** (MP3, WAV, M4A, AAC, FLAC, dll.).
-          - Pengaturan posisi & skala textbox `9:16` (drag langsung + preset Atas/Tengah/Bawah).
-          - Live Meta Word Scanner & ringkasan caption IG/FB/Threads ≤ 500 karakter.
-          EOF
+          tags_raw = subprocess.check_output(["git", "tag", "--sort=-v:refname"], text=True).splitlines()
+          prev_tag = None
+          if tag in tags_raw:
+              idx = tags_raw.index(tag)
+              if idx + 1 < len(tags_raw):
+                  prev_tag = tags_raw[idx + 1]
+          elif tags_raw:
+              prev_tag = tags_raw[0]
+
+          commit_range = f"{prev_tag}..{tag}" if prev_tag and subprocess.run(["git", "rev-parse", "--verify", tag], capture_output=True).returncode == 0 else (f"{prev_tag}..HEAD" if prev_tag else "HEAD~10..HEAD")
+          commits = subprocess.check_output(
+              ["git", "log", "--no-merges", "--pretty=format:- %s (`%h`)", commit_range],
+              text=True,
+          ).strip()
+          if not commits:
+              commits = subprocess.check_output(
+                  ["git", "log", "-n", "1", "--pretty=format:- %s (`%h`)", tag if subprocess.run(["git", "rev-parse", "--verify", tag], capture_output=True).returncode == 0 else "HEAD"],
+                  text=True,
+              ).strip()
+
+          parts = [f"## Pembaruan Versi {tag}"]
+          if version_notes:
+              parts.append(version_notes)
+          if commits:
+              label = f"### Riwayat Perubahan ({prev_tag} → {tag})" if prev_tag else f"### Riwayat Perubahan ({tag})"
+              parts.append(f"{label}\n{commits}")
+
+          parts.append(
+              "### Unduhan Langsung\n"
+              "- **Android (`RepostiumStudio-GPU.apk`):** Rendering full GPU (`MediaCodec H.264 + OpenGL ES + Media3 Transformer`).\n"
+              "- **iPhone / iPad (`RepostiumStudio-iOS.ipa`, unsigned):** Rendering full GPU (`Metal CoreImage + VideoToolbox H.264` + AppIcon resmi Repostium).\n\n"
+              "### Cara Pemasangan\n"
+              "- **Android:** Unduh dan instal langsung file `RepostiumStudio-GPU.apk`.\n"
+              "- **iOS (.ipa unsigned):** Unduh `RepostiumStudio-iOS.ipa`, pasang lewat **Sideloadly / AltStore / SideStore**, lalu aktifkan **Trust** di *Settings → General → VPN & Device Management*."
+          )
+          pathlib.Path("/tmp/release_notes.md").write_text("\n\n".join(parts) + "\n", encoding="utf-8")
+          PY
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" RepostiumStudio-GPU.apk RepostiumStudio-iOS.ipa --clobber
+            gh release edit "$TAG" \
+              --title "Repostium Studio Mobile GPU ($TAG)" \
+              --notes-file /tmp/release_notes.md
           else
             gh release create "$TAG" RepostiumStudio-GPU.apk RepostiumStudio-iOS.ipa \
               --target main \
