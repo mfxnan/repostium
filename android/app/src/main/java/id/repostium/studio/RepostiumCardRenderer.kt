@@ -27,19 +27,19 @@ class RepostiumCardRenderer(private val context: Context) {
         const val OUT_W = 1080
         const val OUT_H = 1920
         const val BOX_SLICE_TOP = 1400
-        const val BOX_SLICE_HEIGHT = OUT_H - BOX_SLICE_TOP // 520px
+        const val BOX_SLICE_HEIGHT = OUT_H - BOX_SLICE_TOP // 520px (for builder/strip banners)
         const val NOTICE_HEIGHT = 220
 
-        // Exact coordinates from assets/render_judul.py for 1080x1920
-        private const val TAB_TEXT_X1 = 118f
-        private const val TAB_TEXT_X2 = 237f
-        private const val TAB_Y1 = 1459f
-        private const val TAB_Y2 = 1495f
+        // Exact coordinates from assets/render_judul.py for new full-frame 1080x1920 template
+        private const val TAB_TEXT_X1 = 142f
+        private const val TAB_TEXT_X2 = 256f
+        private const val TAB_Y1 = 1469f
+        private const val TAB_Y2 = 1502f
 
-        private const val TEXT_X1 = 88f
-        private const val TEXT_X2 = 992f
-        private const val TEXT_Y1 = 1516f
-        private const val TEXT_Y2 = 1744f
+        private const val TEXT_X1 = 104f
+        private const val TEXT_X2 = 976f
+        private const val TEXT_Y1 = 1518f
+        private const val TEXT_Y2 = 1738f
         private const val MAX_LINES = 5
     }
 
@@ -59,16 +59,13 @@ class RepostiumCardRenderer(private val context: Context) {
         context.assets.open("repostium_textbox.png").use { stream ->
             val raw = BitmapFactory.decodeStream(stream)
                 ?: error("Template assets/repostium_textbox.png gagal dimuat")
-            val scaled = if (raw.width != OUT_W || raw.height != OUT_H) {
+            if (raw.width != OUT_W || raw.height != OUT_H) {
                 Bitmap.createScaledBitmap(raw, OUT_W, OUT_H, true).also {
                     if (it !== raw) raw.recycle()
                 }
             } else {
                 raw
             }
-            val cropped = Bitmap.createBitmap(scaled, 0, BOX_SLICE_TOP, OUT_W, BOX_SLICE_HEIGHT)
-            if (cropped !== scaled) scaled.recycle()
-            cropped
         }
     }
 
@@ -272,7 +269,7 @@ class RepostiumCardRenderer(private val context: Context) {
                     canvas.drawRoundRect(RectF(86f, 62f, 250f, 98f), 18f, 18f, fillP)
                     fillP.color = accentColor
                     canvas.drawCircle(106f, 80f, 6f, fillP)
-                    drawSourceLabel(canvas, src, tabTextColor, TAB_TEXT_X1, TAB_TEXT_X2, TAB_Y1 - BOX_SLICE_TOP, TAB_Y2 - BOX_SLICE_TOP)
+                    drawSourceLabel(canvas, src, tabTextColor, 118f, 242f, 62f, 98f)
                 }
                 if (hasBrand) {
                     strokeP.color = Color.argb(65, Color.red(textColor), Color.green(textColor), Color.blue(textColor))
@@ -294,7 +291,7 @@ class RepostiumCardRenderer(private val context: Context) {
                     canvas.drawRoundRect(RectF(86f, 54f, 248f, 98f), 16f, 16f, fillP)
                     fillP.color = accentColor
                     canvas.drawCircle(106f, 76f, 6f, fillP)
-                    drawSourceLabel(canvas, src, tabTextColor, TAB_TEXT_X1, TAB_TEXT_X2, TAB_Y1 - BOX_SLICE_TOP, TAB_Y2 - BOX_SLICE_TOP)
+                    drawSourceLabel(canvas, src, tabTextColor, 118f, 240f, 54f, 98f)
                 }
                 strokeP.color = accentColor
                 strokeP.strokeWidth = 5f
@@ -313,32 +310,39 @@ class RepostiumCardRenderer(private val context: Context) {
     }
 
     private fun buildCustomPngStrip(sourceLabel: String, banner: BannerStyle, logoBmp: Bitmap?): Bitmap {
-        val raw = loadBitmapFromUriOrAsset(banner.customTemplateUri) ?: return baseTemplateFull.copy(Bitmap.Config.ARGB_8888, true)
+        val raw = loadBitmapFromUriOrAsset(banner.customTemplateUri)
+            ?: return baseTemplateFull.copy(Bitmap.Config.ARGB_8888, true).also {
+                val c = Canvas(it)
+                drawSourceLabel(c, sourceLabel, Color.WHITE, TAB_TEXT_X1, TAB_TEXT_X2, TAB_Y1, TAB_Y2)
+            }
         val ratioDiff = abs((raw.height.toFloat() / max(1, raw.width)) - (OUT_H.toFloat() / OUT_W))
-        val strip = if (ratioDiff < 0.22f) {
-            val scaled = Bitmap.createScaledBitmap(raw, OUT_W, OUT_H, true)
-            val cropped = Bitmap.createBitmap(scaled, 0, BOX_SLICE_TOP, OUT_W, BOX_SLICE_HEIGHT)
-            if (scaled !== raw) scaled.recycle()
-            if (raw !== cropped) raw.recycle()
-            cropped.copy(Bitmap.Config.ARGB_8888, true).also { cropped.recycle() }
+        val isFullFrame = ratioDiff < 0.22f
+        val targetH = if (isFullFrame) OUT_H else BOX_SLICE_HEIGHT
+        val strip = if (raw.width == OUT_W && raw.height == targetH) {
+            raw.copy(Bitmap.Config.ARGB_8888, true).also { raw.recycle() }
         } else {
-            Bitmap.createScaledBitmap(raw, OUT_W, BOX_SLICE_HEIGHT, true).also {
-                if (it !== raw) raw.recycle()
+            val scaled = Bitmap.createScaledBitmap(raw, OUT_W, targetH, true)
+            if (scaled !== raw) raw.recycle()
+            if (scaled.config == Bitmap.Config.ARGB_8888 && scaled.isMutable) {
+                scaled
+            } else {
+                scaled.copy(Bitmap.Config.ARGB_8888, true).also { scaled.recycle() }
             }
         }
 
+        val yOff = if (isFullFrame) BOX_SLICE_TOP.toFloat() else 0f
         val canvas = Canvas(strip)
         val src = sourceLabel.trim()
         if (banner.showSourceTab && src.isNotEmpty()) {
             val tabBgColor = parseHexColor(banner.tabBgColor, 0.92f, Color.argb(235, 14, 17, 23))
             val tabTextColor = parseHexColor(banner.tabTextColor, 1f, Color.WHITE)
             val fillP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tabBgColor }
-            canvas.drawRoundRect(RectF(86f, 59f, 244f, 95f), 14f, 14f, fillP)
-            drawSourceLabel(canvas, src, tabTextColor, TAB_TEXT_X1, TAB_TEXT_X2, TAB_Y1 - BOX_SLICE_TOP, TAB_Y2 - BOX_SLICE_TOP)
+            canvas.drawRoundRect(RectF(86f, yOff + 59f, 244f, yOff + 95f), 14f, 14f, fillP)
+            drawSourceLabel(canvas, src, tabTextColor, 98f, 234f, yOff + 59f, yOff + 95f)
         }
         if (banner.showBrand && (banner.brandText.trim().isNotEmpty() || logoBmp != null)) {
             val textColor = parseHexColor(banner.textColor, 1f, Color.rgb(11, 13, 17))
-            drawFooterBrand(canvas, banner.brandText, textColor, 412f, logoBmp, 24f)
+            drawFooterBrand(canvas, banner.brandText, textColor, yOff + 412f, logoBmp, 24f)
         }
         return strip
     }
@@ -353,30 +357,45 @@ class RepostiumCardRenderer(private val context: Context) {
             else -> {
                 val out = baseTemplateFull.copy(Bitmap.Config.ARGB_8888, true)
                 val canvas = Canvas(out)
-                drawSourceLabel(canvas, sourceLabel, Color.WHITE, TAB_TEXT_X1, TAB_TEXT_X2, TAB_Y1 - BOX_SLICE_TOP, TAB_Y2 - BOX_SLICE_TOP)
+                drawSourceLabel(canvas, sourceLabel, Color.WHITE, TAB_TEXT_X1, TAB_TEXT_X2, TAB_Y1, TAB_Y2)
                 out
             }
         }
         logoBmp?.recycle()
 
         val canvas = Canvas(bmp)
-        val yShift = -BOX_SLICE_TOP.toFloat()
+        val yShift = if (bmp.height >= OUT_H - 100) 0f else -BOX_SLICE_TOP.toFloat()
 
         // Centered ALL-CAPS text inside box
         val titleUp = text.trim().uppercase()
         if (titleUp.isNotEmpty()) {
             val offsetY = banner.textYOffset.coerceIn(-60, 60).toFloat()
             val shape = banner.shape.trim().lowercase()
+            var tx1 = TEXT_X1
+            var tx2 = TEXT_X2
             var ty1 = TEXT_Y1 + offsetY
             var ty2 = TEXT_Y2 + offsetY
-            if (mode == "builder" && shape == "pill_ribbon") {
-                ty1 += 10f
-                ty2 += 36f
-            } else if (mode == "builder" && shape == "minimal") {
-                ty1 += 8f
-                ty2 += 12f
+            if (mode == "builder") {
+                when (shape) {
+                    "minimal" -> {
+                        tx1 = 92f; tx2 = 988f
+                        ty1 = 1542f + offsetY; ty2 = 1756f + offsetY
+                    }
+                    "pill_ribbon" -> {
+                        tx1 = 92f; tx2 = 988f
+                        ty1 = 1536f + offsetY; ty2 = 1786f + offsetY
+                    }
+                    "breaking" -> {
+                        tx1 = 96f; tx2 = 992f
+                        ty1 = 1522f + offsetY; ty2 = 1750f + offsetY
+                    }
+                    else -> {
+                        tx1 = 92f; tx2 = 988f
+                        ty1 = 1518f + offsetY; ty2 = 1746f + offsetY
+                    }
+                }
             }
-            val innerW = (TEXT_X2 - TEXT_X1).roundToInt()
+            val innerW = (tx2 - tx1).roundToInt()
             val innerH = max(80f, ty2 - ty1)
             val txtColor = if (mode == "official") Color.rgb(11, 13, 17) else parseHexColor(banner.textColor, 1f, Color.rgb(11, 13, 17))
 
@@ -386,32 +405,33 @@ class RepostiumCardRenderer(private val context: Context) {
             }
 
             var chosenLayout: StaticLayout? = null
-            for (sizePt in 60 downTo 24) {
-                tp.textSize = sizePt.toFloat() * 1.12f
+            for (sizePt in 60 downTo 16) {
+                tp.textSize = sizePt.toFloat()
                 val layout = StaticLayout.Builder
                     .obtain(titleUp, 0, titleUp.length, tp, innerW)
                     .setAlignment(Layout.Alignment.ALIGN_CENTER)
                     .setLineSpacing(0f, 1.08f)
                     .setIncludePad(false)
                     .build()
-                if (layout.lineCount <= MAX_LINES && layout.height <= innerH) {
+                val maxL = if (sizePt >= 24) MAX_LINES else 7
+                if (layout.lineCount <= maxL && layout.height <= innerH) {
                     chosenLayout = layout
                     break
                 }
             }
             val finalLayout = chosenLayout ?: run {
-                tp.textSize = 24f
+                tp.textSize = 16f
                 StaticLayout.Builder
                     .obtain(titleUp, 0, titleUp.length, tp, innerW)
                     .setAlignment(Layout.Alignment.ALIGN_CENTER)
-                    .setLineSpacing(0f, 1.05f)
+                    .setLineSpacing(0f, 1.04f)
                     .setIncludePad(false)
                     .build()
             }
 
             val topY = (ty1 + yShift) + max(0f, (innerH - finalLayout.height) / 2f)
             canvas.save()
-            canvas.translate(TEXT_X1, topY)
+            canvas.translate(tx1, topY)
             finalLayout.draw(canvas)
             canvas.restore()
         }

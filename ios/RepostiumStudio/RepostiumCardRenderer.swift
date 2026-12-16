@@ -9,21 +9,21 @@ final class RepostiumCardRenderer {
     static let boxSliceTop: CGFloat = 1400
     static let boxSliceHeight: CGFloat = outH - boxSliceTop // 520px
 
-    private static let tabTextX1: CGFloat = 118
-    private static let tabTextX2: CGFloat = 237
-    private static let tabY1: CGFloat = 1459
-    private static let tabY2: CGFloat = 1495
+    private static let tabTextX1: CGFloat = 142
+    private static let tabTextX2: CGFloat = 256
+    private static let tabY1: CGFloat = 1469
+    private static let tabY2: CGFloat = 1502
 
-    private static let textX1: CGFloat = 88
-    private static let textX2: CGFloat = 992
-    private static let textY1: CGFloat = 1516
-    private static let textY2: CGFloat = 1744
+    private static let textX1: CGFloat = 104
+    private static let textX2: CGFloat = 976
+    private static let textY1: CGFloat = 1518
+    private static let textY2: CGFloat = 1738
     private static let maxLines: Int = 5
 
     private lazy var titleCGFont: CGFont? = loadBundledCGFont(named: "PlusJakartaSans-ExtraBold")
     private lazy var labelCGFont: CGFont? = loadBundledCGFont(named: "NotoSans-Bold")
 
-    private lazy var baseTemplateSlice: UIImage = {
+    private lazy var baseTemplateFull: UIImage = {
         guard let path = Bundle.main.path(forResource: "repostium_textbox", ofType: "png"),
               let raw = UIImage(contentsOfFile: path) else {
             return fallbackBlankTemplate()
@@ -31,9 +31,9 @@ final class RepostiumCardRenderer {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1.0
         format.opaque = false
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: Self.outW, height: Self.boxSliceHeight), format: format)
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: Self.outW, height: Self.outH), format: format)
         return renderer.image { _ in
-            raw.draw(in: CGRect(x: 0, y: -Self.boxSliceTop, width: Self.outW, height: Self.outH))
+            raw.draw(in: CGRect(x: 0, y: 0, width: Self.outW, height: Self.outH))
         }
     }()
 
@@ -258,7 +258,7 @@ final class RepostiumCardRenderer {
                 UIBezierPath(roundedRect: CGRect(x: 86, y: 62, width: 164, height: 36), cornerRadius: 18).fill()
                 accentColor.setFill()
                 UIBezierPath(ovalIn: CGRect(x: 100, y: 74, width: 12, height: 12)).fill()
-                drawSourceLabel(srcRaw: src, tabTextColor: tabTextColor, x1: Self.tabTextX1, x2: Self.tabTextX2, y1: Self.tabY1 - Self.boxSliceTop, y2: Self.tabY2 - Self.boxSliceTop)
+                drawSourceLabel(srcRaw: src, tabTextColor: tabTextColor, x1: 118, x2: 242, y1: 62, y2: 98)
             }
             if hasBrand {
                 textColor.withAlphaComponent(0.26).setStroke()
@@ -284,7 +284,7 @@ final class RepostiumCardRenderer {
                 UIBezierPath(roundedRect: CGRect(x: 86, y: 54, width: 162, height: 44), cornerRadius: 16).fill()
                 accentColor.setFill()
                 UIBezierPath(ovalIn: CGRect(x: 100, y: 70, width: 12, height: 12)).fill()
-                drawSourceLabel(srcRaw: src, tabTextColor: tabTextColor, x1: Self.tabTextX1, x2: Self.tabTextX2, y1: Self.tabY1 - Self.boxSliceTop, y2: Self.tabY2 - Self.boxSliceTop)
+                drawSourceLabel(srcRaw: src, tabTextColor: tabTextColor, x1: 118, x2: 240, y1: 54, y2: 98)
             }
             accentColor.setStroke()
             for sx in [CGFloat(948), 968, 988] {
@@ -307,42 +307,50 @@ final class RepostiumCardRenderer {
     }
 
     func renderCardStripUI(text: String, sourceLabel: String, banner: BannerStyle = .default) -> UIImage {
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1.0
-        format.opaque = false
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: Self.outW, height: Self.boxSliceHeight), format: format)
-
         let mode = banner.mode.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let logoImg = (mode != "official" && banner.showBrand) ? loadBannerImage(raw: banner.brandLogoPath) : nil
         let customTpl = (mode == "custom_png") ? loadBannerImage(raw: banner.customTemplatePath) : nil
 
+        let isFullFrame: Bool
+        if mode == "builder" {
+            isFullFrame = false
+        } else if mode == "custom_png", let tpl = customTpl {
+            let ratioDiff = abs((tpl.size.height / max(1, tpl.size.width)) - (Self.outH / Self.outW))
+            isFullFrame = ratioDiff < 0.22
+        } else {
+            isFullFrame = baseTemplateFull.size.height > 1000
+        }
+
+        let canvasH = isFullFrame ? Self.outH : Self.boxSliceHeight
+        let yShift: CGFloat = isFullFrame ? 0 : -Self.boxSliceTop
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1.0
+        format.opaque = false
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: Self.outW, height: canvasH), format: format)
+
         return renderer.image { rendererCtx in
-            let yShift = -Self.boxSliceTop
             let ctx = rendererCtx.cgContext
 
             if mode == "builder" {
                 drawProceduralBanner(in: ctx, sourceLabel: sourceLabel, banner: banner, logoImg: logoImg)
             } else if mode == "custom_png", let tpl = customTpl {
-                let ratioDiff = abs((tpl.size.height / max(1, tpl.size.width)) - (Self.outH / Self.outW))
-                if ratioDiff < 0.22 {
-                    tpl.draw(in: CGRect(x: 0, y: -Self.boxSliceTop, width: Self.outW, height: Self.outH))
-                } else {
-                    tpl.draw(in: CGRect(x: 0, y: 0, width: Self.outW, height: Self.boxSliceHeight))
-                }
+                tpl.draw(in: CGRect(x: 0, y: 0, width: Self.outW, height: canvasH))
+                let yOff: CGFloat = isFullFrame ? Self.boxSliceTop : 0
                 let src = sourceLabel.trimmingCharacters(in: .whitespacesAndNewlines)
                 if banner.showSourceTab && !src.isEmpty {
                     let tabBg = parseHexColor(banner.tabBgColor, alphaScale: 0.92, fallback: UIColor(white: 0.06, alpha: 0.92))
                     let tabTxt = parseHexColor(banner.tabTextColor, alphaScale: 1.0, fallback: .white)
                     tabBg.setFill()
-                    UIBezierPath(roundedRect: CGRect(x: 86, y: 59, width: 158, height: 36), cornerRadius: 14).fill()
-                    drawSourceLabel(srcRaw: src, tabTextColor: tabTxt, x1: Self.tabTextX1, x2: Self.tabTextX2, y1: Self.tabY1 + yShift, y2: Self.tabY2 + yShift)
+                    UIBezierPath(roundedRect: CGRect(x: 86, y: yOff + 59, width: 158, height: 36), cornerRadius: 14).fill()
+                    drawSourceLabel(srcRaw: src, tabTextColor: tabTxt, x1: 98, x2: 234, y1: yOff + 59, y2: yOff + 95)
                 }
                 if banner.showBrand && (!banner.brandText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || logoImg != nil) {
                     let tCol = parseHexColor(banner.textColor, alphaScale: 1.0, fallback: UIColor(red: 11/255, green: 13/255, blue: 17/255, alpha: 1))
-                    drawFooterBrand(brandText: banner.brandText, textColor: tCol, cy: 412, logoImg: logoImg, fontSize: 24)
+                    drawFooterBrand(brandText: banner.brandText, textColor: tCol, cy: yOff + 412, logoImg: logoImg, fontSize: 24)
                 }
             } else {
-                baseTemplateSlice.draw(in: CGRect(x: 0, y: 0, width: Self.outW, height: Self.boxSliceHeight))
+                baseTemplateFull.draw(in: CGRect(x: 0, y: 0, width: Self.outW, height: canvasH))
                 drawSourceLabel(srcRaw: sourceLabel, tabTextColor: .white, x1: Self.tabTextX1, x2: Self.tabTextX2, y1: Self.tabY1 + yShift, y2: Self.tabY2 + yShift)
             }
 
@@ -351,16 +359,27 @@ final class RepostiumCardRenderer {
             if !titleUp.isEmpty {
                 let offsetY = CGFloat(max(-60, min(60, banner.textYOffset)))
                 let shape = banner.shape.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                var tx1 = Self.textX1
+                var tx2 = Self.textX2
                 var ty1 = Self.textY1 + offsetY
                 var ty2 = Self.textY2 + offsetY
-                if mode == "builder" && shape == "pill_ribbon" {
-                    ty1 += 10
-                    ty2 += 36
-                } else if mode == "builder" && shape == "minimal" {
-                    ty1 += 8
-                    ty2 += 12
+                if mode == "builder" {
+                    switch shape {
+                    case "minimal":
+                        tx1 = 92; tx2 = 988
+                        ty1 = 1542 + offsetY; ty2 = 1756 + offsetY
+                    case "pill_ribbon":
+                        tx1 = 92; tx2 = 988
+                        ty1 = 1536 + offsetY; ty2 = 1786 + offsetY
+                    case "breaking":
+                        tx1 = 96; tx2 = 992
+                        ty1 = 1522 + offsetY; ty2 = 1750 + offsetY
+                    default:
+                        tx1 = 92; tx2 = 988
+                        ty1 = 1518 + offsetY; ty2 = 1746 + offsetY
+                    }
                 }
-                let innerW = Self.textX2 - Self.textX1
+                let innerW = tx2 - tx1
                 let innerH = max(80, ty2 - ty1)
                 let txtColor = (mode == "official")
                     ? UIColor(red: 11/255, green: 13/255, blue: 17/255, alpha: 1)
@@ -373,8 +392,8 @@ final class RepostiumCardRenderer {
                 var chosenAttrs: [NSAttributedString.Key: Any] = [:]
                 var chosenHeight: CGFloat = innerH
 
-                for sizePt in stride(from: 60, through: 24, by: -1) {
-                    let f = makeFont(cgFont: titleCGFont, size: CGFloat(sizePt) * 1.12, fallbackWeight: .heavy)
+                for sizePt in stride(from: 60, through: 16, by: -1) {
+                    let f = makeFont(cgFont: titleCGFont, size: CGFloat(sizePt), fallbackWeight: .heavy)
                     let attrs: [NSAttributedString.Key: Any] = [
                         .font: f,
                         .foregroundColor: txtColor,
@@ -387,7 +406,8 @@ final class RepostiumCardRenderer {
                         context: nil
                     )
                     let estLines = Int(ceil(bounding.height / max(1, f.lineHeight * 1.08)))
-                    if estLines <= Self.maxLines && bounding.height <= innerH {
+                    let maxL = (sizePt >= 24) ? Self.maxLines : 7
+                    if estLines <= maxL && bounding.height <= innerH {
                         chosenAttrs = attrs
                         chosenHeight = bounding.height
                         break
@@ -395,11 +415,14 @@ final class RepostiumCardRenderer {
                 }
 
                 if chosenAttrs.isEmpty {
-                    let f = makeFont(cgFont: titleCGFont, size: 24, fallbackWeight: .heavy)
+                    let fallbackPara = NSMutableParagraphStyle()
+                    fallbackPara.alignment = .center
+                    fallbackPara.lineHeightMultiple = 1.04
+                    let f = makeFont(cgFont: titleCGFont, size: 16, fallbackWeight: .heavy)
                     chosenAttrs = [
                         .font: f,
                         .foregroundColor: txtColor,
-                        .paragraphStyle: paragraph
+                        .paragraphStyle: fallbackPara
                     ]
                     chosenHeight = (titleUp as NSString).boundingRect(
                         with: CGSize(width: innerW, height: .greatestFiniteMagnitude),
@@ -410,7 +433,7 @@ final class RepostiumCardRenderer {
                 }
 
                 let topY = (ty1 + yShift) + max(0, (innerH - chosenHeight) / 2.0)
-                let drawRect = CGRect(x: Self.textX1, y: topY, width: innerW, height: ceil(chosenHeight) + 8)
+                let drawRect = CGRect(x: tx1, y: topY, width: innerW, height: ceil(chosenHeight) + 8)
                 (titleUp as NSString).draw(with: drawRect, options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: chosenAttrs, context: nil)
             }
         }

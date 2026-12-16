@@ -12,16 +12,41 @@
    - Klip diputar natural (`1.0x`), disambung dengan `acrossfade` halus (`0.30s`) dan `loudnorm I=-15`.
    - Dapat dipadukan secara halus (`volume` ~`0.18–0.25`) dengan 5 **Backsound Identitas Repostium** bebas hak cipta di `assets/sounds/` (`repostium_berita.m4a`, `repostium_kriminal.m4a`, `repostium_sedih.m4a`, `repostium_bahagia.m4a`, `repostium_lucu.m4a`) yang memuat motif intro identitas Repostium dan disintesis lokal via `scripts/generate_bgm.py`.
 2. **WAJIB Gunakan 1 Template Gabungan PNG Asli (JANGAN Buat Ulang Kotak/Footer):**
-   - Gunakan langsung file PNG gabungan resmi **`assets/repostium_textbox.png`** (sudah menyatukan kotak kuning ornamen, tab gelap kosong, 3 slash, dan footer `@repostium.id` dalam 1 file; acuan visual di `assets/contoh_penggunaan.png`).
-   - **Tab gelap kosong di kiri atas (`x=118..237, y=1459..1495`):** Isi sumber singkat format **`SC/<akun>`** (contoh: `SC/srirahmaw`, `SC/kosmetikfanny88`, `SC/warga`).
-   - **Area isi kuning (`x=88..992, y=1516..1744`):** Teks **ALL-CAPS rata tengah** (`PlusJakartaSans-ExtraBold.ttf`, maks 4–5 baris, warna `#0B0D11`) berganti halus (`0,10s` fade-out → `0,10s` fade-in tanpa ghosting):
+   - Gunakan langsung file PNG gabungan resmi **`assets/repostium_textbox.png`** (`1080×1920` RGBA: bingkai kuning atas-bawah bergradasi halus ke jendela video transparan di tengah + kotak kuning ornamen, tab gelap sumber, 3 slash, dan footer `@repostium.id` dalam 1 file; acuan visual di `assets/contoh_penggunaan.png`).
+   - Proporsi bingkai vertikal (`1080×1920`):
+     - **Kuning atas solid (`#FFCC00`, alpha `100%`):** `y = 0..269` (`14%` — aman status bar & ikon atas Reels)
+     - **Gradasi atas halus (`#FFCC00`, alpha `100% → 0%`):** `y = 269..518` (`13%`, kurva *quintic smootherstep* + *dithering*)
+     - **Jendela video bersih (`alpha = 0%`):** `y = 518..1162` (`644 px` / `33,5%` — pas untuk video `16:9` utuh dan `4:3`/`1:1` lega)
+     - **Gradasi bawah halus (`#FFCC00`, alpha `0% → 100%`):** `y = 1162..1397` (`12,2%`)
+     - **Area kartu textbox + footer:** `y = 1421..1880`
+   - **Tab gelap kosong di kiri atas kartu (`x=115..264, y=1469..1502`, area teks `x=142..256`):** Isi sumber singkat format **`SC/<akun>`** (contoh: `SC/srirahmaw`, `SC/kosmetikfanny88`, `SC/warga`).
+   - **Area isi kuning (`x=104..976, y=1518..1738`):** Teks **ALL-CAPS rata tengah** (`PlusJakartaSans-ExtraBold.ttf`, maks 5 baris, warna `#0B0D11`) berganti halus (`0,10s` fade-out → `0,10s` fade-in tanpa ghosting):
      - **Kartu #1 (`00–05 detik`):** Judul utama / hook (terkunci 5 detik pertama).
      - **Kartu #2..N:** Teks keterangan lokasi, kronologi, hingga penutup/CTA (otomatis menyesuaikan durasi sisa video).
 4. **Minimalis & Bersih:**
-   - Tidak perlu subtitle ASS melayang tambahan, banner atas, atau progress bar.
+   - Tidak perlu subtitle ASS melayang tambahan atau progress bar.
    - Jika ada visual yang disensor, cukup 1 baris teks halus transparan di safe-zone atas (`y = 148`): `Sebagian visual & identitas disensor demi privasi dan kenyamanan`.
 
-## Palet Warna
-- **Kuning Repostium:** `#FED815` / gradasi `#EAC91B → #E0B80B`
-- **Hitam Pekat:** `#0B0D11` / `#000000`
-- **Putih:** `#FFFFFF`
+## Palet Warna Resmi (Repostium Media)
+
+### 1. Warna Banner & Bingkai Video (`assets/repostium_textbox.png`)
+| Elemen | Kode Hex | RGB / Catatan |
+|---|---|---|
+| **Kuning Bingkai & Gradasi Atas/Bawah** | `#FFCC00` | `rgb(255, 204, 0)` — gradasi alpha `100% → 0%` di tengah |
+| **Kuning Kartu Textbox (Permukaan)** | `#E6C212` | Gradasi kartu `#E9CB28` (kiri-atas) → `#D8B20C` (kanan-bawah) |
+| **Highlight Border Atas Kartu** | `#E8C932` | Garis bevel tipis di tepi atas kartu |
+| **Kuning Aksen Preset / Dot Tab** | `#FED815` | Dot kuning di dalam tab sumber (`#FED815` / `rgb(254, 216, 21)`) |
+| **Tab Sumber Gelap (`SC/...`)** | `#0E1117` | Latar tab gelap kiri atas kartu |
+| **Teks Tab Sumber** | `#FFFFFF` | Teks `SC/<akun>` di dalam tab gelap |
+| **Ornamen 3 Slash (`///`) & Garis** | `#191910` | Garis tipis atas kartu `#B69B12`, garis pemisah footer `#C7A60F` |
+| **Teks Judul & Keterangan Utama** | `#0B0D11` | `rgb(11, 13, 17)` — ALL-CAPS rata tengah |
+| **Badge Footer `Repostium MEDIA`** | `#07090E` | Latar hitam pekat badge footer |
+| **Teks Badge `Repost` (Putih)** | `#FFFFFF` | Teks putih pada badge `Repostium` |
+| **Aksen Badge `ium` & `MEDIA`** | `#FFDB15` | Kuning terang aksen logo footer |
+| **Teks Tagline & `@repostium.id`** | `#090A11` | Tagline, ikon sosmed, dan handle footer |
+| **Bayangan Kartu (Drop Shadow)** | `#2D2400` | Bayangan lembut kartu di atas bingkai kuning (`rgba(0,0,0,0.35)`) |
+
+### 2. Warna UI Aplikasi Studio (`Repostium Pro Studio`)
+- **Dark Mode:** Background `#090A0D`, Panel `#111319`, Surface `#181B23`, Border `#232734`, Teks `#F1F3F7`, Muted `#8791A4`, Aksen Gold `#F5C518`, Video Track `#38BDF8`, Sukses `#22C55E`, Bahaya `#EF4444`.
+- **Light Mode:** Background `#F2F4F8`, Panel `#FFFFFF`, Surface `#EEF1F6`, Border `#D8DEE9`, Teks `#0F172A`, Muted `#5B6577`, Aksen `#EAB308`.
+

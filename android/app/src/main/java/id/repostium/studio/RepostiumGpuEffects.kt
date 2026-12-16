@@ -254,13 +254,19 @@ class RepostiumCardOverlay(
     private val bgAnchorX = (boxX.coerceIn(-0.35f, 0.35f)) * 2.0f
     private val bgAnchorY = 1.0f - 2.0f * (boxY.coerceIn(0.10f, 0.90f))
 
+    @Volatile
+    private var curOverlayFullFrame: Boolean = false
+
     override fun getBitmap(presentationTimeUs: Long): Bitmap {
+        var chosen = schedule.last().bitmap
         for (item in schedule) {
             if (presentationTimeUs in item.startUs until item.endUs) {
-                return item.bitmap
+                chosen = item.bitmap
+                break
             }
         }
-        return schedule.last().bitmap
+        curOverlayFullFrame = chosen.height >= RepostiumCardRenderer.OUT_H - 100
+        return chosen
     }
 
     override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
@@ -270,10 +276,14 @@ class RepostiumCardOverlay(
                 ((totalDurUs - presentationTimeUs).toFloat() / fadeOutUs).coerceIn(0f, 1f)
             else -> 1f
         }
+        val useFull = curOverlayFullFrame
+        val s = if (useFull) 1f else scaleClamped
+        val ax = if (useFull) 0f else bgAnchorX
+        val ay = if (useFull) 0f else bgAnchorY
         return OverlaySettings.Builder()
             .setAlphaScale(alpha)
-            .setScale(scaleClamped, scaleClamped)
-            .setBackgroundFrameAnchor(bgAnchorX, bgAnchorY)
+            .setScale(s, s)
+            .setBackgroundFrameAnchor(ax, ay)
             .setOverlayFrameAnchor(0f, 0f)
             .build()
     }

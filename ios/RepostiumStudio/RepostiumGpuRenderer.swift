@@ -168,11 +168,12 @@ final class RepostiumMetalCompositor: NSObject, AVVideoCompositing {
                 }
             }
 
-            let scale = CGFloat(max(0.60, min(1.15, cfg.boxScale)))
-            let cx = Self.outW * CGFloat(0.5 + max(-0.35, min(0.35, cfg.boxX)))
-            let cy = Self.outH * CGFloat(1.0 - max(0.10, min(0.90, cfg.boxY)))
-
             let ext = overlay.extent
+            let isFullFrame = ext.height > 1000
+            let scale = isFullFrame ? CGFloat(1.0) : CGFloat(max(0.60, min(1.15, cfg.boxScale)))
+            let cx = isFullFrame ? (Self.outW * 0.5) : (Self.outW * CGFloat(0.5 + max(-0.35, min(0.35, cfg.boxX))))
+            let cy = isFullFrame ? (Self.outH * 0.5) : (Self.outH * CGFloat(1.0 - max(0.10, min(0.90, cfg.boxY))))
+
             let tx = CGAffineTransform(translationX: -ext.midX, y: -ext.midY)
                 .scaledBy(x: scale, y: scale)
                 .translatedBy(x: cx / scale, y: cy / scale)

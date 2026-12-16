@@ -463,48 +463,70 @@ def render_project_video(
     else:
         audio_m4a = audio_orig_m4a
 
-    # Compute target placement on 1080x1920 for unified Repostium strip (originally 1080x520 at y=1400..1920)
-    sc = max(0.60, min(1.15, float(box_scale)))
-    bx = max(-0.35, min(0.35, float(box_x)))
-    by = max(0.10, min(0.90, float(box_y)))
-    dst_w = max(120, int(round(W * sc)))
-    dst_h = max(60, int(round(520 * sc)))
-    cx = int(round((0.5 + bx) * W))
-    cy = int(round(by * H))
-    x0 = cx - dst_w // 2
-    y0 = cy - dst_h // 2
-    fx0, fy0 = max(0, x0), max(0, y0)
-    fx1, fy1 = min(W, x0 + dst_w), min(H, y0 + dst_h)
-    ox0, oy0 = fx0 - x0, fy0 - y0
-    ox1, oy1 = ox0 + (fx1 - fx0), oy0 + (fy1 - fy0)
+    first_card_im = Image.open(card_pngs[0][0]).convert("RGBA")
+    if first_card_im.size not in ((W, 520), (W, H)):
+        first_card_im = first_card_im.resize((W, H), Image.Resampling.LANCZOS)
+    is_full_frame = (first_card_im.size == (W, H)) and (int(np.asarray(first_card_im)[:1400, :, 3].max()) > 4)
 
-    BOX_Y_SLICE = slice(fy0, fy1)
-    BOX_X_SLICE = slice(fx0, fx1)
+    if is_full_frame:
+        fx0, fy0, fx1, fy1 = 0, 0, W, H
+        BOX_Y_SLICE = slice(0, H)
+        BOX_X_SLICE = slice(0, W)
+        tfy0, tfy1 = 1512, 1744
+        tfx0, tfx1 = 88, 992
+        TEXT_Y_SLICE = slice(tfy0, tfy1)
+        TEXT_X_SLICE = slice(tfx0, tfx1)
 
-    # Inner text body region (rows 60..390 inside 520px strip to cover all shapes during crisp fade-to-blank)
-    ty0_rel = int(round(dst_h * (60.0 / 520.0)))
-    ty1_rel = int(round(dst_h * (395.0 / 520.0)))
-    tfy0 = max(fy0, y0 + ty0_rel)
-    tfy1 = min(fy1, y0 + ty1_rel)
-    toy0, toy1 = tfy0 - y0, tfy1 - y0
-    TEXT_Y_SLICE = slice(tfy0, tfy1)
-    TEXT_X_SLICE = BOX_X_SLICE
-
-    TOP_SLICE = slice(120, 210)  # Subtle top censor notice if ever provided via CLI
-
-    def _prep_card(im_rgba: Image.Image) -> tuple[np.ndarray, np.ndarray]:
-        im_rgba = im_rgba.convert("RGBA")
-        if im_rgba.size == (W, 520):
-            strip = im_rgba
-        else:
+        def _prep_card(im_rgba: Image.Image) -> tuple[np.ndarray, np.ndarray]:
+            im_rgba = im_rgba.convert("RGBA")
             if im_rgba.size != (W, H):
                 im_rgba = im_rgba.resize((W, H), Image.Resampling.LANCZOS)
-            strip = im_rgba.crop((0, 1400, W, H))
-        if (dst_w, dst_h) != (W, 520):
-            strip = strip.resize((dst_w, dst_h), Image.Resampling.LANCZOS)
-        strip = strip.crop((ox0, oy0, ox1, oy1))
-        arr = np.asarray(strip, dtype=np.float32)
-        return arr[:, :, :3], arr[:, :, 3:4] / 255.0
+            arr = np.asarray(im_rgba, dtype=np.float32)
+            return arr[:, :, :3], arr[:, :, 3:4] / 255.0
+    else:
+        # Compute target placement on 1080x1920 for unified Repostium strip (originally 1080x520 at y=1400..1920)
+        sc = max(0.60, min(1.15, float(box_scale)))
+        bx = max(-0.35, min(0.35, float(box_x)))
+        by = max(0.10, min(0.90, float(box_y)))
+        dst_w = max(120, int(round(W * sc)))
+        dst_h = max(60, int(round(520 * sc)))
+        cx = int(round((0.5 + bx) * W))
+        cy = int(round(by * H))
+        x0 = cx - dst_w // 2
+        y0 = cy - dst_h // 2
+        fx0, fy0 = max(0, x0), max(0, y0)
+        fx1, fy1 = min(W, x0 + dst_w), min(H, y0 + dst_h)
+        ox0, oy0 = fx0 - x0, fy0 - y0
+        ox1, oy1 = ox0 + (fx1 - fx0), oy0 + (fy1 - fy0)
+
+        BOX_Y_SLICE = slice(fy0, fy1)
+        BOX_X_SLICE = slice(fx0, fx1)
+
+        # Inner text body region (rows 108..402 inside 520px strip: clears source tab, covers all shapes cleanly)
+        ty0_rel = int(round(dst_h * (108.0 / 520.0)))
+        ty1_rel = int(round(dst_h * (402.0 / 520.0)))
+        tfy0 = max(fy0, y0 + ty0_rel)
+        tfy1 = min(fy1, y0 + ty1_rel)
+        toy0, toy1 = tfy0 - y0, tfy1 - y0
+        tfx0, tfx1 = fx0, fx1
+        TEXT_Y_SLICE = slice(tfy0, tfy1)
+        TEXT_X_SLICE = BOX_X_SLICE
+
+        def _prep_card(im_rgba: Image.Image) -> tuple[np.ndarray, np.ndarray]:
+            im_rgba = im_rgba.convert("RGBA")
+            if im_rgba.size == (W, 520):
+                strip = im_rgba
+            else:
+                if im_rgba.size != (W, H):
+                    im_rgba = im_rgba.resize((W, H), Image.Resampling.LANCZOS)
+                strip = im_rgba.crop((0, 1400, W, H))
+            if (dst_w, dst_h) != (W, 520):
+                strip = strip.resize((dst_w, dst_h), Image.Resampling.LANCZOS)
+            strip = strip.crop((ox0, oy0, ox1, oy1))
+            arr = np.asarray(strip, dtype=np.float32)
+            return arr[:, :, :3], arr[:, :, 3:4] / 255.0
+
+    TOP_SLICE = slice(120, 210)  # Subtle top censor notice if ever provided via CLI
 
     # Card schedule: keep Card #1 (Judul) locked to its exact first 5 seconds (00-05s)
     # whenever total_dur > card1_dur + 1.0, and smoothly adapt Cards #2..N across the rest!
@@ -534,15 +556,20 @@ def render_project_video(
     notice_ov = _make_notice_overlay(censor_notice, y_slice=TOP_SLICE)
     tpl_blank_path = Path(template_png) if template_png else (REPO_ROOT / "assets" / "repostium_textbox.png")
     blank_im = Image.open(tpl_blank_path).convert("RGBA")
-    if blank_im.size == (W, 520):
-        blank_strip = blank_im
-    else:
+    if is_full_frame:
         if blank_im.size != (W, H):
             blank_im = blank_im.resize((W, H), Image.Resampling.LANCZOS)
-        blank_strip = blank_im.crop((0, 1400, W, H))
-    if (dst_w, dst_h) != (W, 520):
-        blank_strip = blank_strip.resize((dst_w, dst_h), Image.Resampling.LANCZOS)
-    blank_text_crop = blank_strip.crop((ox0, toy0, ox1, toy1))
+        blank_text_crop = blank_im.crop((tfx0, tfy0, tfx1, tfy1))
+    else:
+        if blank_im.size == (W, 520):
+            blank_strip = blank_im
+        else:
+            if blank_im.size != (W, H):
+                blank_im = blank_im.resize((W, H), Image.Resampling.LANCZOS)
+            blank_strip = blank_im.crop((0, 1400, W, H))
+        if (dst_w, dst_h) != (W, 520):
+            blank_strip = blank_strip.resize((dst_w, dst_h), Image.Resampling.LANCZOS)
+        blank_text_crop = blank_strip.crop((ox0, toy0, ox1, toy1))
     blank_arr = np.asarray(blank_text_crop, dtype=np.float32)
     blank_rgb, blank_alpha = blank_arr[:, :, :3], blank_arr[:, :, 3:4] / 255.0
 

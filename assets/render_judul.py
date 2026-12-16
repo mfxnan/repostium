@@ -27,15 +27,14 @@ STRIP_TOP = 1400
 STRIP_H = OUT_H - STRIP_TOP  # 520
 MAX_LINES = 5
 
-# Koordinat presisi template `repostium_textbox.png` pada resolusi 1080x1920:
-# - Kartu gabungan: x=40..1039, y=1435..1873
-# - Tab gelap kosong: x=86..244, y=1459..1495 (titik kuning di kiri x~100..112 -> ruang teks x=118..236)
-TAB_TEXT_X1, TAB_TEXT_X2 = 118, 237
-TAB_Y1, TAB_Y2 = 1459, 1495
+# Koordinat presisi template `repostium_textbox.png` (1080x1920 full-frame):
+# - Tab gelap kosong: x=115..264, y=1469..1502 (dot kuning x=130..137 -> ruang teks x=142..256)
+TAB_TEXT_X1, TAB_TEXT_X2 = 142, 256
+TAB_Y1, TAB_Y2 = 1469, 1502
 
-# - Area isi teks utama (di bawah tab gelap y=1495 dan di atas garis footer y=1763)
-TEXT_X1, TEXT_X2 = 88, 992      # lebar 904px, rata tengah
-TEXT_Y1, TEXT_Y2 = 1516, 1744   # tinggi 228px
+# - Area isi teks utama (di bawah tab gelap y=1502 dan di atas garis footer y=1756)
+TEXT_X1, TEXT_X2 = 104, 976     # lebar 872px, rata tengah
+TEXT_Y1, TEXT_Y2 = 1518, 1738   # tinggi 220px
 
 
 def _parse_hex_rgba(hex_str: str, alpha_scale: float = 1.0, fallback: tuple[int, int, int, int] = (254, 216, 21, 255)) -> tuple[int, int, int, int]:
@@ -71,19 +70,23 @@ def _load_font(primary: Path, size: int) -> ImageFont.FreeTypeFont:
 
 
 def _wrap_text(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont, max_w: float) -> list[str]:
-    words = text.split()
-    if not words:
+    paragraphs = [p.strip() for p in text.splitlines() if p.strip()]
+    if not paragraphs:
         return []
     lines = []
-    cur = words[0]
-    for w in words[1:]:
-        trial = cur + " " + w
-        if draw.textlength(trial, font=font) <= max_w:
-            cur = trial
-        else:
-            lines.append(cur)
-            cur = w
-    lines.append(cur)
+    for para in paragraphs:
+        words = para.split()
+        if not words:
+            continue
+        cur = words[0]
+        for w in words[1:]:
+            trial = cur + " " + w
+            if draw.textlength(trial, font=font) <= max_w:
+                cur = trial
+            else:
+                lines.append(cur)
+                cur = w
+        lines.append(cur)
     return lines
 
 
@@ -248,8 +251,10 @@ def _build_procedural_banner(banner_cfg: dict, label: str, base_dir: Path | None
             tx1, tx2, ty1, ty2 = 116, 244, 70, 106
         elif shape == "pill_ribbon":
             tx1, tx2, ty1, ty2 = 122, 320, 56, 96
-        else:
-            tx1, tx2, ty1, ty2 = TAB_TEXT_X1, TAB_TEXT_X2, TAB_Y1 - STRIP_TOP, TAB_Y2 - STRIP_TOP
+        elif shape == "rounded":
+            tx1, tx2, ty1, ty2 = 118, 242, 62, 98
+        else:  # classic
+            tx1, tx2, ty1, ty2 = 118, 240, 54, 98
 
         max_tab_w = tx2 - tx1
         lbl_size = 15
@@ -293,7 +298,8 @@ def _build_custom_png_banner(banner_cfg: dict, label: str, base_dir: Path | None
             tab_txt_rgba = _parse_hex_rgba(banner_cfg.get("tab_text_color", "#FFFFFF"), 1.0, (255, 255, 255, 255))
             tab_bg_rgba = _parse_hex_rgba(banner_cfg.get("tab_bg_color", "#0E1117"), 0.92, (14, 17, 23, 235))
             draw.rounded_rectangle((86, STRIP_TOP + 59, 244, STRIP_TOP + 95), radius=14, fill=tab_bg_rgba)
-            max_tab_w = TAB_TEXT_X2 - TAB_TEXT_X1
+            tx1, tx2, ty1, ty2 = 96, 234, STRIP_TOP + 59, STRIP_TOP + 95
+            max_tab_w = tx2 - tx1
             lbl_size = 15
             lbl_font = _load_font(FONT_LABEL_PATH, lbl_size)
             while lbl_size >= 9:
@@ -301,11 +307,13 @@ def _build_custom_png_banner(banner_cfg: dict, label: str, base_dir: Path | None
                 if draw.textlength(src_text, font=lbl_font) <= max_tab_w:
                     break
                 lbl_size -= 1
+            while draw.textlength(src_text, font=lbl_font) > max_tab_w and len(src_text) > 4:
+                src_text = src_text[:-2] + "…"
             tw = draw.textlength(src_text, font=lbl_font)
             tb = draw.textbbox((0, 0), "Ag", font=lbl_font)
             th = tb[3] - tb[1]
-            tx = TAB_TEXT_X1 + max(0.0, (max_tab_w - tw) / 2.0)
-            ty = TAB_Y1 + (TAB_Y2 - TAB_Y1 - th) / 2.0 - tb[1]
+            tx = tx1 + max(0.0, (max_tab_w - tw) / 2.0)
+            ty = ty1 + (ty2 - ty1 - th) / 2.0 - tb[1]
             draw.text((tx, ty), src_text, font=lbl_font, fill=tab_txt_rgba)
 
     logo_path = _resolve_asset_path(str(banner_cfg.get("brand_logo", "")), base_dir=base_dir)
@@ -315,6 +323,23 @@ def _build_custom_png_banner(banner_cfg: dict, label: str, base_dir: Path | None
         _draw_footer_brand(full, draw, brand_text, text_rgba, cy=STRIP_TOP + 412, logo_path=logo_path, font_size=24)
 
     return full
+
+
+def get_text_bounds(mode: str = "official", shape: str = "classic", text_y_offset: float = 0.0) -> tuple[int, int, int, int]:
+    off = int(round(max(-60.0, min(60.0, float(text_y_offset or 0.0)))))
+    m = (mode or "official").strip().lower()
+    s = (shape or "classic").strip().lower()
+    if m == "builder":
+        if s == "minimal":
+            return 96, 984, 1536 + off, 1744 + off
+        if s == "pill_ribbon":
+            return 88, 992, 1530 + off, 1796 + off
+        if s == "breaking":
+            return 96, 984, 1524 + off, 1744 + off
+        if s == "rounded":
+            return 88, 992, 1522 + off, 1742 + off
+        return 88, 992, 1524 + off, 1742 + off
+    return TEXT_X1, TEXT_X2, TEXT_Y1 + off, TEXT_Y2 + off
 
 
 def build_banner_canvas(
@@ -332,7 +357,7 @@ def build_banner_canvas(
         img = _build_custom_png_banner(cfg, label, base_dir=base_dir)
         return img, {"mode": mode, "template": str(cfg.get("custom_template", "custom_png"))}
 
-    # Official mode: preserve official Repostium PNG
+    # Official mode: preserve official Repostium PNG (1080x1920 full-frame)
     img = load_unified_template(template_path)
     draw = ImageDraw.Draw(img)
     src_text = (label if label is not None else "sc/").strip()
@@ -390,15 +415,8 @@ def render(
         img.save(out_path, "PNG")
         return {"size": 0, "lines": 0, "label": label, **tpl_info}
 
-    text_y_offset = int(round(max(-60.0, min(60.0, float(cfg.get("text_y_offset", 0) or 0)))))
     shape = str(cfg.get("shape", "classic")).strip().lower()
-    y1, y2 = TEXT_Y1 + text_y_offset, TEXT_Y2 + text_y_offset
-    if mode == "builder" and shape == "pill_ribbon":
-        y1 += 10
-        y2 += 36
-    elif mode == "builder" and shape == "minimal":
-        y1 += 8
-        y2 += 12
+    x1, x2, y1, y2 = get_text_bounds(mode, shape, float(cfg.get("text_y_offset", 0) or 0) if mode != "official" else 0.0)
 
     text_rgba = (
         _parse_hex_rgba(cfg.get("text_color", "#0B0D11"), 1.0, (11, 13, 17, 255))
@@ -406,29 +424,36 @@ def render(
         else (11, 13, 17, 255)
     )
 
-    inner_w = TEXT_X2 - TEXT_X1
+    inner_w = x2 - x1
     inner_h = max(80, y2 - y1)
-    center_x = (TEXT_X1 + TEXT_X2) / 2.0
+    center_x = (x1 + x2) / 2.0
 
-    chosen_size, chosen_lines = 24, [title_up]
-    for size in range(60, 23, -1):
+    chosen_size, chosen_lines = 16, []
+    last_lines = [title_up]
+    for size in range(60, 15, -1):
         fnt = _load_font(FONT_TITLE_PATH, size)
         lines = _wrap_text(draw, title_up, fnt, inner_w)
+        last_lines = lines
         lh = size * 1.22
-        if len(lines) <= MAX_LINES and len(lines) * lh <= inner_h:
+        max_ln = MAX_LINES if size >= 24 else 7
+        if len(lines) <= max_ln and len(lines) * lh <= inner_h:
             chosen_size, chosen_lines = size, lines
             break
+    if not chosen_lines:
+        chosen_size, chosen_lines = 16, last_lines
 
     fnt = _load_font(FONT_TITLE_PATH, chosen_size)
     lh = chosen_size * 1.22
     total_h = len(chosen_lines) * lh
-    y_cursor = y1 + (inner_h - total_h) / 2.0
+    y_cursor = y1 + max(0.0, (inner_h - total_h) / 2.0)
     ab = draw.textbbox((0, 0), "H", font=fnt)
     cap_top = ab[1]
     cap_h = ab[3] - ab[1]
     y_offset = (lh - cap_h) / 2.0 - cap_top
 
     for line in chosen_lines:
+        if y_cursor + lh > y2 + 12:
+            break
         lw = draw.textlength(line, font=fnt)
         draw.text((center_x - lw / 2.0, y_cursor + y_offset), line, font=fnt, fill=text_rgba)
         y_cursor += lh

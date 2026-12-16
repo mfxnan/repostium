@@ -1443,82 +1443,59 @@ class RepostiumDesktopApp:
             self.ban_preset_var.set("")
             self._sync_banner_ui()
 
-    def _render_template_preview_pil(self, cur_txt: str, src_txt: str, out_w: int, out_h: int):
+    def _render_template_preview_pil(self, cur_txt: str, src_txt: str, out_w: int, out_h: int, full_screen: bool = False):
         try:
             from PIL import ImageDraw
             import render_judul as rj
             bcfg = dict(self.banner_cfg)
-            cache_key = (cur_txt, src_txt, out_w, out_h, json.dumps(bcfg, sort_keys=True))
+            cache_key = (cur_txt, src_txt, out_w, out_h, full_screen, json.dumps(bcfg, sort_keys=True))
             if getattr(self, "_tpl_cache_key", None) == cache_key and getattr(self, "_tpl_cache_img", None) is not None:
                 return self._tpl_cache_img
 
             mode = bcfg.get("mode", "official")
-            if mode == "official":
-                if not hasattr(self, "_tpl_slice") or self._tpl_slice is None:
-                    full = rj.load_unified_template()
-                    self._tpl_slice = full.crop((0, 1400, rj.OUT_W, rj.OUT_H))
-                img = self._tpl_slice.copy()
-                draw = ImageDraw.Draw(img)
-                y_shift = -1400.0
-                s = (src_txt or "sc/").strip()
-                if s:
-                    max_tab_w = rj.TAB_TEXT_X2 - rj.TAB_TEXT_X1
-                    lbl_size = 15
-                    lbl_font = rj._load_font(rj.FONT_LABEL_PATH, lbl_size)
-                    while lbl_size >= 9:
-                        lbl_font = rj._load_font(rj.FONT_LABEL_PATH, lbl_size)
-                        if draw.textlength(s, font=lbl_font) <= max_tab_w:
-                            break
-                        lbl_size -= 1
-                    while draw.textlength(s, font=lbl_font) > max_tab_w and len(s) > 4:
-                        s = s[:-2] + "…"
-                    tw = draw.textlength(s, font=lbl_font)
-                    tb = draw.textbbox((0, 0), "Ag", font=lbl_font)
-                    th = tb[3] - tb[1]
-                    tx = rj.TAB_TEXT_X1 + max(0.0, (max_tab_w - tw) / 2.0)
-                    ty = (rj.TAB_Y1 + y_shift) + ((rj.TAB_Y2 - rj.TAB_Y1) - th) / 2.0 - tb[1]
-                    draw.text((tx, ty), s, font=lbl_font, fill=(255, 255, 255, 255))
-                txt_fill = (11, 13, 17, 255)
+            full_tpl, _ = rj.build_banner_canvas(
+                label=(src_txt or "sc/").strip(),
+                banner_cfg=bcfg,
+                base_dir=REPO_ROOT,
+            )
+            if full_screen:
+                img = full_tpl
+                y_shift = 0.0
             else:
-                full_tpl, _ = rj.build_banner_canvas(
-                    label=(src_txt or "sc/").strip(),
-                    banner_cfg=bcfg,
-                    base_dir=REPO_ROOT,
-                )
                 img = full_tpl.crop((0, 1400, rj.OUT_W, rj.OUT_H))
-                draw = ImageDraw.Draw(img)
                 y_shift = -1400.0
-                txt_fill = rj._parse_hex_rgba(bcfg.get("text_color"), 1.0, "#0B0D11")
+            draw = ImageDraw.Draw(img)
+            txt_fill = (11, 13, 17, 255) if mode == "official" else rj._parse_hex_rgba(bcfg.get("text_color"), 1.0, "#0B0D11")
 
             title_up = (cur_txt or "").strip().upper()
             if title_up:
-                off_y = max(-60, min(60, int(bcfg.get("text_y_offset") or 0))) if mode != "official" else 0
+                off_y = float(bcfg.get("text_y_offset") or 0) if mode != "official" else 0.0
                 shape = bcfg.get("shape", "classic")
-                ty1 = rj.TEXT_Y1 + off_y
-                ty2 = rj.TEXT_Y2 + off_y
-                if mode == "builder" and shape == "pill_ribbon":
-                    ty1 += 10
-                    ty2 += 36
-                elif mode == "builder" and shape == "minimal":
-                    ty1 += 8
-                    ty2 += 12
-                inner_w = rj.TEXT_X2 - rj.TEXT_X1
+                tx1, tx2, ty1, ty2 = rj.get_text_bounds(mode, shape, off_y)
+                inner_w = tx2 - tx1
                 inner_h = max(80, ty2 - ty1)
-                center_x = (rj.TEXT_X1 + rj.TEXT_X2) / 2.0
-                chosen_size, chosen_lines = 24, [title_up]
-                for size in range(60, 23, -2):
+                center_x = (tx1 + tx2) / 2.0
+                chosen_size, chosen_lines = 16, []
+                last_lines = [title_up]
+                for size in range(60, 15, -2):
                     fnt = rj._load_font(rj.FONT_TITLE_PATH, size)
                     lines = rj._wrap_text(draw, title_up, fnt, inner_w)
-                    if len(lines) <= rj.MAX_LINES and len(lines) * (size * 1.22) <= inner_h:
+                    last_lines = lines
+                    max_ln = rj.MAX_LINES if size >= 24 else 7
+                    if len(lines) <= max_ln and len(lines) * (size * 1.22) <= inner_h:
                         chosen_size, chosen_lines = size, lines
                         break
+                if not chosen_lines:
+                    chosen_size, chosen_lines = 16, last_lines
                 fnt = rj._load_font(rj.FONT_TITLE_PATH, chosen_size)
                 lh = chosen_size * 1.22
                 total_h = len(chosen_lines) * lh
-                y_cursor = (ty1 + y_shift) + (inner_h - total_h) / 2.0
+                y_cursor = (ty1 + y_shift) + max(0.0, (inner_h - total_h) / 2.0)
                 ab = draw.textbbox((0, 0), "H", font=fnt)
                 y_offset = (lh - (ab[3] - ab[1])) / 2.0 - ab[1]
                 for line in chosen_lines:
+                    if y_cursor + lh > (ty2 + y_shift) + 12:
+                        break
                     lw = draw.textlength(line, font=fnt)
                     draw.text((center_x - lw / 2.0, y_cursor + y_offset), line, font=fnt, fill=txt_fill)
                     y_cursor += lh
@@ -1529,6 +1506,21 @@ class RepostiumDesktopApp:
             return resized
         except Exception:
             return None
+
+    def _is_full_frame_banner(self) -> bool:
+        mode = str(self.banner_cfg.get("mode", "official")).strip().lower()
+        if mode == "official":
+            return True
+        if mode == "custom_png":
+            try:
+                import render_judul as rj
+                p = rj._resolve_asset_path(str(self.banner_cfg.get("custom_template", "")), base_dir=REPO_ROOT)
+                if p and p.exists():
+                    with Image.open(p) as im:
+                        return abs((im.height / max(1, im.width)) - (1920.0 / 1080.0)) < 0.22
+            except Exception:
+                pass
+        return False
 
     def _redraw_canvas(self, fetch_frame: bool = False):
         self.canvas.delete("all")
@@ -1553,7 +1545,22 @@ class RepostiumDesktopApp:
             self.preview_photo = None
             self.canvas.create_text(CANVAS_W // 2, CANVAS_H // 2, text="Preview Video 9:16\n(Pilih media di kiri)", fill="#52607A", font=("Segoe UI", 9), justify="center")
 
-        # Scaled & positioned Repostium official unified template PNG preview
+        full_screen = self._is_full_frame_banner()
+        cur_txt = (self.cards[self.selected_card_idx]["text"] if self.cards else "").upper()
+        src_txt = self.source_var.get().strip() or "sc/"
+        if full_screen:
+            tpl_card = self._render_template_preview_pil(
+                cur_txt=cur_txt,
+                src_txt=src_txt,
+                out_w=CANVAS_W,
+                out_h=CANVAS_H,
+                full_screen=True,
+            )
+            if tpl_card is not None:
+                self.card_preview_photo = ImageTk.PhotoImage(tpl_card)
+                self.canvas.create_image(0, 0, anchor="nw", image=self.card_preview_photo)
+                return
+
         sc = self.box_scale
         bw = max(40, int(round(CANVAS_W * sc)))
         bh = max(20, int(round(CANVAS_H * (520.0 / 1920.0) * sc)))
@@ -1561,10 +1568,11 @@ class RepostiumDesktopApp:
         cy = self.box_y * CANVAS_H
 
         tpl_card = self._render_template_preview_pil(
-            cur_txt=(self.cards[self.selected_card_idx]["text"] if self.cards else "").upper(),
-            src_txt=(self.source_var.get().strip() or "sc/"),
+            cur_txt=cur_txt,
+            src_txt=src_txt,
             out_w=bw,
             out_h=bh,
+            full_screen=False,
         )
         if tpl_card is not None:
             self.card_preview_photo = ImageTk.PhotoImage(tpl_card)

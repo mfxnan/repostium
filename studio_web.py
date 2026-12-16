@@ -211,12 +211,12 @@ HTML_UI = r"""<!DOCTYPE html>
   *{box-sizing:border-box;margin:0;padding:0;font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
   body{background:var(--bg);color:var(--text);min-height:100vh;-webkit-text-size-adjust:none;font-size:13px;line-height:1.42}
   svg.ico{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
-  .tpl-canvas{position:absolute;left:0;top:0;width:1080px;height:520px;transform-origin:top left;pointer-events:none;overflow:hidden}
-  .tpl-bg{position:absolute;left:0;bottom:0;width:1080px;height:1920px;object-fit:fill;display:block;pointer-events:none;user-select:none}
-  .tpl-tab-box{position:absolute;left:118px;top:59px;width:119px;height:36px;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none}
-  #prevSource{color:#ffffff;font-family:"RepostiumLabel","Noto Sans",sans-serif;font-weight:700;font-size:16px;line-height:1;white-space:nowrap;text-align:center}
-  .tpl-title-box{position:absolute;left:88px;top:116px;width:904px;height:228px;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none}
-  #prevTitle{display:block;width:100%;text-align:center;color:#0b0d11;font-family:"RepostiumTitle","Plus Jakarta Sans",sans-serif;font-weight:800;font-size:52px;line-height:1.18;word-break:break-word}
+  .tpl-canvas{position:absolute;left:0;top:0;width:1080px;height:1920px;transform-origin:top left;pointer-events:none;overflow:hidden}
+  .tpl-bg{position:absolute;left:0;top:0;width:1080px;height:1920px;object-fit:fill;display:block;pointer-events:none;user-select:none}
+  .tpl-tab-box{position:absolute;left:142px;top:1469px;width:114px;height:33px;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none}
+  #prevSource{color:#ffffff;font-family:"RepostiumLabel","Noto Sans",sans-serif;font-weight:700;font-size:15px;line-height:1;white-space:nowrap;text-align:center}
+  .tpl-title-box{position:absolute;left:104px;top:1518px;width:872px;height:220px;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none}
+  #prevTitle{display:block;width:100%;text-align:center;color:#0b0d11;font-family:"RepostiumTitle","Plus Jakarta Sans",sans-serif;font-weight:800;font-size:52px;line-height:1.18;word-break:normal;overflow-wrap:break-word}
 
   /* Pro Top Studio Bar */
   .studio-bar{position:sticky;top:0;z-index:40;height:52px;padding:0 16px;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -483,7 +483,7 @@ HTML_UI = r"""<!DOCTYPE html>
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m10 8 6 4-6 4V8Z"/></svg>
         <span>Monitor 9:16<br>Pilih media di panel Media</span>
       </div>
-      <div id="dragBox" style="position:absolute;left:50%;top:86.4583%;width:100%;height:27.0833%;transform:translate(-50%,-50%);transform-origin:center center;overflow:hidden;cursor:grab;touch-action:none;user-select:none">
+      <div id="dragBox" style="position:absolute;left:50%;top:50%;width:100%;height:100%;transform:translate(-50%,-50%);transform-origin:center center;overflow:hidden;cursor:grab;touch-action:none;user-select:none">
         <div class="tpl-canvas" id="tplCanvas">
           <img class="tpl-bg" id="tplBgImg" src="/files/assets/repostium_textbox.png" alt="" draggable="false">
           <div class="tpl-tab-box" id="tplTabBox"><span id="prevSource">sc/</span></div>
@@ -817,7 +817,7 @@ function getCachedBannerImg(src) {
   if (_bannerImgCache[src] && _bannerImgCache[src].complete) return _bannerImgCache[src];
   if (!_bannerImgCache[src]) {
     const im = new Image();
-    im.onload = () => drawCustomBannerPreview();
+    im.onload = () => updateLivePreview();
     im.src = src;
     _bannerImgCache[src] = im;
   }
@@ -889,14 +889,22 @@ function drawCanvasSourceLabel(ctx, srcRaw, color, x1, x2, y1, y2) {
 function drawCustomBannerPreview() {
   const cvs = document.getElementById('tplCustomCanvas');
   if (!cvs) return;
+  const mode = bannerCfg.mode;
+  const shape = bannerCfg.shape || 'classic';
+  const tplImg = (mode === 'custom_png' && bannerCfg.customTemplateUrl) ? getCachedBannerImg(bannerCfg.customTemplateUrl) : null;
+  const fullFrame = (mode === 'custom_png' && tplImg && Math.abs((tplImg.height / Math.max(1, tplImg.width)) - (1920 / 1080)) < 0.22);
+  const cvsH = fullFrame ? 1920 : 520;
+  const yOff = fullFrame ? 1400 : 0;
+  if (cvs.height !== cvsH) {
+    cvs.height = cvsH;
+    cvs.style.height = cvsH + 'px';
+  }
   const ctx = cvs.getContext('2d');
-  ctx.clearRect(0, 0, 1080, 520);
+  ctx.clearRect(0, 0, 1080, cvsH);
 
   const src = document.getElementById('sourceIn').value.trim() || 'sc/';
   const cur = cards[selectedCardIdx] || cards[0] || { text: '' };
   const titleUp = (cur.text || 'TEKS KETERANGAN REPOSTIUM').trim().toUpperCase();
-  const mode = bannerCfg.mode;
-  const shape = bannerCfg.shape || 'classic';
   const op = Math.max(0.35, Math.min(1.0, Number(bannerCfg.opacity) || 1.0));
   const rad = Math.max(0, Math.min(48, Number(bannerCfg.cornerRadius ?? 24)));
   const bg = hexToRgbaStr(bannerCfg.bgColor, op, '#FED815');
@@ -953,7 +961,7 @@ function drawCustomBannerPreview() {
       if (hasSrc) {
         ctx.fillStyle = tabBg; rrectPath(ctx, 86, 62, 164, 36, 18); ctx.fill();
         ctx.fillStyle = accCol; ctx.beginPath(); ctx.arc(106, 80, 6, 0, Math.PI * 2); ctx.fill();
-        drawCanvasSourceLabel(ctx, src, tabTxt, 118, 237, 59, 95);
+        drawCanvasSourceLabel(ctx, src, tabTxt, 118, 242, 62, 98);
       }
       if (hasBrand) {
         ctx.strokeStyle = hexToRgbaStr(bannerCfg.textColor, 0.26); ctx.lineWidth = 2;
@@ -967,7 +975,7 @@ function drawCustomBannerPreview() {
       if (hasSrc) {
         ctx.fillStyle = tabBg; rrectPath(ctx, 86, 54, 162, 44, 16); ctx.fill();
         ctx.fillStyle = accCol; ctx.beginPath(); ctx.arc(106, 76, 6, 0, Math.PI * 2); ctx.fill();
-        drawCanvasSourceLabel(ctx, src, tabTxt, 118, 237, 59, 95);
+        drawCanvasSourceLabel(ctx, src, tabTxt, 118, 240, 54, 98);
       }
       ctx.strokeStyle = accCol; ctx.lineWidth = 5;
       [948, 968, 988].forEach(sx => { ctx.beginPath(); ctx.moveTo(sx, 92); ctx.lineTo(sx + 12, 74); ctx.stroke(); });
@@ -978,13 +986,9 @@ function drawCustomBannerPreview() {
       }
     }
   } else if (mode === 'custom_png') {
-    const tplImg = bannerCfg.customTemplateUrl ? getCachedBannerImg(bannerCfg.customTemplateUrl) : null;
     if (tplImg) {
-      const ratioDiff = Math.abs((tplImg.height / Math.max(1, tplImg.width)) - (1920 / 1080));
-      if (ratioDiff < 0.22) {
-        const sy = Math.round(tplImg.height * (1400 / 1920));
-        const sh = Math.max(1, tplImg.height - sy);
-        ctx.drawImage(tplImg, 0, sy, tplImg.width, sh, 0, 0, 1080, 520);
+      if (fullFrame) {
+        ctx.drawImage(tplImg, 0, 0, 1080, 1920);
       } else {
         ctx.drawImage(tplImg, 0, 0, 1080, 520);
       }
@@ -995,44 +999,58 @@ function drawCustomBannerPreview() {
       ctx.fillText('PILIH FILE PNG TEMPLATE ANDA', 540, 260);
     }
     if (bannerCfg.showSourceTab && src) {
-      ctx.fillStyle = hexToRgbaStr(bannerCfg.tabBgColor, 0.92); rrectPath(ctx, 86, 59, 158, 36, 14); ctx.fill();
-      drawCanvasSourceLabel(ctx, src, tabTxt, 118, 237, 59, 95);
+      ctx.fillStyle = hexToRgbaStr(bannerCfg.tabBgColor, 0.92); rrectPath(ctx, 86, yOff + 59, 158, 36, 14); ctx.fill();
+      drawCanvasSourceLabel(ctx, src, tabTxt, 96, 234, yOff + 59, yOff + 95);
     }
     if (bannerCfg.showBrand && (String(bannerCfg.brandText || '').trim() || logoImg)) {
-      drawCanvasBrand(ctx, bannerCfg.brandText, txtCol, 412, logoImg, 24);
+      drawCanvasBrand(ctx, bannerCfg.brandText, txtCol, yOff + 412, logoImg, 24);
     }
   }
 
   if (titleUp) {
     const offY = Math.max(-60, Math.min(60, Number(bannerCfg.textYOffset) || 0));
-    let ty1 = 116 + offY, ty2 = 344 + offY;
-    if (mode === 'builder' && shape === 'pill_ribbon') { ty1 += 10; ty2 += 36; }
-    else if (mode === 'builder' && shape === 'minimal') { ty1 += 8; ty2 += 12; }
-    const innerW = 904, innerH = Math.max(80, ty2 - ty1);
-    const words = titleUp.split(/\s+/).filter(Boolean);
-    let chosenSz = 24, chosenLines = [titleUp];
-    for (let sz = 60; sz >= 24; sz -= 2) {
+    let x1 = 104, x2 = 976, ty1 = yOff + 118 + offY, ty2 = yOff + 338 + offY;
+    if (mode === 'builder') {
+      if (shape === 'minimal') { x1 = 96; x2 = 984; ty1 = 136 + offY; ty2 = 344 + offY; }
+      else if (shape === 'pill_ribbon') { x1 = 88; x2 = 992; ty1 = 130 + offY; ty2 = 396 + offY; }
+      else if (shape === 'breaking') { x1 = 96; x2 = 984; ty1 = 124 + offY; ty2 = 344 + offY; }
+      else if (shape === 'rounded') { x1 = 88; x2 = 992; ty1 = 122 + offY; ty2 = 342 + offY; }
+      else { x1 = 88; x2 = 992; ty1 = 124 + offY; ty2 = 342 + offY; }
+    }
+    const innerW = x2 - x1, innerH = Math.max(80, ty2 - ty1);
+    const centerX = (x1 + x2) / 2;
+    const paras = titleUp.split(/\n+/).map(p => p.trim()).filter(Boolean);
+    let chosenSz = 16, chosenLines = [], lastLines = [titleUp];
+    for (let sz = 60; sz >= 16; sz -= 2) {
       ctx.font = `800 ${sz}px "RepostiumTitle","Plus Jakarta Sans",sans-serif`;
       const lines = [];
-      let cur = words[0] || '';
-      for (let wi = 1; wi < words.length; wi++) {
-        const trial = cur + ' ' + words[wi];
-        if (ctx.measureText(trial).width <= innerW) cur = trial;
-        else { lines.push(cur); cur = words[wi]; }
+      for (const para of paras) {
+        const words = para.split(/\s+/).filter(Boolean);
+        if (!words.length) continue;
+        let cur = words[0];
+        for (let wi = 1; wi < words.length; wi++) {
+          const trial = cur + ' ' + words[wi];
+          if (ctx.measureText(trial).width <= innerW) cur = trial;
+          else { lines.push(cur); cur = words[wi]; }
+        }
+        lines.push(cur);
       }
-      if (cur) lines.push(cur);
-      if (lines.length <= 5 && lines.length * sz * 1.22 <= innerH) {
+      lastLines = lines;
+      const maxLn = sz >= 24 ? 5 : 7;
+      if (lines.length <= maxLn && lines.length * sz * 1.22 <= innerH) {
         chosenSz = sz; chosenLines = lines; break;
       }
     }
+    if (!chosenLines.length) { chosenSz = 16; chosenLines = lastLines; }
     ctx.font = `800 ${chosenSz}px "RepostiumTitle","Plus Jakarta Sans",sans-serif`;
     ctx.fillStyle = txtCol;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const lh = chosenSz * 1.22;
-    let yCur = ty1 + (innerH - chosenLines.length * lh) / 2 + lh / 2;
+    let yCur = ty1 + Math.max(0, (innerH - chosenLines.length * lh) / 2) + lh / 2;
     for (const ln of chosenLines) {
-      ctx.fillText(ln, 540, yCur);
+      if (yCur + lh / 2 > ty2 + 12) break;
+      ctx.fillText(ln, centerX, yCur);
       yCur += lh;
     }
   }
@@ -1211,22 +1229,22 @@ function deleteBannerPreset() {
 function fitTemplateText() {
   const srcEl = document.getElementById('prevSource');
   if (srcEl) {
-    for (let sz = 17; sz >= 9; sz -= 1) {
+    for (let sz = 16; sz >= 9; sz -= 1) {
       srcEl.style.fontSize = sz + 'px';
-      if (srcEl.scrollWidth <= 119) break;
+      if (srcEl.scrollWidth <= 114) break;
     }
   }
   const titleEl = document.getElementById('prevTitle');
   if (titleEl) {
-    for (let sz = 60; sz >= 24; sz -= 2) {
+    for (let sz = 60; sz >= 16; sz -= 2) {
       titleEl.style.fontSize = sz + 'px';
-      if (titleEl.offsetHeight <= 228 && titleEl.scrollWidth <= 904) break;
+      if (titleEl.offsetHeight <= 220 && titleEl.scrollWidth <= 872) break;
     }
   }
 }
 
 function updateLivePreview() {
-  syncTemplateScale();
+  applyBoxPosition();
   const isOfficial = !bannerCfg || bannerCfg.mode === 'official';
   const bgEl = document.getElementById('tplBgImg');
   const tabEl = document.getElementById('tplTabBox');
@@ -1247,7 +1265,7 @@ function updateLivePreview() {
   }
 }
 
-window.addEventListener('resize', () => { syncTemplateScale(); fitTemplateText(); });
+window.addEventListener('resize', () => { syncTemplateScale(); updateLivePreview(); });
 if (document.fonts && document.fonts.ready) {
   document.fonts.ready.then(() => updateLivePreview()).catch(() => {});
 }
@@ -1513,15 +1531,36 @@ function loadFrame(t) {
   img.src = `/api/frame?file=${encodeURIComponent(activeMedia.name)}&t=${t}&_=${Date.now()}`;
 }
 
+function isFullFrameBanner() {
+  if (!bannerCfg || bannerCfg.mode === 'official') return true;
+  if (bannerCfg.mode === 'custom_png' && bannerCfg.customTemplateUrl) {
+    const im = getCachedBannerImg(bannerCfg.customTemplateUrl);
+    if (im) return Math.abs((im.height / Math.max(1, im.width)) - (1920 / 1080)) < 0.22;
+  }
+  return false;
+}
+
 function applyBoxPosition() {
   boxX = Math.max(-0.25, Math.min(0.25, boxX));
   boxY = Math.max(0.14, Math.min(0.87, boxY));
   boxScale = Math.max(0.65, Math.min(1.05, boxScale));
 
   const dragBox = document.getElementById('dragBox');
-  dragBox.style.left = ((0.5 + boxX) * 100).toFixed(2) + '%';
-  dragBox.style.top = (boxY * 100).toFixed(2) + '%';
-  dragBox.style.transform = `translate(-50%, -50%) scale(${boxScale.toFixed(3)})`;
+  const tplCvs = document.getElementById('tplCanvas');
+  const fullFrame = isFullFrameBanner();
+  if (fullFrame) {
+    dragBox.style.left = '50%';
+    dragBox.style.top = '50%';
+    dragBox.style.height = '100%';
+    dragBox.style.transform = 'translate(-50%, -50%) scale(1)';
+    if (tplCvs) tplCvs.style.height = '1920px';
+  } else {
+    dragBox.style.left = ((0.5 + boxX) * 100).toFixed(2) + '%';
+    dragBox.style.top = (boxY * 100).toFixed(2) + '%';
+    dragBox.style.height = '27.0833%';
+    dragBox.style.transform = `translate(-50%, -50%) scale(${boxScale.toFixed(3)})`;
+    if (tplCvs) tplCvs.style.height = '520px';
+  }
   syncTemplateScale();
 
   document.getElementById('boxYIn').value = (boxY * 100).toFixed(1);
@@ -1531,11 +1570,11 @@ function applyBoxPosition() {
   document.getElementById('boxScaleIn').value = Math.round(boxScale * 100);
   document.getElementById('boxScaleVal').textContent = Math.round(boxScale * 100);
 
-  let label = `Y=${Math.round(boxY * 100)}%`;
+  let label = fullFrame ? 'Full Frame (9:16)' : `Y=${Math.round(boxY * 100)}%`;
   let activeKey = '';
-  if (Math.abs(boxY - 0.864583) < 0.015 && Math.abs(boxX) < 0.015 && Math.abs(boxScale - 1.0) < 0.02) { label = 'Bawah (Default)'; activeKey = 'bottom'; }
-  else if (Math.abs(boxY - 0.19) < 0.02 && Math.abs(boxX) < 0.015) { label = 'Atas'; activeKey = 'top'; }
-  else if (Math.abs(boxY - 0.50) < 0.02 && Math.abs(boxX) < 0.015) { label = 'Tengah'; activeKey = 'mid'; }
+  if (Math.abs(boxY - 0.864583) < 0.015 && Math.abs(boxX) < 0.015 && Math.abs(boxScale - 1.0) < 0.02) { if (!fullFrame) label = 'Bawah (Default)'; activeKey = 'bottom'; }
+  else if (Math.abs(boxY - 0.19) < 0.02 && Math.abs(boxX) < 0.015) { if (!fullFrame) label = 'Atas'; activeKey = 'top'; }
+  else if (Math.abs(boxY - 0.50) < 0.02 && Math.abs(boxX) < 0.015) { if (!fullFrame) label = 'Tengah'; activeKey = 'mid'; }
   document.getElementById('posPill').textContent = label;
   ['top', 'mid', 'bottom'].forEach(k => {
     const b = document.getElementById('btnPos' + k.charAt(0).toUpperCase() + k.slice(1));
@@ -1566,6 +1605,7 @@ function onPosSlider() {
     return { x: t.clientX, y: t.clientY };
   }
   function onStart(e) {
+    if (isFullFrameBanner()) return;
     if (e.cancelable) e.preventDefault();
     const p = pt(e);
     boxDragging = true;
