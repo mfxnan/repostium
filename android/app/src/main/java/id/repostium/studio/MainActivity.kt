@@ -197,6 +197,9 @@ class MainActivity : AppCompatActivity() {
                     if (url.path == "/thumb") {
                         return serveThumbnailResponse(url)
                     }
+                    if (url.path == "/media") {
+                        return serveMediaStreamResponse(url, request.requestHeaders)
+                    }
                     return assetLoader.shouldInterceptRequest(url)
                 }
                 return super.shouldInterceptRequest(view, request)
@@ -206,6 +209,75 @@ class MainActivity : AppCompatActivity() {
         webView.addJavascriptInterface(RepostiumBridge(), "AndroidBridge")
         setContentView(webView)
         webView.loadUrl("https://appassets.androidplatform.net/assets/studio.html")
+    }
+
+    private fun serveMediaStreamResponse(
+        url: Uri,
+        reqHeaders: Map<String, String>?
+    ): WebResourceResponse {
+        val rawUri = url.getQueryParameter("uri")
+            ?: return WebResourceResponse("text/plain", "utf-8", 400, "Bad Request", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
+        return runCatching {
+            val targetUri = Uri.parse(rawUri)
+            val mime = contentResolver.getType(targetUri) ?: "video/mp4"
+            val pfd = contentResolver.openFileDescriptor(targetUri, "r")
+                ?: return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
+            val totalSize = pfd.statSize
+            val rangeHeader = reqHeaders?.entries?.firstOrNull { it.key.equals("Range", ignoreCase = true) }?.value
+
+            if (totalSize > 0L && rangeHeader != null && rangeHeader.startsWith("bytes=")) {
+                val spec = rangeHeader.removePrefix("bytes=").substringBefore(",").trim()
+                val parts = spec.split("-", limit = 2)
+                val start = parts.getOrNull(0)?.toLongOrNull()?.coerceIn(0L, totalSize - 1L) ?: 0L
+                val end = parts.getOrNull(1)?.toLongOrNull()?.coerceIn(start, totalSize - 1L) ?: (totalSize - 1L)
+                val length = (end - start) + 1L
+                val fis = java.io.FileInputStream(pfd.fileDescriptor)
+                fis.channel.position(start)
+                val bounded = object : java.io.InputStream() {
+                    private var remaining = length
+                    override fun read(): Int {
+                        if (remaining <= 0L) return -1
+                        val b = fis.read()
+                        if (b >= 0) remaining--
+                        return b
+                    }
+                    override fun read(b: ByteArray, off: Int, len: Int): Int {
+                        if (remaining <= 0L) return -1
+                        val toRead = minOf(len.toLong(), remaining).toInt()
+                        val n = fis.read(b, off, toRead)
+                        if (n > 0) remaining -= n.toLong()
+                        return n
+                    }
+                    override fun close() {
+                        runCatching { fis.close() }
+                        runCatching { pfd.close() }
+                    }
+                }
+                val headers = mapOf(
+                    "Accept-Ranges" to "bytes",
+                    "Content-Range" to "bytes $start-$end/$totalSize",
+                    "Content-Length" to length.toString(),
+                    "Cache-Control" to "no-store"
+                )
+                WebResourceResponse(mime, null, 206, "Partial Content", headers, bounded)
+            } else {
+                val fis = java.io.FileInputStream(pfd.fileDescriptor)
+                val wrapped = object : java.io.FilterInputStream(fis) {
+                    override fun close() {
+                        runCatching { super.close() }
+                        runCatching { pfd.close() }
+                    }
+                }
+                val headers = mutableMapOf(
+                    "Accept-Ranges" to "bytes",
+                    "Cache-Control" to "no-store"
+                )
+                if (totalSize > 0L) headers["Content-Length"] = totalSize.toString()
+                WebResourceResponse(mime, null, 200, "OK", headers, wrapped)
+            }
+        }.getOrElse {
+            WebResourceResponse("text/plain", "utf-8", 500, "Error", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
+        }
     }
 
     override fun onDestroy() {

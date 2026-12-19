@@ -2,6 +2,14 @@
 
 Semua catatan perubahan resmi untuk rilis **Repostium Studio** (Android GPU APK, iOS Metal GPU IPA, Web/Termux, Desktop, dan CLI).
 
+## [v1.4.1] - 2026-12-19
+### Diperbaiki
+- **Preview Video Mulus 60 FPS + Audio Asli (Bukan Slideshow 1 FPS Lagi!):**
+  - Mengganti pemutaran preview berbasis ekstraksi thumbnail foto (`250ms` per frame) menjadi elemen **HTML5 `<video>` hardware-decoded asli** (`#stageVideo` + `#stageBgBlurVid` untuk mode *Fit + Blur*) yang digerakkan oleh `requestAnimationFrame`.
+  - **Android (`MainActivity.kt`):** Menambahkan endpoint streaming lokal `/media?uri=...` dengan dukungan penuh **HTTP `206 Partial Content` (`Accept-Ranges: bytes`)** agar video galeri/file langsung berputar mulus di WebView lengkap dengan audio asli & seeking instan.
+  - **iOS (`ViewController.swift`):** Menambahkan `RepostiumMediaSchemeHandler` (`repostium-media://`) dengan dukungan `206 Partial Content` agar video iPhone berputar mulus di WKWebView lengkap dengan audio asli.
+  - **Web / Termux (`studio_web.py`):** Langsung memutar stream `/files/bahan/...` secara native di monitor `9:16`, tersinkronisasi otomatis dengan jarum playhead, perpindahan antar klip `V1`, pergantian kartu teks `T1`, dan status Mute per klip.
+
 ## [v1.4.0] - 2026-12-19
 ### Fitur Baru (Alternatif CapCut Pribadi — Multi-Track NLE)
 - **Timeline Editor Multi-Track Interaktif bergaya CapCut (`V1` Video · `T1` Teks · `A1` Audio):**

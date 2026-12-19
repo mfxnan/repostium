@@ -500,6 +500,8 @@ HTML_UI = r"""<!DOCTYPE html>
     <div id="stageWrap" class="stage-viewport">
       <img id="stageBgBlurImg" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.12);display:none;pointer-events:none">
       <img id="stageBgImg" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;pointer-events:none">
+      <video id="stageBgBlurVid" playsinline webkit-playsinline muted preload="auto" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.12);display:none;pointer-events:none"></video>
+      <video id="stageVideo" playsinline webkit-playsinline preload="auto" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;pointer-events:none"></video>
       <div id="stageEmptyHint" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#667085;font-size:11px;text-align:center;padding:16px;pointer-events:none">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m10 8 6 4-6 4V8Z"/></svg>
         <span>Monitor 9:16<br>Pilih media di panel Media</span>
@@ -1392,16 +1394,36 @@ function applyStageVideoTransform() {
   const cfg = cloneVfx(getActiveVideoEditTarget());
   const img = document.getElementById('stageBgImg');
   const blurImg = document.getElementById('stageBgBlurImg');
+  const vid = document.getElementById('stageVideo');
+  const blurVid = document.getElementById('stageBgBlurVid');
+  const fitVal = (cfg.fit_mode === 'fit') ? 'contain' : 'cover';
+  const tfVal = `translate(${(cfg.pan_x * 100).toFixed(2)}%, ${(cfg.pan_y * 100).toFixed(2)}%) scale(${cfg.video_zoom.toFixed(3)})`;
   if (img) {
-    img.style.objectFit = (cfg.fit_mode === 'fit') ? 'contain' : 'cover';
-    img.style.transform = `translate(${(cfg.pan_x * 100).toFixed(2)}%, ${(cfg.pan_y * 100).toFixed(2)}%) scale(${cfg.video_zoom.toFixed(3)})`;
+    img.style.objectFit = fitVal;
+    img.style.transform = tfVal;
+  }
+  if (vid) {
+    vid.style.objectFit = fitVal;
+    vid.style.transform = tfVal;
   }
   const needBg = (cfg.fit_mode === 'fit') || (cfg.video_zoom < 0.995) || Math.abs(cfg.pan_x) > 0.005 || Math.abs(cfg.pan_y) > 0.005;
+  const blurCss = `blur(${Math.max(2, Math.round(cfg.bg_blur * 0.22))}px) brightness(0.85)`;
+  const vidVisible = vid && vid.style.display !== 'none' && vid.getAttribute('src');
+  if (blurVid) {
+    if (needBg && cfg.bg_blur > 0.5 && vidVisible) {
+      if (blurVid.getAttribute('src') !== vid.getAttribute('src')) blurVid.src = vid.getAttribute('src');
+      blurVid.style.display = 'block';
+      blurVid.style.filter = blurCss;
+    } else {
+      blurVid.style.display = 'none';
+      if (!blurVid.paused) blurVid.pause();
+    }
+  }
   if (blurImg) {
-    if (needBg && cfg.bg_blur > 0.5 && img && img.style.display !== 'none' && img.src) {
+    if (!vidVisible && needBg && cfg.bg_blur > 0.5 && img && img.style.display !== 'none' && img.src) {
       blurImg.src = img.src;
       blurImg.style.display = 'block';
-      blurImg.style.filter = `blur(${Math.max(2, Math.round(cfg.bg_blur * 0.22))}px) brightness(0.85)`;
+      blurImg.style.filter = blurCss;
     } else {
       blurImg.style.display = 'none';
     }
@@ -1861,6 +1883,112 @@ function getCardIdxAtTime(tSec, totalDur) {
   return cards.length - 1;
 }
 
+let tlPlaying = false;
+let tlRafId = null;
+let tlLastTs = 0;
+let tlCurClipIdx = -1;
+let tlCurVidUrl = '';
+
+function getClipStreamUrl(clip) {
+  if (!clip || !clip.src) return '';
+  const m = bahan.find(x => x.src === clip.src);
+  if (m && m.type === 'image') return '';
+  const rel = String(clip.src).replace(/^bahan\//, '');
+  return `/files/bahan/${encodeURIComponent(rel)}`;
+}
+
+function getClipAtTimelineTime(tSec) {
+  let acc = 0;
+  for (let i = 0; i < clips.length; i++) {
+    const c = clips[i];
+    const d = Math.max(0.1, parseFloat(c.dur) || 1);
+    if (tSec < acc + d || i === clips.length - 1) {
+      const localT = Math.max(0, (c.t0 || 0) + Math.max(0, Math.min(d, tSec - acc)));
+      return { idx: i, clip: c, startOnTl: acc, endOnTl: acc + d, localT };
+    }
+    acc += d;
+  }
+  return null;
+}
+
+function hideStageVideo() {
+  const vid = document.getElementById('stageVideo');
+  const bvid = document.getElementById('stageBgBlurVid');
+  if (vid) {
+    if (!vid.paused) vid.pause();
+    vid.style.display = 'none';
+  }
+  if (bvid) {
+    if (!bvid.paused) bvid.pause();
+    bvid.style.display = 'none';
+  }
+}
+
+function syncVideoToTimeline(tSec, shouldPlay) {
+  const hit = getClipAtTimelineTime(tSec);
+  if (!hit) { hideStageVideo(); return; }
+  const { idx, clip, localT } = hit;
+  const vid = document.getElementById('stageVideo');
+  const bvid = document.getElementById('stageBgBlurVid');
+  const img = document.getElementById('stageBgImg');
+  const hint = document.getElementById('stageEmptyHint');
+  const m = bahan.find(x => x.src === clip.src);
+  const isImg = m && m.type === 'image';
+  if (m) activeMedia = m;
+
+  if (isImg || !vid) {
+    hideStageVideo();
+    if (m) loadFrame(0);
+    tlCurClipIdx = idx;
+    return;
+  }
+
+  const url = getClipStreamUrl(clip);
+  if (!url) {
+    hideStageVideo();
+    if (m) loadFrame(localT);
+    return;
+  }
+
+  if (hint) hint.style.display = 'none';
+  if (img) img.style.display = 'none';
+  vid.style.display = 'block';
+  vid.muted = !!clip.mute_audio;
+
+  const needLoad = tlCurVidUrl !== url || vid.getAttribute('src') !== url;
+  if (needLoad) {
+    tlCurVidUrl = url;
+    vid.src = url;
+    vid.load();
+    const onMeta = () => {
+      vid.removeEventListener('loadedmetadata', onMeta);
+      try { vid.currentTime = localT; } catch (e) {}
+      if (bvid && bvid.style.display !== 'none') { try { bvid.currentTime = localT; } catch (e) {} }
+      if (tlPlaying) {
+        vid.play().catch(() => {});
+        if (bvid && bvid.style.display !== 'none') bvid.play().catch(() => {});
+      }
+    };
+    vid.addEventListener('loadedmetadata', onMeta);
+  } else {
+    if (Math.abs((vid.currentTime || 0) - localT) > (shouldPlay ? 0.35 : 0.04)) {
+      try { vid.currentTime = localT; } catch (e) {}
+    }
+    if (shouldPlay && vid.paused) vid.play().catch(() => {});
+    if (!shouldPlay && !vid.paused) vid.pause();
+  }
+
+  tlCurClipIdx = idx;
+  applyStageVideoTransform();
+  if (bvid && bvid.style.display !== 'none') {
+    if (Math.abs((bvid.currentTime || 0) - (vid.currentTime || localT)) > 0.25) {
+      try { bvid.currentTime = vid.currentTime || localT; } catch (e) {}
+    }
+    if (shouldPlay && bvid.paused) bvid.play().catch(() => {});
+    if (!shouldPlay && !bvid.paused) bvid.pause();
+  }
+}
+
 function syncPlayheadUI(previewFrame = false) {
   const tot = getTimelineTotalDur();
   const slider = document.getElementById('playheadSlider');
@@ -1876,58 +2004,92 @@ function syncPlayheadUI(previewFrame = false) {
     const pct = tot > 0.05 ? Math.max(0, Math.min(1, playheadSec / tot)) : 0;
     line.style.left = `calc(32px + (100% - 32px) * ${pct.toFixed(4)})`;
   }
-  if (previewFrame && tot > 0.05) {
+  if (tot > 0.05) {
     const cIdx = getCardIdxAtTime(playheadSec, tot);
     if (cIdx !== selectedCardIdx) {
       selectedCardIdx = cIdx;
       updateLivePreview();
     }
-    let acc = 0;
-    for (let i = 0; i < clips.length; i++) {
-      const c = clips[i];
-      const d = Math.max(0.1, parseFloat(c.dur) || 1);
-      if (playheadSec <= acc + d || i === clips.length - 1) {
-        const localT = Math.max(0, (c.t0 || 0) + Math.min(d, playheadSec - acc));
-        const m = bahan.find(x => x.src === c.src);
-        if (m) {
-          activeMedia = m;
-          loadFrame(localT);
-        }
-        break;
-      }
-      acc += d;
+    if (previewFrame) {
+      syncVideoToTimeline(playheadSec, tlPlaying);
     }
   }
 }
 
 function onPlayheadInput(val) {
+  if (tlPlaying) stopTimelinePlay();
   playheadSec = parseFloat(val) || 0;
   syncPlayheadUI(true);
 }
 
-function toggleTimelinePlay() {
+function stopTimelinePlay() {
+  tlPlaying = false;
+  if (tlRafId) { cancelAnimationFrame(tlRafId); tlRafId = null; }
   const btn = document.getElementById('tlPlayBtn');
-  if (tlPlayTimer) {
-    clearInterval(tlPlayTimer);
-    tlPlayTimer = null;
-    if (btn) { btn.textContent = '▶'; btn.classList.remove('playing'); }
+  if (btn) { btn.textContent = '▶'; btn.classList.remove('playing'); }
+  const vid = document.getElementById('stageVideo');
+  const bvid = document.getElementById('stageBgBlurVid');
+  if (vid && !vid.paused) vid.pause();
+  if (bvid && !bvid.paused) bvid.pause();
+}
+
+function tlPlaybackTick(now) {
+  if (!tlPlaying) return;
+  const tot = getTimelineTotalDur();
+  if (tot <= 0.05) { stopTimelinePlay(); return; }
+  const hit = getClipAtTimelineTime(playheadSec);
+  if (!hit) { stopTimelinePlay(); return; }
+  const dt = Math.min(0.1, Math.max(0, (now - tlLastTs) / 1000));
+  tlLastTs = now;
+
+  const m = bahan.find(x => x.src === hit.clip.src);
+  const isImg = m && m.type === 'image';
+  const vid = document.getElementById('stageVideo');
+  if (!isImg && vid && vid.style.display !== 'none' && vid.readyState >= 2 && !vid.paused) {
+    const relInClip = Math.max(0, (vid.currentTime || hit.clip.t0) - (hit.clip.t0 || 0));
+    playheadSec = hit.startOnTl + relInClip;
+    if (vid.currentTime >= (hit.clip.t1 || hit.clip.dur) - 0.03 || vid.ended) {
+      playheadSec = hit.endOnTl + 0.02;
+      if (playheadSec >= tot) {
+        playheadSec = tot;
+        syncPlayheadUI(false);
+        stopTimelinePlay();
+        return;
+      }
+      syncVideoToTimeline(playheadSec, true);
+    }
+  } else {
+    playheadSec += dt;
+    if (playheadSec >= tot) {
+      playheadSec = tot;
+      syncPlayheadUI(false);
+      stopTimelinePlay();
+      return;
+    }
+    const nextHit = getClipAtTimelineTime(playheadSec);
+    if (nextHit && nextHit.idx !== tlCurClipIdx) {
+      syncVideoToTimeline(playheadSec, true);
+    }
+  }
+
+  syncPlayheadUI(false);
+  tlRafId = requestAnimationFrame(tlPlaybackTick);
+}
+
+function toggleTimelinePlay() {
+  if (tlPlaying) {
+    stopTimelinePlay();
     return;
   }
   const tot = getTimelineTotalDur();
   if (tot <= 0.1) return;
   if (playheadSec >= tot - 0.15) playheadSec = 0;
+  tlPlaying = true;
+  tlLastTs = performance.now();
+  const btn = document.getElementById('tlPlayBtn');
   if (btn) { btn.textContent = '⏸'; btn.classList.add('playing'); }
-  tlPlayTimer = setInterval(() => {
-    const maxT = getTimelineTotalDur();
-    playheadSec += 0.25;
-    if (playheadSec >= maxT) {
-      playheadSec = maxT;
-      syncPlayheadUI(true);
-      toggleTimelinePlay();
-      return;
-    }
-    syncPlayheadUI(true);
-  }, 250);
+  syncVideoToTimeline(playheadSec, true);
+  tlRafId = requestAnimationFrame(tlPlaybackTick);
 }
 
 function splitSelectedClip() {

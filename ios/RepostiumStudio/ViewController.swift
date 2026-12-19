@@ -5,6 +5,91 @@ import AVFoundation
 import AVKit
 import UniformTypeIdentifiers
 
+final class RepostiumMediaSchemeHandler: NSObject, WKURLSchemeHandler {
+    private let lock = NSLock()
+    private var stoppedTasks = Set<ObjectIdentifier>()
+
+    func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
+        let taskID = ObjectIdentifier(urlSchemeTask)
+        guard let reqURL = urlSchemeTask.request.url,
+              let comps = URLComponents(url: reqURL, resolvingAgainstBaseURL: false),
+              let rawPath = comps.queryItems?.first(where: { $0.name == "path" })?.value,
+              FileManager.default.fileExists(atPath: rawPath),
+              let attrs = try? FileManager.default.attributesOfItem(atPath: rawPath),
+              let totalSize = (attrs[.size] as? NSNumber)?.uint64Value,
+              totalSize > 0,
+              let handle = FileHandle(forReadingAtPath: rawPath) else {
+            urlSchemeTask.didFailWithError(NSError(domain: "RepostiumMedia", code: 404, userInfo: nil))
+            return
+        }
+
+        let ext = (rawPath as NSString).pathExtension.lowercased()
+        let mime: String = {
+            switch ext {
+            case "mov": return "video/quicktime"
+            case "m4v": return "video/x-m4v"
+            case "webm": return "video/webm"
+            case "png": return "image/png"
+            case "jpg", "jpeg": return "image/jpeg"
+            case "webp": return "image/webp"
+            default: return "video/mp4"
+            }
+        }()
+
+        let rangeHeader = urlSchemeTask.request.value(forHTTPHeaderField: "Range")
+        var start: UInt64 = 0
+        var end: UInt64 = totalSize - 1
+        var isRange = false
+        if let rh = rangeHeader, rh.hasPrefix("bytes=") {
+            let spec = rh.dropFirst(6).split(separator: ",").first.map(String.init) ?? ""
+            let parts = spec.split(separator: "-", maxSplits: 1, omittingEmptySubsequences: false)
+            if parts.count == 2 {
+                if let s = UInt64(parts[0]) { start = min(s, totalSize - 1) }
+                if !parts[1].isEmpty, let e = UInt64(parts[1]) { end = min(max(start, e), totalSize - 1) }
+                else { end = min(totalSize - 1, start + 2 * 1024 * 1024 - 1) }
+                isRange = true
+            }
+        }
+        let length = (end - start) + 1
+        var headers: [String: String] = [
+            "Content-Type": mime,
+            "Accept-Ranges": "bytes",
+            "Content-Length": "\(length)",
+            "Cache-Control": "no-store"
+        ]
+        if isRange {
+            headers["Content-Range"] = "bytes \(start)-\(end)/\(totalSize)"
+        }
+        let statusCode = isRange ? 206 : 200
+        guard let resp = HTTPURLResponse(url: reqURL, statusCode: statusCode, httpVersion: "HTTP/1.1", headerFields: headers) else {
+            try? handle.close()
+            urlSchemeTask.didFailWithError(NSError(domain: "RepostiumMedia", code: 500, userInfo: nil))
+            return
+        }
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            defer { try? handle.close() }
+            try? handle.seek(toOffset: start)
+            let data = handle.readData(ofLength: Int(min(length, UInt64(Int.max))))
+            DispatchQueue.main.async {
+                self.lock.lock()
+                let wasStopped = self.stoppedTasks.remove(taskID) != nil
+                self.lock.unlock()
+                if wasStopped { return }
+                urlSchemeTask.didReceive(resp)
+                urlSchemeTask.didReceive(data)
+                urlSchemeTask.didFinish()
+            }
+        }
+    }
+
+    func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {
+        lock.lock()
+        stoppedTasks.insert(ObjectIdentifier(urlSchemeTask))
+        lock.unlock()
+    }
+}
+
 final class ViewController: UIViewController,
     WKScriptMessageHandler,
     WKUIDelegate,
@@ -13,6 +98,7 @@ final class ViewController: UIViewController,
     AVAudioPlayerDelegate {
 
     private var webView: WKWebView!
+    private let mediaSchemeHandler = RepostiumMediaSchemeHandler()
     private let gpuRenderer = RepostiumGpuRenderer()
     private var lastRenderedURL: URL?
     private var audioPlayer: AVAudioPlayer?
@@ -33,6 +119,7 @@ final class ViewController: UIViewController,
         let cfg = WKWebViewConfiguration()
         cfg.allowsInlineMediaPlayback = true
         cfg.mediaTypesRequiringUserActionForPlayback = []
+        cfg.setURLSchemeHandler(mediaSchemeHandler, forURLScheme: "repostium-media")
         cfg.userContentController.add(self, name: "repostium")
 
         webView = WKWebView(frame: .zero, configuration: cfg)
