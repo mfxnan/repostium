@@ -54,6 +54,7 @@ Berikut keterangan/kronologi mentahnya:
 ---
 
 ## Setelah AI Membalas
-1. Buka **Repostium Interactive Web Studio** di Windows (klik dua kali `start_studio.bat`) atau Termux (`python studio_web.py`).
-2. Salin blok `00–05 DETIK ...` dari AI tersebut → tempel ke kotak **"Tempel Cepat Format Timestamp"** → klik **⚡ Parse Otomatis ke Kartu & Deteksi Sumber**.
-3. Pilih klip video (`⚡ Highlight ~60s` atau manual) + gambar kotak sensor blur jika ada plat nomor/teks bawaan/area sensitif → klik **🎬 Render**!
+1. Buka **Repostium Studio** di **Android APK**, **iOS IPA**, **Windows** (`start_studio.bat` / `start_desktop.bat`), atau **Termux** (`python studio_web.py`).
+2. Masuk ke tab **Teks** → tempel blok `00–05 DETIK ...` ke kotak **"Tempel Teks Timestamp"** → ketuk **Parse Naskah** (sumber `SC/<akun>` otomatis terdeteksi & kata sensitif Meta langsung dipindai).
+3. Pilih gaya huruf di **Pilihan Font Teks (Bawaan Offline)** (15 pilihan termasuk `Steady CapCut Style`, `Anton`, `Oswald`, `Bebas Neue`, `Montserrat`, dll.).
+4. Atur potongan klip di **Pro Timeline (`V1`, `T1`, `A1`)**, atur crop/zoom di tab **Frame**, pilih BGM di tab **Audio**, lalu ketuk **Ekspor**!

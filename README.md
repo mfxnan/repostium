@@ -1,81 +1,95 @@
-# Repostium Media — Interactive Video Berita 9:16 Studio (`@repostium.id`)
+# Repostium Studio — Editor Video Berita 9:16 Alternatif CapCut (`@repostium.id`)
 
-Pipeline & studio **interaktif** untuk produksi video berita vertikal (`1080×1920`, `30 fps`, maksimal `< 1 menit`) bagi **Repostium Media** — **TANPA voiceover**, mempertahankan **audio asli video bawaan utuh**, memakai **kotak kuning ornamen statis dengan label SUMBER** yang teks keterangannya berganti-ganti di atas footer kuning, otomatis bersih setelah selesai, **100% native Termux (offline-ready)**, dan aman dari pelanggaran kebijakan Meta & YouTube Shorts.
+**Repostium Studio** adalah aplikasi editor & pipeline produksi video berita vertikal (`1080×1920`, `30 fps`) bagi **Repostium Media (`@repostium.id`)** — dirancang sebagai **alternatif CapCut pribadi yang cepat, 100% offline-ready, TANPA voiceover (audio asli video bawaan utuh), dan aman dari pelanggaran kebijakan Meta & YouTube Shorts**.
 
-## Format Visual & Audio Resmi
-- **1 Template Gabungan Asli Tanpa Buat Ulang:**
-  - Memakai langsung file PNG gabungan resmi **`assets/repostium_textbox.png`** (textbox kuning ornamen + tab sumber gelap kosong + footer `@repostium.id` sudah jadi 1 file; acuan visual di `assets/contoh_penggunaan.png`), lalu hanya diisi teks sumber & keterangannya via `assets/render_judul.py`.
-- **Audio Asli Utuh + Backsound Identitas / Custom Audio (Opsional):** Tidak menggunakan voiceover/TTS — suara lapangan asli dari klip video dipertahankan natural (`1.0x`, `acrossfade`, `loudnorm`, `afade`), dan bisa dipadukan secara halus dengan 5 **backsound identitas bebas hak cipta** di `assets/sounds/` (**Berita**, **Kriminal**, **Sedih**, **Bahagia**, **Lucu**) atau **file audio custom apa saja** (MP3, WAV, M4A, AAC, OGG, OPUS, FLAC, AMR, WMA, dll.).
-- **Teks Rata Tengah Berganti-Ganti & Input Timestamp (`00–05 DETIK`):**
-  - **Tab label gelap di kiri atas** menampilkan sumber format **`SC/<akun>`** (otomatis terdeteksi dari naskah via `scripts/parse_script.py`, contoh: `SC/srirahmaw`, `SC/kosmetikfanny88`, `SC/warga`).
-  - **5 detik pertama (`00–05 DETIK`):** Judul berita utama (terkunci 5 detik).
-  - **Selanjutnya (`05–10 DETIK`, `10–15 DETIK`, dst.):** Teks keterangan ALL-CAPS rata tengah berganti halus tanpa tumpukan/bayangan, otomatis menyesuaikan durasi sisa video (`≤ 1 menit`).
-- **Sensor & Diksi Aman Meta:** Potong cuplikan grafis, sensor otomatis bila diperlukan, dan pengecekan kata sensitif Meta.
+Tersedia lintas platform dengan sinkronisasi fitur penuh:
+- **Android GPU APK** ([`android/`](android/)) — Hardware render berbasis **Media3 Transformer + OpenGL ES** (`RepostiumStudio-GPU-v*.apk`)
+- **iOS Metal GPU IPA** ([`ios/`](ios/)) — Hardware render berbasis **AVFoundation + Core Image Metal** (`RepostiumStudio-iOS-v*.ipa`)
+- **Web / Termux Studio** ([`studio_web.py`](studio_web.py)) — Akses langsung via browser lokal atau WiFi/LAN
+- **Desktop Windows & CLI** ([`studio_desktop.py`](studio_desktop.py), [`studio.py`](studio.py), [`scripts/make_video.py`](scripts/make_video.py))
 
-## Konsep Folder Utama
-- **`bahan/`** — Tempat menaruh video/foto mentah. **Otomatis dihapus isinya** setelah video selesai dibuat.
-- **`hasil/`** — Khusus berisi **video final** (`repostium_<slug>_final.mp4`) dan **paket caption upload** (`repostium_<slug>_metadata.md`).
-- **`tmp/`** — Khusus file sementara/QC (contact sheet, kartu teks sementara, audio sementara, QC sheet). **Otomatis dihapus isinya** setelah video selesai.
-- **`projects/`** — Blueprint `project.json` konfigurasi berita.
-- **`assets/`** — Generator kotak teks ornamen (`render_judul.py`), footer kuning resmi, template ornamen, dan font bundel.
+> Unduh rilisan APK & IPA terbaru beserta catatan perubahan tiap versi di [**GitHub Releases**](https://github.com/mfxnan/repostium/releases) atau baca riwayat lengkap di [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
-## 3 Mode Interaktif (Desktop, Termux Android & APK GPU)
+## Fitur Utama (v2.2.0)
 
-### Mode 1A — Desktop App Ringan untuk Windows (Tanpa Web Server, ~35–50 MB RAM)
-- Klik dua kali **`start_desktop.bat`** (atau jalankan `python studio_desktop.py`) — langsung membuka jendela aplikasi desktop mandiri, tanpa browser & tanpa port/HTTP.
-- Ingin dijadikan file **`.exe`**? Klik dua kali **`build_exe_windows.bat`** → menghasilkan **`RepostiumStudio.exe`** di folder utama.
-- Dilengkapi panel **Posisi & Ukuran Textbox (9:16)** (seret langsung atau preset `Atas` / `Tengah` / `Bawah`), label sumber default **`sc/`** dengan tombol **`🔍 Deteksi`** terpisah, serta pemilih **Audio Custom (semua format audio)** + preview `ffplay`.
+### 1. CapCut-Grade Pro Multi-Track Timeline (`V1`, `T1`, `A1`)
+- **Preview `9:16` Terkunci di Atas (`60 FPS` Native):** Pemutaran pratinjau memakai HTML5 `<video>` hardware-decoded asli (mulus + audio asli) yang tetap terlihat penuh saat membuka menu apa pun lewat **Slide-Up Bottom Sheet Drawer**.
+- **Header Minimalis Bersih:** Logo + `Repostium` di kiri, tombol **Undo / Redo (30 langkah)** dan **Tema (`Terang` / `Gelap`)** di kanan, sedangkan tombol **Ekspor** berada di dock bawah.
+- **Kontrol Presisi Standar Industri:**
+  - **Playback Bar `42dp`:** Tombol **Frame Sebelumnya (`⏮`)**, **Play/Pause**, dan **Frame Berikutnya (`⏭`)** (`±1/30 detik`), lengkap dengan indikator waktu berjalan & total durasi.
+  - **Time Ruler Interaktif & Playhead Putih Penuh (`2dp`):** Scrubbing langsung dengan jari/mouse, **Magnetic Snap**, dan **Marker Timeline**.
+  - **Track `V1` (`58dp`), `T1` (`38dp`), `A1` (`42dp`):** Handle trim kiri/kanan langsung pada klip video & kartu teks, tombol **`+`** tambah klip cepat, **`Bisukan`** semua audio klip, dan **Kunci Track (`Track Lock`)** di `V1`.
+  - **Gestur & Pintasan Modern:** **Pinch-to-Zoom 2 jari**, **Long-Press / Double-Tap Context Menu** pada klip & kartu teks, **Contextual Edit Bottom Dock** (ikon SVG monokrom tajam), serta **Pintasan Keyboard Eksternal** (`Space`, `Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`, `Ctrl/Cmd+B`, `←`/`→`, `Home`/`End`, `Delete`).
+- **Menu Frame Khusus (`Crop, Zoom, Geser & Blur`):** Mendukung mode **Fill 9:16** dan **Fit + Blur** ala CapCut per klip atau terapkan ke semua klip.
+- **Durasi Fleksibel:** Default 1 menit (`≤ 60 detik`), dapat diatur ke mode **Ikuti Teks Naskah**, **Durasi Asli Video**, atau **Custom (> 1 menit)** tanpa gagal ekspor bila durasi video dan teks berbeda.
 
-### Mode 1B — Interactive Visual Web Studio (Termux Android & Akses HP Lain via WiFi)
-- **Termux / Linux / macOS (jalan di background + tampil live log):**
+### 2. Koleksi 15 Font Headline Bawaan Offline (`assets/fonts/`)
+Seluruh font terbundel langsung di dalam repo, APK Android, dan IPA iOS (**100% offline**), dengan *live preview* instan di tab **Teks**:
+- **Default & CapCut Style:** `Plus Jakarta Sans ExtraBold` (Default Repostium), **`Steady — CapCut Style`** (`SteadyCapCut-Black.ttf`).
+- **Headline Tebal & Mencolok:** `Bebas Neue`, `Anton`, `Oswald Bold`, `Archivo Black`, `League Spartan Bold`.
+- **Modern & Profesional:** `Montserrat SemiBold`, `Montserrat Bold`, `Sora Bold`, `Space Grotesk Bold`, `Barlow Condensed Bold`, `Playfair Display Bold`, `Inter Bold`, `Inter Regular`.
+
+### 3. Format Visual, Banner & Audio Resmi
+- **Banner Gradasi Halus Resmi (`assets/repostium_textbox.png`):** Template gabungan `1080×1920` RGBA dengan gradasi kuning atas-bawah halus (`#FFCC00`), jendela video bersih proporsional di tengah, tab gelap sumber **`SC/<akun>`**, kotak teks ALL-CAPS rata tengah, dan footer `@repostium.id` (spesifikasi warna lengkap di [`docs/brand-repostium.md`](docs/brand-repostium.md)).
+- **Custom Banner Builder & Upload PNG:** Mendukung ganti warna, bentuk, logo brand, posisi vertikal/horizontal, skala, maupun upload template PNG custom sendiri.
+- **Audio Asli Video Utuh + BGM Identitas / Custom Audio:** Tanpa voiceover/TTS — suara lapangan asli dipertahankan natural (`1.0x`, `acrossfade`, `loudnorm`), plus 5 backsound identitas bebas hak cipta di `assets/sounds/` (**Berita**, **Kriminal**, **Sedih**, **Bahagia**, **Lucu**) atau **file audio custom apa saja** (`MP3`, `WAV`, `M4A`, `AAC`, `OGG`, `OPUS`, `FLAC`, `AMR`, dll.).
+- **Input Timestamp (`00–05 DETIK`) & Sensor Aman Meta:** Parse otomatis format detikan ke kartu teks + deteksi sumber `SC/<akun>` + **Live Meta-Safe Word Scanner** ([`docs/meta-compliance.md`](docs/meta-compliance.md), [`docs/hook-formulas.md`](docs/hook-formulas.md)).
+
+---
+
+## Struktur Folder Repositori
+
+| Folder / File | Fungsi |
+|---|---|
+| [`android/`](android/) | Source code **Android GPU App** (Kotlin, Media3 Transformer, OpenGL ES, WebView Studio) |
+| [`ios/`](ios/) | Source code **iOS Metal GPU App** (Swift, AVFoundation, Core Image, XcodeGen `project.yml`) |
+| [`assets/`](assets/) | Template resmi `repostium_textbox.png`, `logo.png`, **16 file font `.ttf`** (`assets/fonts/`), 5 BGM (`assets/sounds/`), dan `render_judul.py` |
+| [`scripts/`](scripts/) | Engine CLI & utilitas (`make_video.py`, `parse_script.py`, `meta_checker.py`, `inspect_bahan.py`, `cleanup.py`) |
+| [`docs/`](docs/) | Panduan branding & kode warna ([`brand-repostium.md`](docs/brand-repostium.md)), kepatuhan Meta ([`meta-compliance.md`](docs/meta-compliance.md)), formula naskah ([`hook-formulas.md`](docs/hook-formulas.md)) |
+| [`.github/workflows/`](.github/workflows/) | CI/CD otomatis build & rilis APK signed + IPA unsigned berversi pada setiap tag `v*` |
+| `bahan/` | Bahan mentah video/foto/audio untuk mode CLI/Web (otomatis dibersihkan setelah selesai) |
+| `hasil/` | Video final (`repostium_<slug>_final.mp4`) & metadata caption upload (`repostium_<slug>_metadata.md`) |
+| `tmp/` | File sementara & contact sheet QC (otomatis dibersihkan setelah lulus QC) |
+
+---
+
+## Cara Menggunakan
+
+### 1. Android APK & iOS IPA (Direkomendasikan untuk Produksi Harian di HP)
+- Unduh **`RepostiumStudio-GPU-v*.apk`** (Android) atau **`RepostiumStudio-iOS-v*.ipa`** (iOS — install via AltStore / SideStore / Sideloadly / TrollStore) dari halaman [**Releases**](https://github.com/mfxnan/repostium/releases).
+- Seluruh font, template banner, dan BGM sudah tertanam di dalam aplikasi dan berjalan **100% offline** dengan akselerasi GPU.
+
+### 2. Web Studio (Termux Android / Linux / macOS / Windows)
+- **Termux / Linux / macOS:**
   ```bash
-  ./start_server.sh    # jalankan di background + tampilkan log (Ctrl+C hanya stop log)
+  ./start_server.sh    # jalankan di background + tampilkan log
   ./stop_server.sh     # hentikan proses server background
   ```
-  *(Shortcut Termux:Widget opsional: `mkdir -p ~/.shortcuts && ln -sf ~/repostium/stop_server.sh ~/.shortcuts/stop_repostium.sh`)*
-- **Windows:** Klik dua kali **`start_studio.bat`** (background + live log, `Ctrl+C` hanya tutup log) dan **`stop_studio.bat`** untuk menghentikan server.
-- Atau jalankan manual di foreground: `python studio_web.py`.
+- **Windows:** Klik dua kali **`start_studio.bat`** (atau **`start_desktop.bat`** untuk mode Desktop App ringan tanpa browser, serta **`build_exe_windows.bat`** untuk kompilasi `RepostiumStudio.exe`).
+- Buka `http://127.0.0.1:8765` di browser lokal atau via alamat IP WiFi/LAN dari HP lain.
 
-Buka `http://127.0.0.1:8765` di browser perangkat ini, **atau buka alamat WiFi/LAN** (`http://<IP-WiFi-Perangkat>:8765`, otomatis tampil di log startup) dari **HP/laptop lain di WiFi yang sama**:
-- Upload/pilih video, foto, & audio dari `bahan/` (mendukung `video/*,image/*,audio/*`).
-- **Atur Posisi & Ukuran Textbox (`9:16`) pakai mouse atau jari** langsung di atas frame asli + tombol preset cepat.
-- Edit **Label Sumber** (`SC/<akun>`) dan **Daftar Kartu Teks** (Kartu #1 Judul, Kartu #2..N Keterangan) dengan pratinjau langsung + **Live Meta-Safe Word Scanner**.
-- Pilih **Suasana Backsound Identitas Repostium** (`Berita`, `Kriminal`, `Sedih`, `Bahagia`, `Lucu`, `Audio Custom` upload/bahan, atau `Tanpa Backsound`) + slider volume & pemutar preview.
-- Render 1-klik ke `hasil/` + pemutar video + pratinjau QC + tombol 1-klik **Bersihkan `bahan/` & `tmp/`**.
-
-### Mode 2 — Interactive Terminal Studio (CLI Wizard)
-```bash
-python studio.py
-```
-
-### Mode 3 — Interactive AI Assistant (`AGENTS.md` + Workspace Skill)
-Taruh bahan mentah di `bahan/`, buka repo di Antigravity / Cursor / Claude Code, lalu beri keterangan singkat/judul — AI lokal akan menginspeksi bahan di `tmp/inspect/`, menyusun sumber & kartu teks aman Meta, merender ke `hasil/` dengan audio asli utuh, mengecek QC visual di `tmp/`, lalu membersihkan `bahan/` dan `tmp/` otomatis.
+### 3. CLI Wizard & AI Assistant (`AGENTS.md`)
+- Terminal interaktif: `python3 studio.py`
+- Render langsung dari blueprint: `python3 scripts/make_video.py --config projects/<slug>/project.json`
+- Mode AI lokal (Antigravity / Cursor / Claude Code): taruh bahan di `bahan/` dan ikuti alur di [`AGENTS.md`](AGENTS.md).
 
 ---
 
-## Instalasi di Termux (Android — 100% Native & Offline, Tanpa `pip`!)
+## Instalasi Lokal (Termux & Desktop)
+
+### Termux Android (100% Native & Offline)
 ```bash
 pkg update && pkg install -y git
 git clone https://github.com/mfxnan/repostium.git
 cd repostium
 bash setup_termux.sh
 ```
-*(Hanya memasang paket native Termux: `python`, `ffmpeg`, `python-numpy`, `python-pillow` — tanpa `proot-distro`, tanpa Playwright/Chrome, tanpa OpenCV/SciPy, dan tanpa `edge-tts`!)*
 
-Untuk menyalin video dari penyimpanan HP:
-```bash
-termux-setup-storage
-cp ~/storage/downloads/video_mentah.mp4 bahan/
-python studio_web.py
-```
-
----
-
-## Instalasi di Desktop (Windows / macOS / Linux)
+### Desktop (Windows / macOS / Linux)
 1. Pastikan **Python 3.10+** dan **FFmpeg** (`ffmpeg` & `ffprobe`) terpasang di `PATH`.
-2. Clone & install:
+2. Clone & pasang dependensi:
    ```bash
    git clone https://github.com/mfxnan/repostium.git
    cd repostium
@@ -83,7 +97,4 @@ python studio_web.py
    source .venv/bin/activate   # Windows: .venv\Scripts\Activate.ps1
    pip install -r requirements.txt
    ```
-3. Jalankan `python studio_web.py`, `python studio.py`, atau langsung render blueprint:
-   ```bash
-   python scripts/make_video.py --config projects/<slug>/project.json
-   ```
+3. Jalankan `python studio_web.py` atau `python studio.py`.

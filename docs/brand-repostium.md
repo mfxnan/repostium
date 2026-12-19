@@ -46,7 +46,27 @@
 | **Teks Tagline & `@repostium.id`** | `#090A11` | Tagline, ikon sosmed, dan handle footer |
 | **Bayangan Kartu (Drop Shadow)** | `#2D2400` | Bayangan lembut kartu di atas bingkai kuning (`rgba(0,0,0,0.35)`) |
 
-### 2. Warna UI Aplikasi Studio (`Repostium Pro Studio`)
-- **Dark Mode:** Background `#090A0D`, Panel `#111319`, Surface `#181B23`, Border `#232734`, Teks `#F1F3F7`, Muted `#8791A4`, Aksen Gold `#F5C518`, Video Track `#38BDF8`, Sukses `#22C55E`, Bahaya `#EF4444`.
+### 2. Warna UI Aplikasi Studio (`Repostium Studio v2.1.0+` — OLED Pro Timeline)
+- **Dark Mode (Default):** Main Background `#0D0D0F`, Top Header `#171719`, Timeline Area `#111113`, Time Ruler `#151517`, Track Lane `#202023`, Divider/Border `#303034`, Bottom Dock `#19191B`, Aksen Biru `#42A5FF`, Aksen Gold `#F5C518`, Video Clip `V1` `#315B83`, Text Clip `T1` `#87642F` (Aktif `#A87B36`), Audio Clip `A1` `#194A3D` + Waveform `#55D6A5`, Playhead `#FFFFFF`.
 - **Light Mode:** Background `#F2F4F8`, Panel `#FFFFFF`, Surface `#EEF1F6`, Border `#D8DEE9`, Teks `#0F172A`, Muted `#5B6577`, Aksen `#EAB308`.
+
+## Tipografi Resmi & Koleksi 15 Font Bawaan Offline (`assets/fonts/`)
+Selain font default **`PlusJakartaSans-ExtraBold.ttf`** (judul/kartu) dan **`NotoSans-Bold.ttf`** (label `SC/` & footer), mulai **v2.2.0** Repostium Studio menyertakan 14 font tambahan yang terbundel offline di APK, IPA, Web, dan CLI:
+
+| Kategori | Pilihan Font | File Bundel (`assets/fonts/`) | Cocok Untuk |
+|---|---|---|---|
+| **Default & CapCut** | Plus Jakarta Sans ExtraBold | `PlusJakartaSans-ExtraBold.ttf` | Default resmi Repostium |
+| **Default & CapCut** | **Steady — CapCut Style** | `SteadyCapCut-Black.ttf` | Gaya headline tebal khas CapCut Steady |
+| **Tebal & Mencolok** | Bebas Neue | `BebasNeue-Regular.ttf` | Judul pendek, tinggi & tegas |
+| **Tebal & Mencolok** | Anton | `Anton-Regular.ttf` | Headline utama, sangat tebal |
+| **Tebal & Mencolok** | Oswald Bold | `Oswald-Bold.ttf` | Headline panjang bernuansa koran |
+| **Tebal & Mencolok** | Archivo Black | `ArchivoBlack-Regular.ttf` | Judul berita editorial modern |
+| **Tebal & Mencolok** | League Spartan Bold | `LeagueSpartan-Bold.ttf` | Breaking news geometris & kokoh |
+| **Modern & Editorial** | Montserrat SemiBold / Bold | `Montserrat-SemiBold.ttf`, `Montserrat-Bold.ttf` | Subheadline & berita nasional |
+| **Modern & Editorial** | Sora Bold | `Sora-Bold.ttf` | Berita digital & futuristik |
+| **Modern & Editorial** | Space Grotesk Bold | `SpaceGrotesk-Bold.ttf` | Konten teknologi & kontemporer |
+| **Modern & Editorial** | Barlow Condensed Bold | `BarlowCondensed-Bold.ttf` | Headline panjang yang ramping |
+| **Modern & Editorial** | Playfair Display Bold | `PlayfairDisplay-Bold.ttf` | Laporan khusus elegan / majalah |
+| **Modern & Editorial** | Inter Bold / Regular | `Inter-Bold.ttf`, `Inter-Regular.ttf` | Teks bersih, mudah dibaca di layar HP |
+
 
