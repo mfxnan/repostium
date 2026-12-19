@@ -2,6 +2,24 @@
 
 Semua catatan perubahan resmi untuk rilis **Repostium Studio** (Android GPU APK, iOS Metal GPU IPA, Web/Termux, Desktop, dan CLI).
 
+## [v2.1.0] - 2026-12-19
+### Upgrade Timeline Pro Standar Industri + Header Bersih Sesuai Permintaan
+- **Header Atas Bersih & Minimalis (Sesuai Permintaan):**
+  - Menghapus tulisan `GPU` / `Metal GPU` / `1080p` dan tombol `Ekspor` dari bar atas.
+  - Bar atas kini khusus menampilkan **Logo + Repostium** di kiri, serta tombol **Undo / Redo** dan **Pengaturan Tema (`Terang` / `Gelap`)** di kanan, sementara tombol **Ekspor** tetap rapi di dock bawah.
+- **Sistem Desain Timeline Standar Industri (`#0D0D0F` / `#111113` / `#42A5FF`):**
+  - Warna track lebih kontras dan presisi: penggaris waktu `#151517` (`30dp`), track video `V1` `#315B83` (`58dp`), track teks `T1` `#87642F` (`38dp`, aktif `#A87B36`), track audio `A1` `#194A3D` dengan waveform `#55D6A5` (`42dp`), serta jarum playhead putih `2dp` dengan kepala `14×14`.
+- **Kontrol Frame-by-Frame (`42dp` Playback Bar):**
+  - Menambahkan tombol **Frame Sebelumnya (`⏮`)** dan **Frame Berikutnya (`⏭`)** di sisi kiri & kanan tombol Play/Pause (`1/30 detik` per ketukan), plus tampilan terpisah waktu berjalan di kiri dan total durasi di kanan.
+- **Kunci Track (`Track Lock`) di `V1`:**
+  - Tombol gembok baru di pojok kiri atas timeline untuk mengunci/membuka track `V1` agar klip tidak tergeser, terpotong, atau termute secara tidak sengaja saat mengedit teks atau audio.
+- **Pinch-to-Zoom 2 Jari & Menu Konteks Tahan Lama (*Long-Press* / *Double-Tap*):**
+  - Cubit 2 jari langsung di area timeline untuk memperbesar/memperkecil skala waktu secara halus sambil mempertahankan titik fokus waktu di bawah jari.
+  - Tahan klip `V1` atau kartu teks `T1` selama `~0.5 detik` (atau ketuk 2×) untuk membuka **Menu Aksi Cepat** (Bagi di Playhead, Duplikat, Bisukan/Aktifkan Audio, Crop/Zoom, Geser Kiri, Hapus).
+- **Pintasan Keyboard Eksternal (Tablet / Desktop / Bluetooth Keyboard):**
+  - Mendukung `Space` (Putar/Jeda), `Ctrl/Cmd+Z` (Undo), `Ctrl/Cmd+Shift+Z` (Redo), `Ctrl/Cmd+B` (Bagi Klip), `←`/`→` (Geser 1 Frame), `Home`/`End` (Awal/Akhir), dan `Delete` (Hapus Klip terpilih), otomatis nonaktif saat mengetik di kotak teks.
+- **Sinkron di Semua Platform:** Tersedia serentak di **Android GPU (`RepostiumStudio-GPU-v2.1.0.apk`)**, **iOS Metal GPU (`RepostiumStudio-iOS-v2.1.0.ipa`)**, dan **Web / Termux (`studio_web.py`)**.
+
 ## [v2.0.0] - 2026-12-19
 ### Perombakan Besar UI — Premium Minimalist Modern & Timeline Lega (Setara CapCut)
 - **Area Timeline 3,5× Lebih Lega (`~329px` di layar HP, bukan lagi `~95px`):**
