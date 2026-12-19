@@ -145,11 +145,14 @@ RED = THEMES["dark"]["RED"]
 
 CANVAS_W, CANVAS_H = 270, 480
 TARGET_OPTIONS = [
-    ("~1 Menit (59.5s — Standar Repostium)", "59.5"),
+    ("~1 Menit (59.5s — Default)", "59.5"),
     ("45 Detik", "45"),
     ("30 Detik", "30"),
-    ("Ikuti Total Detik Kartu Teks", "cards"),
-    ("Ikuti durasi klip video aslinya", "orig"),
+    ("90 Detik (1,5 Menit)", "90"),
+    ("120 Detik (2 Menit)", "120"),
+    ("180 Detik (3 Menit)", "180"),
+    ("Ikuti Durasi Teks Naskah (Bebas >1 Menit)", "cards"),
+    ("Ikuti Durasi Klip Video Asli", "orig"),
 ]
 MOOD_OPTIONS = [
     ("Tanpa Backsound (Audio Asli Murni)", "none"),
@@ -1607,7 +1610,13 @@ class RepostiumDesktopApp:
         return dict(TARGET_OPTIONS).get(self.target_var.get(), "59.5") == "cards"
 
     def allows_over_60(self) -> bool:
-        return self.is_orig_dur_mode() or self.is_cards_dur_mode()
+        mode = dict(TARGET_OPTIONS).get(self.target_var.get(), "59.5")
+        if mode in ("orig", "cards"):
+            return True
+        try:
+            return float(mode) > 59.8 or not self.clips_auto
+        except Exception:
+            return False
 
     def get_target_dur(self) -> float:
         label = self.target_var.get()
@@ -1620,7 +1629,7 @@ class RepostiumDesktopApp:
         if mode == "cards":
             s = sum(max(0.5, float(c.get("dur") or 5.0)) for c in self.cards)
             return max(3.0, s or 15.0)
-        return min(59.5, max(5.0, float(mode)))
+        return max(5.0, min(1800.0, float(mode)))
 
     def _on_target_change(self):
         if self.is_orig_dur_mode():

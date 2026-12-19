@@ -151,13 +151,20 @@ jobs:
           elif [ -n "$TAG_INPUT" ]; then
             TAG="$TAG_INPUT"
           else
-            TAG="v1.2.2"
+            TAG="v1.4.0"
           fi
 
-          python3 - "$TAG" << 'PY'
+          APK_FILE="RepostiumStudio-GPU-${TAG}.apk"
+          IPA_FILE="RepostiumStudio-iOS-${TAG}.ipa"
+          cp -f RepostiumStudio-GPU.apk "$APK_FILE"
+          cp -f RepostiumStudio-iOS.ipa "$IPA_FILE"
+
+          python3 - "$TAG" "$APK_FILE" "$IPA_FILE" << 'PY'
           import pathlib, re, subprocess, sys
 
           tag = sys.argv[1].strip()
+          apk_file = sys.argv[2].strip()
+          ipa_file = sys.argv[3].strip()
           changelog_path = pathlib.Path("CHANGELOG.md")
           version_notes = ""
           if changelog_path.exists():
@@ -195,22 +202,22 @@ jobs:
 
           parts.append(
               "### Unduhan Langsung\n"
-              "- **Android (`RepostiumStudio-GPU.apk`):** Rendering full GPU (`MediaCodec H.264 + OpenGL ES + Media3 Transformer`).\n"
-              "- **iPhone / iPad (`RepostiumStudio-iOS.ipa`, unsigned):** Rendering full GPU (`Metal CoreImage + VideoToolbox H.264` + AppIcon resmi Repostium).\n\n"
+              f"- **Android (`{apk_file}`):** Rendering full GPU (`MediaCodec H.264 + OpenGL ES + Media3 Transformer`).\n"
+              f"- **iPhone / iPad (`{ipa_file}`, unsigned):** Rendering full GPU (`Metal CoreImage + VideoToolbox H.264` + AppIcon resmi Repostium).\n\n"
               "### Cara Pemasangan\n"
-              "- **Android:** Unduh dan instal langsung file `RepostiumStudio-GPU.apk`.\n"
-              "- **iOS (.ipa unsigned):** Unduh `RepostiumStudio-iOS.ipa`, pasang lewat **Sideloadly / AltStore / SideStore**, lalu aktifkan **Trust** di *Settings → General → VPN & Device Management*."
+              f"- **Android:** Unduh dan instal langsung file `{apk_file}`.\n"
+              f"- **iOS (.ipa unsigned):** Unduh `{ipa_file}`, pasang lewat **Sideloadly / AltStore / SideStore**, lalu aktifkan **Trust** di *Settings → General → VPN & Device Management*."
           )
           pathlib.Path("/tmp/release_notes.md").write_text("\n\n".join(parts) + "\n", encoding="utf-8")
           PY
 
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" RepostiumStudio-GPU.apk RepostiumStudio-iOS.ipa --clobber
+            gh release upload "$TAG" "$APK_FILE" "$IPA_FILE" --clobber
             gh release edit "$TAG" \
               --title "Repostium Studio Mobile GPU ($TAG)" \
               --notes-file /tmp/release_notes.md
           else
-            gh release create "$TAG" RepostiumStudio-GPU.apk RepostiumStudio-iOS.ipa \
+            gh release create "$TAG" "$APK_FILE" "$IPA_FILE" \
               --target main \
               --title "Repostium Studio Mobile GPU ($TAG)" \
               --notes-file /tmp/release_notes.md

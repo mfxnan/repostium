@@ -251,16 +251,32 @@ HTML_UI = r"""<!DOCTYPE html>
     .stage-viewport{height:clamp(185px,33dvh,270px);aspect-ratio:9/16;width:auto}
     .pane-body{max-height:none}
   }
-  .nle-timeline{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:5px}
-  .tl-row{display:flex;align-items:center;gap:8px;height:22px}
+  .play-btn{border:1px solid var(--line);background:var(--surface);color:var(--text);width:28px;height:24px;border-radius:7px;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;flex-shrink:0}
+  .play-btn.playing{background:var(--yellow);color:#090a0d;border-color:transparent}
+  .timecode{font-size:11px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .nle-timeline{position:relative;width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 9px;display:flex;flex-direction:column;gap:4px}
+  .tl-ruler{display:flex;align-items:center;gap:8px;height:16px}
+  .tl-ruler input[type="range"]{margin:0;height:3px;flex:1}
+  .tl-tracks-wrap{position:relative;display:flex;flex-direction:column;gap:4px}
+  .tl-playhead{position:absolute;top:0;bottom:0;left:32px;width:2px;background:#f43f5e;pointer-events:none;z-index:5;border-radius:2px;box-shadow:0 0 6px rgba(244,63,94,.7)}
+  .tl-row{display:flex;align-items:center;gap:8px;height:21px}
   .tl-lbl{width:24px;font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.04em;flex-shrink:0;text-align:center}
-  .tl-track{flex:1;height:20px;display:flex;gap:3px;background:var(--bg);border-radius:6px;padding:2px;overflow:hidden;border:1px solid var(--line)}
-  .tl-seg{height:100%;min-width:16px;border-radius:4px;background:var(--vtrack);color:#e2e8f0;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 6px;white-space:nowrap;overflow:hidden;cursor:pointer;opacity:.86;transition:opacity .12s}
+  .tl-track{flex:1;height:19px;display:flex;gap:3px;background:var(--bg);border-radius:6px;padding:2px;overflow:hidden;border:1px solid var(--line)}
+  .tl-seg{height:100%;min-width:16px;border-radius:4px;background:var(--vtrack);color:#e2e8f0;font-size:9.5px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 5px;white-space:nowrap;overflow:hidden;cursor:pointer;opacity:.88;transition:opacity .12s}
   [data-theme="light"] .tl-seg{color:#0f172a}
   .tl-seg.active{background:var(--vtrack-act);color:#06121c;opacity:1}
+  .tl-seg.muted{opacity:.5;text-decoration:line-through}
   .tl-seg.card-seg{background:var(--ttrack);color:#fde68a}
   [data-theme="light"] .tl-seg.card-seg{color:#78350f}
   .tl-seg.card-seg.active{background:var(--ttrack-act);color:#090a0d;opacity:1}
+  .tl-seg.aud-seg{background:rgba(34,197,94,.26);color:#86efac;flex:1;justify-content:flex-start;padding:0 8px}
+  [data-theme="light"] .tl-seg.aud-seg{background:rgba(22,163,74,.16);color:#15803d}
+  .tl-edit-bar{display:none;width:100%;gap:5px;align-items:center;overflow-x:auto;scrollbar-width:none;padding:2px 0}
+  .tl-edit-bar.show{display:flex}
+  .tl-edit-bar::-webkit-scrollbar{display:none}
+  .tl-act{flex-shrink:0;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:7px;padding:4px 8px;font-size:10.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+  .tl-act.accent{background:var(--yellow);color:#090a0d;border-color:transparent}
+  .tl-act.danger{color:var(--red);border-color:rgba(239,68,68,.3)}
 
   .sec-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
   .sec-gap{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
@@ -358,12 +374,17 @@ HTML_UI = r"""<!DOCTYPE html>
           <div class="sec-title"><span>Timeline Klip</span><span style="font-weight:500;text-transform:none">Audio asli utuh</span></div>
           <label style="margin-top:0">Target Durasi Output</label>
           <select id="targetDurIn" autocomplete="off" onchange="onTargetDurChange()" style="margin-bottom:8px">
-            <option value="59.5" selected>~1 Menit (59.5s — Standar Repostium)</option>
+            <option value="59.5" selected>~1 Menit (59.5s — Default)</option>
             <option value="45">45 Detik</option>
             <option value="30">30 Detik</option>
             <option value="cards">Ikuti Durasi Teks Naskah (Bebas &gt;1 Menit)</option>
             <option value="orig">Ikuti Durasi Klip Video Asli</option>
+            <option value="custom">Custom Durasi (Atur Detik Sendiri)</option>
           </select>
+          <div id="customDurWrap" style="display:none;margin-bottom:8px">
+            <label style="margin-top:0"><span>Durasi Custom (detik)</span><span class="val-pill"><span id="customDurVal">90</span>s</span></label>
+            <input id="customDurIn" type="number" min="5" max="1800" step="1" value="90" oninput="onCustomDurInput()">
+          </div>
           <div class="row" style="margin-bottom:8px">
             <button class="btn btn-yellow btn-sm" style="flex:1" type="button" onclick="autoFillClips('highlights')">Sorotan ~60s</button>
             <button class="btn btn-ghost btn-sm" style="flex:1" type="button" onclick="autoFillClips('continuous')">Pakai Utuh</button>
@@ -498,15 +519,47 @@ HTML_UI = r"""<!DOCTYPE html>
       <input type="range" id="scrubRange" min="0" max="10" step="0.5" value="0" oninput="onScrub()">
     </div>
 
-    <div class="nle-timeline" id="nleTimeline" aria-label="Timeline Track">
-      <div class="tl-row">
-        <span class="tl-lbl">V1</span>
-        <div class="tl-track" id="tlVideoTrack"></div>
+    <div class="row" style="width:100%;justify-content:space-between;gap:8px">
+      <div class="row" style="gap:6px">
+        <button class="play-btn" id="tlPlayBtn" type="button" onclick="toggleTimelinePlay()" title="Putar / Jeda Preview">▶</button>
+        <span class="timecode" id="playheadTimeLbl">00:00.0 / 00:00.0</span>
       </div>
-      <div class="tl-row">
-        <span class="tl-lbl">T1</span>
-        <div class="tl-track" id="tlTextTrack"></div>
+      <span style="font-size:10.5px;color:var(--muted)">Ketuk V1 untuk Bagi / Trim / Mute</span>
+    </div>
+
+    <div class="nle-timeline" id="nleTimeline" aria-label="Timeline Multi-Track">
+      <div class="tl-ruler">
+        <span class="tl-lbl">⏱</span>
+        <input type="range" id="playheadSlider" min="0" max="60" step="0.1" value="0" oninput="onPlayheadInput(this.value)">
       </div>
+      <div class="tl-tracks-wrap" id="tlTracksWrap">
+        <div class="tl-playhead" id="tlPlayheadLine"></div>
+        <div class="tl-row">
+          <span class="tl-lbl">V1</span>
+          <div class="tl-track" id="tlVideoTrack"></div>
+        </div>
+        <div class="tl-row">
+          <span class="tl-lbl">T1</span>
+          <div class="tl-track" id="tlTextTrack"></div>
+        </div>
+        <div class="tl-row">
+          <span class="tl-lbl">A1</span>
+          <div class="tl-track" id="tlAudioTrack" onclick="switchLeftTab('audio')"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tl-edit-bar" id="tlEditBar">
+      <button class="tl-act accent" type="button" onclick="splitSelectedClip()">✂ Bagi</button>
+      <button class="tl-act" type="button" onclick="nudgeClipTrim('in', -0.5)">In -0.5s</button>
+      <button class="tl-act" type="button" onclick="nudgeClipTrim('in', 0.5)">In +0.5s</button>
+      <button class="tl-act" type="button" onclick="nudgeClipTrim('out', -0.5)">Out -0.5s</button>
+      <button class="tl-act" type="button" onclick="nudgeClipTrim('out', 0.5)">Out +0.5s</button>
+      <button class="tl-act" type="button" id="tlMuteBtn" onclick="toggleSelectedClipMute()">🔊 Audio</button>
+      <button class="tl-act" type="button" onclick="moveSelectedClip(-1)">◀</button>
+      <button class="tl-act" type="button" onclick="moveSelectedClip(1)">▶</button>
+      <button class="tl-act" type="button" onclick="duplicateSelectedClip()">⧉ Duplikat</button>
+      <button class="tl-act danger" type="button" onclick="removeClip(selectedClipIdx)">✕ Hapus</button>
     </div>
   </div>
 
@@ -1640,17 +1693,34 @@ function isCardsDurationMode() {
   return sel && sel.value === 'cards';
 }
 
+function isCustomDurationMode() {
+  const sel = document.getElementById('targetDurIn');
+  return sel && sel.value === 'custom';
+}
+
 function allowsOver60() {
-  return isOriginalDurationMode() || isCardsDurationMode();
+  return isOriginalDurationMode() || isCardsDurationMode() || isCustomDurationMode() || !clipsAuto;
+}
+
+function onCustomDurInput() {
+  const inp = document.getElementById('customDurIn');
+  const val = Math.max(5, Math.min(1800, parseFloat(inp ? inp.value : 90) || 90));
+  const pill = document.getElementById('customDurVal');
+  if (pill) pill.textContent = Math.round(val);
+  if (isCustomDurationMode() && bahan.some(b => b.type !== 'audio')) autoFillClips(lastAutoMode);
+  else renderClipsList();
+  saveDraft();
 }
 
 function onTargetDurChange() {
+  const cw = document.getElementById('customDurWrap');
+  if (cw) cw.style.display = isCustomDurationMode() ? 'block' : 'none';
   const hasVisual = bahan.some(b => b.type !== 'audio');
   if (isOriginalDurationMode()) {
     if (hasVisual) autoFillClips('continuous');
     else renderClipsList();
   } else {
-    if ((clipsAuto || isCardsDurationMode()) && hasVisual) autoFillClips(lastAutoMode);
+    if ((clipsAuto || isCardsDurationMode() || isCustomDurationMode()) && hasVisual) autoFillClips(lastAutoMode);
     else renderClipsList();
   }
   saveDraft();
@@ -1667,6 +1737,10 @@ function getTargetVideoDur() {
   if (mode === 'cards') {
     const sum = cards.reduce((s, c) => s + Math.max(0.5, parseFloat(c.dur) || 5), 0);
     return Math.max(3.0, sum || 15.0);
+  }
+  if (mode === 'custom') {
+    const inp = document.getElementById('customDurIn');
+    return Math.max(5.0, Math.min(1800.0, parseFloat(inp ? inp.value : 90) || 90));
   }
   return Math.min(59.5, Math.max(5.0, parseFloat(mode) || 59.5));
 }
@@ -1755,23 +1829,195 @@ function autoFillClips(mode = 'highlights') {
   applyStageVideoTransform();
 }
 
+let playheadSec = 0.0;
+let tlPlayTimer = null;
+
+function fmtTimecode(sec) {
+  const s = Math.max(0, Number(sec) || 0);
+  const mm = Math.floor(s / 60);
+  const ss = (s % 60).toFixed(1).padStart(4, '0');
+  return String(mm).padStart(2, '0') + ':' + ss;
+}
+
+function getTimelineTotalDur() {
+  return Math.max(0, clips.reduce((s, c) => s + (parseFloat(c.dur) || 0), 0) - 0.3 * Math.max(0, clips.length - 1));
+}
+
+function getCardIdxAtTime(tSec, totalDur) {
+  if (!cards.length) return 0;
+  if (cards.length === 1 || totalDur <= 0.1) return 0;
+  const allSum = Math.max(0.5, cards.reduce((s, c) => s + Math.max(0.5, parseFloat(c.dur) || 5), 0));
+  const c1Raw = Math.max(0.5, parseFloat(cards[0].dur) || 5);
+  const c1Dur = totalDur > c1Raw + 1.0 ? c1Raw : Math.min(c1Raw, Math.max(0.3, totalDur * (c1Raw / allSum)));
+  if (tSec < c1Dur) return 0;
+  const rest = cards.slice(1);
+  const rem = Math.max(0.2, totalDur - c1Dur);
+  const restSum = Math.max(0.01, rest.reduce((s, c) => s + Math.max(0.5, parseFloat(c.dur) || 5), 0));
+  let acc = c1Dur;
+  for (let i = 0; i < rest.length; i++) {
+    acc += (Math.max(0.5, parseFloat(rest[i].dur) || 5) / restSum) * rem;
+    if (tSec < acc || i === rest.length - 1) return i + 1;
+  }
+  return cards.length - 1;
+}
+
+function syncPlayheadUI(previewFrame = false) {
+  const tot = getTimelineTotalDur();
+  const slider = document.getElementById('playheadSlider');
+  const lbl = document.getElementById('playheadTimeLbl');
+  const line = document.getElementById('tlPlayheadLine');
+  playheadSec = Math.max(0, Math.min(tot || 0, playheadSec));
+  if (slider) {
+    slider.max = Math.max(1, tot).toFixed(1);
+    slider.value = playheadSec.toFixed(1);
+  }
+  if (lbl) lbl.textContent = `${fmtTimecode(playheadSec)} / ${fmtTimecode(tot)}`;
+  if (line) {
+    const pct = tot > 0.05 ? Math.max(0, Math.min(1, playheadSec / tot)) : 0;
+    line.style.left = `calc(32px + (100% - 32px) * ${pct.toFixed(4)})`;
+  }
+  if (previewFrame && tot > 0.05) {
+    const cIdx = getCardIdxAtTime(playheadSec, tot);
+    if (cIdx !== selectedCardIdx) {
+      selectedCardIdx = cIdx;
+      updateLivePreview();
+    }
+    let acc = 0;
+    for (let i = 0; i < clips.length; i++) {
+      const c = clips[i];
+      const d = Math.max(0.1, parseFloat(c.dur) || 1);
+      if (playheadSec <= acc + d || i === clips.length - 1) {
+        const localT = Math.max(0, (c.t0 || 0) + Math.min(d, playheadSec - acc));
+        const m = bahan.find(x => x.src === c.src);
+        if (m) {
+          activeMedia = m;
+          loadFrame(localT);
+        }
+        break;
+      }
+      acc += d;
+    }
+  }
+}
+
+function onPlayheadInput(val) {
+  playheadSec = parseFloat(val) || 0;
+  syncPlayheadUI(true);
+}
+
+function toggleTimelinePlay() {
+  const btn = document.getElementById('tlPlayBtn');
+  if (tlPlayTimer) {
+    clearInterval(tlPlayTimer);
+    tlPlayTimer = null;
+    if (btn) { btn.textContent = '▶'; btn.classList.remove('playing'); }
+    return;
+  }
+  const tot = getTimelineTotalDur();
+  if (tot <= 0.1) return;
+  if (playheadSec >= tot - 0.15) playheadSec = 0;
+  if (btn) { btn.textContent = '⏸'; btn.classList.add('playing'); }
+  tlPlayTimer = setInterval(() => {
+    const maxT = getTimelineTotalDur();
+    playheadSec += 0.25;
+    if (playheadSec >= maxT) {
+      playheadSec = maxT;
+      syncPlayheadUI(true);
+      toggleTimelinePlay();
+      return;
+    }
+    syncPlayheadUI(true);
+  }, 250);
+}
+
+function splitSelectedClip() {
+  if (selectedClipIdx < 0 || selectedClipIdx >= clips.length) return alert('Ketuk salah satu klip di track V1 dulu.');
+  const c = clips[selectedClipIdx];
+  const d = parseFloat(c.dur) || 0;
+  if (d < 1.0) return alert('Klip terlalu pendek untuk dibagi (< 1 detik).');
+  const m = bahan.find(x => x.src === c.src);
+  const isImg = m && m.type === 'image';
+  let startOnTl = 0;
+  for (let i = 0; i < selectedClipIdx; i++) startOnTl += (parseFloat(clips[i].dur) || 0);
+  const rel = playheadSec - startOnTl;
+  const cutOffset = (rel >= 0.45 && rel <= d - 0.45) ? +rel.toFixed(2) : +(d / 2).toFixed(2);
+  const midSrc = +(c.t0 + cutOffset).toFixed(2);
+  const first = Object.assign({}, c, { t1: midSrc, dur: cutOffset });
+  const second = Object.assign({}, c, { t0: isImg ? 0 : midSrc, t1: isImg ? +(d - cutOffset).toFixed(2) : c.t1, dur: +(d - cutOffset).toFixed(2) });
+  clips.splice(selectedClipIdx, 1, first, second);
+  clipsAuto = false;
+  selectedClipIdx = selectedClipIdx + 1;
+  renderClipsList();
+  applyStageVideoTransform();
+  saveDraft();
+}
+
+function nudgeClipTrim(edge, delta) {
+  if (selectedClipIdx < 0 || selectedClipIdx >= clips.length) return;
+  const c = clips[selectedClipIdx];
+  const m = bahan.find(x => x.src === c.src);
+  const isImg = m && m.type === 'image';
+  const maxDur = isImg ? 600 : Math.max(1.0, Number(m ? m.dur : c.t1) || c.t1);
+  if (isImg) {
+    const nd = +Math.max(0.5, Math.min(600, (c.dur || 5) + delta)).toFixed(2);
+    c.t0 = 0; c.t1 = nd; c.dur = nd;
+  } else if (edge === 'in') {
+    const nt0 = +Math.max(0, Math.min(c.t1 - 0.5, (c.t0 || 0) + delta)).toFixed(2);
+    c.t0 = nt0;
+    c.dur = +(c.t1 - c.t0).toFixed(2);
+    loadFrame(c.t0);
+  } else {
+    const nt1 = +Math.max(c.t0 + 0.5, Math.min(maxDur, (c.t1 || maxDur) + delta)).toFixed(2);
+    c.t1 = nt1;
+    c.dur = +(c.t1 - c.t0).toFixed(2);
+    loadFrame(Math.max(c.t0, c.t1 - 0.1));
+  }
+  clipsAuto = false;
+  renderClipsList();
+  saveDraft();
+}
+
+function toggleSelectedClipMute() {
+  if (selectedClipIdx < 0 || selectedClipIdx >= clips.length) return;
+  clips[selectedClipIdx].mute_audio = !clips[selectedClipIdx].mute_audio;
+  clipsAuto = false;
+  renderClipsList();
+  saveDraft();
+}
+
+function moveSelectedClip(dir) {
+  const ni = selectedClipIdx + dir;
+  if (selectedClipIdx < 0 || ni < 0 || ni >= clips.length) return;
+  const tmp = clips[selectedClipIdx];
+  clips[selectedClipIdx] = clips[ni];
+  clips[ni] = tmp;
+  selectedClipIdx = ni;
+  clipsAuto = false;
+  renderClipsList();
+  saveDraft();
+}
+
+function duplicateSelectedClip() {
+  if (selectedClipIdx < 0 || selectedClipIdx >= clips.length) return;
+  const copy = Object.assign({}, clips[selectedClipIdx]);
+  clips.splice(selectedClipIdx + 1, 0, copy);
+  selectedClipIdx += 1;
+  clipsAuto = false;
+  renderClipsList();
+  saveDraft();
+}
+
 function selectClip(idx) {
   const c = clips[idx];
   if (!c) return;
   selectedClipIdx = idx;
+  let startOnTl = 0;
+  for (let i = 0; i < idx; i++) startOnTl += (parseFloat(clips[i].dur) || 0);
+  playheadSec = startOnTl;
   const m = bahan.find(x => x.src === c.src);
   if (m) {
     activeMedia = m;
     renderBahanList();
-    if (m.type === 'video') {
-      const range = document.getElementById('scrubRange');
-      range.max = Math.max(0.5, m.dur - 0.1).toFixed(1);
-      range.value = Math.min(m.dur - 0.1, c.t0 + 0.2).toFixed(1);
-      document.getElementById('scrubVal').textContent = range.value;
-      document.getElementById('frameScrubWrap').style.display = 'block';
-    } else {
-      document.getElementById('frameScrubWrap').style.display = 'none';
-    }
     loadFrame(c.t0 || 0);
   }
   renderClipsList();
@@ -1779,6 +2025,7 @@ function selectClip(idx) {
 }
 
 function removeClip(idx) {
+  if (idx < 0 || idx >= clips.length) return;
   clips.splice(idx, 1);
   clipsAuto = false;
   if (selectedClipIdx === idx) selectedClipIdx = -1;
@@ -1790,20 +2037,42 @@ function removeClip(idx) {
 function renderNleTimeline() {
   const vt = document.getElementById('tlVideoTrack');
   const tt = document.getElementById('tlTextTrack');
+  const at = document.getElementById('tlAudioTrack');
+  const bar = document.getElementById('tlEditBar');
+  const muteBtn = document.getElementById('tlMuteBtn');
+
   if (vt) {
     if (!clips.length) {
       vt.innerHTML = '<div style="font-size:10px;color:var(--muted);padding:0 8px;display:flex;align-items:center">Belum ada klip di timeline</div>';
     } else {
-      vt.innerHTML = clips.map((c, i) => `<div class="tl-seg ${selectedClipIdx === i ? 'active' : ''}" style="flex:${Math.max(1, Number(c.dur) || 1)}" onclick="selectClip(${i})" title="${String(c.src || '').replace('bahan/', '').replace(/"/g, '&quot;')}">${i + 1}</div>`).join('');
+      vt.innerHTML = clips.map((c, i) => `<div class="tl-seg ${selectedClipIdx === i ? 'active' : ''} ${c.mute_audio ? 'muted' : ''}" style="flex:${Math.max(0.5, Number(c.dur) || 1)}" onclick="selectClip(${i})" title="${String(c.src || '').replace('bahan/', '').replace(/"/g, '&quot;')}">${c.mute_audio ? '🔇' : ''}${i + 1} (${Number(c.dur || 0).toFixed(0)}s)</div>`).join('');
     }
   }
   if (tt) {
     if (!cards.length) {
       tt.innerHTML = '';
     } else {
-      tt.innerHTML = cards.map((c, i) => `<div class="tl-seg card-seg ${selectedCardIdx === i ? 'active' : ''}" style="flex:${Math.max(1, Number(c.dur) || 5)}" onclick="selectedCardIdx=${i};renderCardsEditor()" title="Kartu #${i + 1}">#${i + 1}</div>`).join('');
+      tt.innerHTML = cards.map((c, i) => `<div class="tl-seg card-seg ${selectedCardIdx === i ? 'active' : ''}" style="flex:${Math.max(0.5, Number(c.dur) || 5)}" onclick="selectedCardIdx=${i};renderCardsEditor()" title="Kartu #${i + 1}">#${i + 1}</div>`).join('');
     }
   }
+  if (at) {
+    const moodEl = document.getElementById('bgmMoodIn');
+    const volEl = document.getElementById('bgmVolIn');
+    const mood = moodEl ? moodEl.value : 'none';
+    const vol = volEl ? volEl.value : '22';
+    const mutedCount = clips.filter(c => c.mute_audio).length;
+    const origTxt = mutedCount === clips.length && clips.length ? 'Audio Asli (Mute)' : (mutedCount > 0 ? `Audio Asli (${mutedCount} mute)` : 'Audio Asli');
+    const bgmTxt = mood === 'none' ? '' : ` + BGM ${mood === 'custom' ? 'Custom' : mood} ${vol}%`;
+    at.innerHTML = `<div class="tl-seg aud-seg">🎵 ${origTxt + bgmTxt}</div>`;
+  }
+  if (bar) {
+    const hasSel = selectedClipIdx >= 0 && selectedClipIdx < clips.length;
+    bar.classList.toggle('show', hasSel);
+    if (hasSel && muteBtn) {
+      muteBtn.textContent = clips[selectedClipIdx].mute_audio ? '🔇 Unmute' : '🔊 Mute';
+    }
+  }
+  syncPlayheadUI(false);
 }
 
 function renderClipsList() {
@@ -1811,6 +2080,7 @@ function renderClipsList() {
   const total = Math.max(0, clips.reduce((s, c) => s + c.dur, 0) - 0.3 * Math.max(0, clips.length - 1));
   const origMode = isOriginalDurationMode();
   const cardsMode = isCardsDurationMode();
+  const customMode = isCustomDurationMode();
   const allowOver = allowsOver60();
   const target = getTargetVideoDur();
   const pill = document.getElementById('totalClipDur');
@@ -1818,7 +2088,9 @@ function renderClipsList() {
     ? `${clips.length} klip • ${total.toFixed(1)}s (Asli)`
     : cardsMode
       ? `${clips.length} klip • ${total.toFixed(1)}s / ${target.toFixed(0)}s (Teks)`
-      : `${clips.length} klip • ${total.toFixed(1)}s / ${target.toFixed(0)}s`;
+      : customMode
+        ? `${clips.length} klip • ${total.toFixed(1)}s / ${target.toFixed(0)}s (Custom)`
+        : `${clips.length} klip • ${total.toFixed(1)}s / ${target.toFixed(0)}s`;
   pill.style.color = (!allowOver && total > 59.8) ? 'var(--red)' : 'var(--green)';
   renderNleTimeline();
   if (!clips.length) {

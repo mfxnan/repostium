@@ -2,6 +2,22 @@
 
 Semua catatan perubahan resmi untuk rilis **Repostium Studio** (Android GPU APK, iOS Metal GPU IPA, Web/Termux, Desktop, dan CLI).
 
+## [v1.4.0] - 2026-12-19
+### Fitur Baru (Alternatif CapCut Pribadi — Multi-Track NLE)
+- **Timeline Editor Multi-Track Interaktif bergaya CapCut (`V1` Video · `T1` Teks · `A1` Audio):**
+  - **Playhead & Scrubbing Real-Time + Tombol Putar/Jeda (`▶ / ⏸`):** Geser penggaris waktu (`00:00.0 / 01:00.0`) atau tekan Play untuk memantau pergantian frame video & kartu teks langsung di monitor `9:16` sebelum ekspor.
+  - **Toolbar Edit Klip Langsung di Timeline:** Ketuk segmen video mana saja di track `V1` untuk membuka aksi cepat:
+    - **`✂ Bagi` (Split):** Memotong klip tepat di posisi playhead (atau tengah klip) menjadi 2 segmen independen.
+    - **`In -/+0.5s` & `Out -/+0.5s` (Trim):** Memangkas titik awal & akhir klip secara presisi dengan pratinjau frame langsung.
+    - **`🔊 Mute / 🔇 Unmute`:** Bisukan/aktifkan audio asli per klip (tampil di track `V1` & `A1`).
+    - **`◀ / ▶` (Geser Urutan), `⧉ Duplikat`, dan `✕ Hapus`:** Atur susunan klip langsung dari timeline.
+  - **Track Audio (`A1`):** Menampilkan status audio asli + backsound/audio custom aktif, dan bisa diketuk langsung untuk membuka pengaturan Audio.
+- **Durasi Bebas Custom (Default tetap 1 Menit):**
+  - Menambahkan pilihan **`Custom Durasi (Atur Detik Sendiri)`** (5s–1800s) di Android, iOS, Web/Termux, serta preset `90s / 120s / 180s` di Desktop.
+  - Editan manual di timeline (split/trim/duplikat/custom) tidak lagi dipotong paksa di 60 detik (`allowOver60: true`).
+- **Penamaan File Rilis Berversi Otomatis:**
+  - File unduhan GitHub Release kini otomatis menyertakan nomor versi (`RepostiumStudio-GPU-v1.4.0.apk` & `RepostiumStudio-iOS-v1.4.0.ipa`) lengkap dengan catatan fitur baru per versi.
+
 ## [v1.3.0] - 2026-12-19
 ### Diperbarui
 - **Tata Letak CapCut Sejati (Preview 9:16 Selalu Terkunci di Atas):**
