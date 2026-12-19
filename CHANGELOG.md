@@ -2,6 +2,23 @@
 
 Semua catatan perubahan resmi untuk rilis **Repostium Studio** (Android GPU APK, iOS Metal GPU IPA, Web/Termux, Desktop, dan CLI).
 
+## [v1.5.0] - 2026-12-19
+### Fitur Baru (Upgrade Timeline Pro bergaya CapCut & OpenCut)
+- **Kanvas Timeline Skala Piksel & Time Ruler Interaktif (`00:00`, `00:05`, `00:10`...):**
+  - Timeline kini menggunakan kanvas horizontal berskala waktu nyata (`px/detik`) yang bisa digulir mulus ke samping dan otomatis mengikuti jarum playhead saat video diputar.
+  - **Scrubbing Langsung di Time Ruler:** Ketuk atau geser jari langsung di penggaris waktu untuk memindahkan jarum playhead (dengan kepala jarum merah bergaya CapCut) secara presisi.
+- **Geser Handle Trim Langsung di Klip Video (`V1`) & Kartu Teks (`T1`):**
+  - Ketuk klip `V1` mana saja untuk memunculkan border putih + **handle trim kuning kiri & kanan (`|◀` / `▶|`)** yang bisa langsung ditarik dengan jari/mouse untuk memangkas titik *In*/*Out* sambil melihat pratinjau video & tooltip durasi real-time.
+  - Klip `V1` kini menampilkan **background filmstrip thumbnail** agar lebih mudah mengenali tiap potongan video.
+  - Track `T1` kini menampilkan cuplikan teks kartu (`#1 JUDUL...`) lengkap dengan **handle kanan** untuk menggeser durasi kartu teks langsung dari timeline, serta toolbar aksi cepat khusus kartu teks (`Edit Teks`, `Teks -/+0.5s`, `Duplikat`, `Hapus`).
+- **Undo / Redo (`↩ / ↪`), Zoom (`− / + / Fit`), Magnetic Snap (`🧲`), Marker (`🚩`), & Waveform Audio (`A1`):**
+  - **Undo / Redo hingga 30 langkah** untuk setiap aksi Split, Trim, Geser, Duplikat, Mute, Hapus, dan Marker.
+  - **Zoom In / Zoom Out / Fit** (plus `Ctrl/Alt + Scroll` di desktop) untuk edit presisi per `0.1 detik` maupun melihat keseluruhan proyek sekaligus.
+  - **Magnetic Snap (`🧲`):** Otomatis menempel ke batas klip, batas kartu teks, marker, dan grid `0.5s` dengan garis panduan biru putus-putus (*snap guide*).
+  - **Marker Timeline (`🚩`):** Tandai titik potong penting di penggaris waktu dan ketuk pin kuning untuk langsung melompat ke titik tersebut.
+  - **Track `A1` bergaya Waveform:** Visualisasi bar gelombang audio untuk Audio Asli + BGM.
+- **Sinkron di Semua Platform:** Tersedia serentak di **Android GPU (`RepostiumStudio-GPU-v1.5.0.apk`)**, **iOS Metal GPU (`RepostiumStudio-iOS-v1.5.0.ipa`)**, dan **Web / Termux (`studio_web.py`)**.
+
 ## [v1.4.1] - 2026-12-19
 ### Diperbaiki
 - **Preview Video Mulus 60 FPS + Audio Asli (Bukan Slideshow 1 FPS Lagi!):**
