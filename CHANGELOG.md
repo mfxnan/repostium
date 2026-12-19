@@ -2,6 +2,21 @@
 
 Semua catatan perubahan resmi untuk rilis **Repostium Studio** (Android GPU APK, iOS Metal GPU IPA, Web/Termux, Desktop, dan CLI).
 
+## [v1.3.0] - 2026-12-19
+### Diperbarui
+- **Tata Letak CapCut Sejati (Preview 9:16 Selalu Terkunci di Atas):**
+  - Monitor pratinjau video `9:16` dan mini timeline (`V1`/`T1`) kini **terkunci permanen di bagian atas** layar (tidak ikut tergulir ke atas saat menggulir panel fitur di bawahnya) di **Android, iOS, dan Web/Termux**.
+  - Hanya panel kontrol di bagian bawah yang menggulir secara independen sehingga perubahan Zoom, Geser, Blur, Teks, dan Banner selalu terlihat real-time di preview.
+- **Menu Khusus `Frame` (Crop, Zoom, Geser & Blur):**
+  - Memisahkan kontrol *Fill 9:16 / Fit + Blur (CapCut)*, *Zoom*, *Geser X/Y*, dan *Background Blur* ke tab tersendiri (`Frame`) di dock bawah 6-tab (*Media*, *Frame*, *Teks*, *Banner*, *Audio*, *Export*).
+- **Perbaikan Total Mode Durasi "Ikuti Teks Naskah" & Gagal Ekspor Beda Durasi:**
+  - Menghapus batas paksa `59.5 detik` saat memilih **Ikuti Durasi Teks Naskah (`cards`)** sehingga naskah >1 menit (misal 75s / 120s) benar-benar dirender penuh sesuai total durasi kartu teks (`allowOver60: true` / `cap_duration: false`).
+  - **Auto-Loop Cerdas saat Video < Teks:** Jika total video lebih pendek daripada durasi teks/target, timeline otomatis mengulang klip video secara aman agar penuh sesuai durasi naskah.
+  - **Audit & Pengamanan Ekspor (Video < Teks maupun Video > Teks):**
+    - **Android (`RepostiumGpuRenderer.kt`):** Memeriksa durasi asli tiap klip via `MediaMetadataRetriever` dan membatasi `ClippingConfiguration` secara ketat ke durasi file asli (serta melewatkan clipping saat klip diputar utuh) agar Media3 tidak lagi gagal di batas EOF.
+    - **iOS (`RepostiumGpuRenderer.swift`):** Menyusun `AVMutableComposition` terlebih dahulu untuk memperoleh `actualTimelineSec` aktual sebelum membangun jadwal kartu teks, serta membatasi range track audio sesuai durasi track asli agar tidak gagal ekspor.
+    - **Python (`scripts/render_video.py`):** Memvalidasi durasi aktual tiap klip via `ffprobe`, mengamankan batas `prev_tail` saat crossfade klip pendek, dan menjaga jadwal kartu proporsional untuk rasio durasi berapa pun.
+
 ## [v1.2.2] - 2026-12-16
 ### Diperbarui
 - **Banner Full-Frame Gradasi Atas-Bawah (`1080×1920`):** Mengganti template lama (`assets/repostium_textbox.png`) menjadi bingkai kuning `#FFCC00` atas & bawah dengan gradasi halus (*quintic smootherstep* + *dithering*) dan jendela video tengah yang proporsional (`y = 518..1162`).

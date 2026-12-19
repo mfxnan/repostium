@@ -131,19 +131,40 @@ class RepostiumGpuRenderer(private val context: Context) {
             return
         }
 
-        // Normalize & cap timeline strictly <= 59.8s
-        val plan = req.clips.map { it.copy(dur = max(1.0f, it.dur)) }.toMutableList()
-        var totalDurSec = plan.sumOf { it.dur.toDouble() }.toFloat()
+        // Probe actual duration of every video clip so Media3 ClippingConfiguration NEVER exceeds source bounds
+        val probedPlan = req.clips.map { clip ->
+            if (clip.isImage) {
+                val d = max(0.5f, clip.dur)
+                clip.copy(t0 = 0f, t1 = d, dur = d)
+            } else {
+                val actualSec = probeUriDurationSec(Uri.parse(clip.uri))
+                if (actualSec != null && actualSec > 0.25f) {
+                    val safeT0 = clip.t0.coerceIn(0f, max(0f, actualSec - 0.30f))
+                    val rawT1 = if (clip.t1 > safeT0 + 0.20f) clip.t1 else (safeT0 + max(0.30f, clip.dur))
+                    val safeT1 = rawT1.coerceIn(safeT0 + 0.25f, actualSec)
+                    val safeDur = max(0.25f, safeT1 - safeT0)
+                    clip.copy(t0 = safeT0, t1 = safeT1, dur = safeDur)
+                } else {
+                    val safeT0 = max(0f, clip.t0)
+                    val safeDur = max(0.5f, clip.dur)
+                    clip.copy(t0 = safeT0, t1 = safeT0 + safeDur, dur = safeDur)
+                }
+            }
+        }.toMutableList()
+
+        // Normalize & cap timeline strictly <= 59.8s ONLY when allowOver60 is false
+        var totalDurSec = probedPlan.sumOf { it.dur.toDouble() }.toFloat()
         if (!req.allowOver60 && totalDurSec > 59.8f) {
             val scale = 59.5f / totalDurSec
-            for (i in plan.indices) {
-                val c = plan[i]
-                val newDur = max(1.0f, c.dur * scale)
-                plan[i] = c.copy(dur = newDur, t1 = c.t0 + newDur)
+            for (i in probedPlan.indices) {
+                val c = probedPlan[i]
+                val newDur = max(0.5f, c.dur * scale)
+                probedPlan[i] = c.copy(dur = newDur, t1 = c.t0 + newDur)
             }
-            totalDurSec = plan.sumOf { it.dur.toDouble() }.toFloat()
+            totalDurSec = probedPlan.sumOf { it.dur.toDouble() }.toFloat()
         }
-        val totalDurUs = (totalDurSec * 1_000_000f).toLong()
+        val plan = probedPlan
+        val totalDurUs = max(500_000L, (totalDurSec * 1_000_000f).toLong())
 
         if (activeTransformer != null) {
             onError("Render sebelumnya masih berjalan. Tekan Batal terlebih dahulu.")
@@ -152,7 +173,7 @@ class RepostiumGpuRenderer(private val context: Context) {
 
         onLog("=== Repostium GPU Render (MediaCodec + OpenGL ES): ${req.slug} ===")
         onLog(
-            "Durasi: ${"%.2f".format(totalDurSec)}s | Klip: ${plan.size} | Kartu: ${req.cards.size} | " +
+            "Durasi: ${"%.2f".format(totalDurSec)}s${if (req.allowOver60) " (bebas >60s)" else ""} | Klip: ${plan.size} | Kartu: ${req.cards.size} | " +
                 "Posisi Box: Y=${(req.boxY * 100).toInt()}% Skala=${(req.boxScale * 100).toInt()}%"
         )
         onLog("[1/2] Menyiapkan overlay banner (mode: ${req.banner.mode})...")
@@ -175,18 +196,25 @@ class RepostiumGpuRenderer(private val context: Context) {
 
         // Primary sequence (video/images + original audio)
         val primaryItems = plan.map { clip ->
-            val miBuilder = MediaItem.Builder().setUri(Uri.parse(clip.uri))
+            val clipUri = Uri.parse(clip.uri)
+            val miBuilder = MediaItem.Builder().setUri(clipUri)
             if (clip.isImage) {
-                miBuilder.setImageDurationMs((clip.dur * 1000f).toLong())
+                miBuilder.setImageDurationMs(max(500L, (clip.dur * 1000f).toLong()))
             } else {
+                val actualMs = probeUriDurationSec(clipUri)?.let { (it * 1000f).toLong() }
                 val startMs = max(0L, (clip.t0 * 1000f).toLong())
-                val endMs = max(startMs + 250L, (clip.t1 * 1000f).toLong())
-                miBuilder.setClippingConfiguration(
-                    MediaItem.ClippingConfiguration.Builder()
-                        .setStartPositionMs(startMs)
-                        .setEndPositionMs(endMs)
-                        .build()
-                )
+                val rawEndMs = max(startMs + 250L, (clip.t1 * 1000f).toLong())
+                val endMs = if (actualMs != null && actualMs > 250L) min(rawEndMs, actualMs) else rawEndMs
+                // Skip ClippingConfiguration when playing the entire file to avoid Media3 EOF boundary errors
+                val isFullFile = actualMs != null && startMs <= 30L && endMs >= actualMs - 80L
+                if (!isFullFile && endMs > startMs + 200L) {
+                    miBuilder.setClippingConfiguration(
+                        MediaItem.ClippingConfiguration.Builder()
+                            .setStartPositionMs(startMs)
+                            .setEndPositionMs(endMs)
+                            .build()
+                    )
+                }
             }
 
             val videoEffects = listOf<Effect>(
@@ -336,14 +364,15 @@ class RepostiumGpuRenderer(private val context: Context) {
             return listOf(ScheduledCardBitmap(0L, totalDurUs + 1_000_000L, bmp))
         }
 
-        val totalSec = totalDurUs / 1_000_000f
-        val c1Raw = max(1.0f, cards[0].dur)
-        val c1Dur = if (totalSec <= c1Raw + 1.0f) {
-            min(c1Raw, max(0.8f, totalSec * 0.45f))
-        } else {
+        val totalSec = max(0.5f, totalDurUs / 1_000_000f)
+        val allRawSum = cards.sumOf { max(0.5f, it.dur).toDouble() }.toFloat().coerceAtLeast(0.5f)
+        val c1Raw = max(0.5f, cards[0].dur)
+        val c1Dur = if (totalSec > c1Raw + 1.0f) {
             c1Raw
-        }
-        val c1EndUs = (c1Dur * 1_000_000f).toLong()
+        } else {
+            min(c1Raw, max(0.3f, totalSec * (c1Raw / allRawSum)))
+        }.coerceAtMost(max(0.2f, totalSec - 0.2f))
+        val c1EndUs = max(100_000L, (c1Dur * 1_000_000f).toLong())
 
         val result = mutableListOf<ScheduledCardBitmap>()
         val bmp0 = cardRenderer.renderCardStrip(cards[0].text, sourceLabel, banner)
@@ -351,21 +380,34 @@ class RepostiumGpuRenderer(private val context: Context) {
         result.add(ScheduledCardBitmap(0L, c1EndUs, bmp0))
 
         val rest = cards.drop(1)
-        val remVideoSec = max(0.5f, totalSec - c1Dur)
+        val remVideoSec = max(0.2f, totalSec - c1Dur)
         val restRawSum = rest.sumOf { max(0.5f, it.dur).toDouble() }.toFloat().coerceAtLeast(1e-4f)
         val restScale = remVideoSec / restRawSum
 
         var curUs = c1EndUs
         for (idx in rest.indices) {
             val card = rest[idx]
-            val segUs = (max(0.5f, card.dur) * restScale * 1_000_000f).toLong()
-            val endUs = if (idx == rest.lastIndex) (totalDurUs + 1_000_000L) else (curUs + segUs)
+            val segUs = max(100_000L, (max(0.5f, card.dur) * restScale * 1_000_000f).toLong())
+            val endUs = if (idx == rest.lastIndex) max(curUs + 100_000L, totalDurUs + 1_000_000L) else (curUs + segUs)
             val bmp = cardRenderer.renderCardStrip(card.text, sourceLabel, banner)
             recycleList.add(bmp)
             result.add(ScheduledCardBitmap(curUs, endUs, bmp))
             curUs = endUs
         }
         return result
+    }
+
+    private fun probeUriDurationSec(uri: Uri): Float? {
+        return runCatching {
+            val mmr = MediaMetadataRetriever()
+            try {
+                mmr.setDataSource(context, uri)
+                val ms = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                if (ms != null && ms > 0L) ms / 1000f else null
+            } finally {
+                runCatching { mmr.release() }
+            }
+        }.getOrNull()
     }
 
     private fun probeDurationSec(file: File, fallback: Float): Float {

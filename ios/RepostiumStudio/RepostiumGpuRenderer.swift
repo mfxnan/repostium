@@ -329,7 +329,7 @@ final class RepostiumGpuRenderer {
         var plan = req.clips.map {
             ClipItem(
                 name: $0.name, path: $0.path, isImage: $0.isImage,
-                t0: max(0, $0.t0), t1: max(0.5, $0.t1), dur: max(1.0, $0.dur), muteAudio: $0.muteAudio,
+                t0: max(0, $0.t0), t1: max(0.3, $0.t1), dur: max(0.5, $0.dur), muteAudio: $0.muteAudio,
                 fitMode: $0.fitMode, videoZoom: $0.videoZoom, panX: $0.panX, panY: $0.panY, bgBlur: $0.bgBlur
             )
         }
@@ -337,7 +337,7 @@ final class RepostiumGpuRenderer {
         if !req.allowOver60 && totalDurSec > 59.8 {
             let scale = 59.5 / totalDurSec
             plan = plan.map { c in
-                let nd = max(1.0, c.dur * scale)
+                let nd = max(0.5, c.dur * scale)
                 return ClipItem(
                     name: c.name, path: c.path, isImage: c.isImage,
                     t0: c.t0, t1: c.t0 + nd, dur: nd, muteAudio: c.muteAudio,
@@ -351,22 +351,9 @@ final class RepostiumGpuRenderer {
         let prog: (Int) -> Void = { p in DispatchQueue.main.async { onProgress(p) } }
 
         log("=== Repostium GPU Render (iOS Metal + VideoToolbox H.264): \(req.slug) ===")
-        log(String(format: "Durasi: %.2fs | Klip: %d | Kartu: %d | Posisi Box: Y=%d%% Skala=%d%%",
-                   totalDurSec, plan.count, req.cards.count, Int(req.boxY * 100), Int(req.boxScale * 100)))
-        log("[1/3] Menyiapkan overlay banner (mode: \(req.banner.mode))...")
-
-        let schedule = buildCardSchedule(cards: req.cards, sourceLabel: req.source, totalDurSec: totalDurSec, banner: req.banner)
-        RepostiumCompositorStore.lock.lock()
-        RepostiumCompositorStore.current = CompositorConfig(
-            schedule: schedule,
-            totalDurSec: totalDurSec,
-            boxX: req.boxX,
-            boxY: req.boxY,
-            boxScale: req.boxScale
-        )
-        RepostiumCompositorStore.lock.unlock()
-
-        log("[2/3] Menyusun timeline AVComposition & Metal GPU compositor...")
+        log(String(format: "Target: %.2fs%@ | Klip: %d | Kartu: %d | Posisi Box: Y=%d%% Skala=%d%%",
+                   totalDurSec, req.allowOver60 ? " (bebas >60s)" : "", plan.count, req.cards.count, Int(req.boxY * 100), Int(req.boxScale * 100)))
+        log("[1/3] Menyusun timeline AVComposition & Metal GPU compositor...")
 
         let comp = AVMutableComposition()
         guard let videoCompTrack = comp.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else {
@@ -390,7 +377,7 @@ final class RepostiumGpuRenderer {
             let clipAsset: AVAsset
             if clip.isImage {
                 let movURL = tmpWork.appendingPathComponent("photo_\(idx).mov")
-                try convertPhotoToVideo(imageURL: URL(fileURLWithPath: clip.path), duration: clip.dur, outURL: movURL)
+                try convertPhotoToVideo(imageURL: URL(fileURLWithPath: clip.path), duration: max(0.5, clip.dur), outURL: movURL)
                 clipAsset = AVURLAsset(url: movURL)
             } else {
                 clipAsset = AVURLAsset(url: URL(fileURLWithPath: clip.path))
@@ -400,8 +387,12 @@ final class RepostiumGpuRenderer {
                 continue
             }
             let assetDur = CMTimeGetSeconds(clipAsset.duration)
-            let startSec = clip.isImage ? 0.0 : min(max(0.0, clip.t0), max(0.0, assetDur - 0.3))
-            let reqDur = clip.isImage ? clip.dur : min(clip.dur, max(0.25, assetDur - startSec))
+            if !assetDur.isFinite || assetDur <= 0.1 {
+                continue
+            }
+            let startSec = clip.isImage ? 0.0 : min(max(0.0, clip.t0), max(0.0, assetDur - 0.25))
+            let maxAvail = max(0.20, assetDur - startSec)
+            let reqDur = clip.isImage ? min(clip.dur, maxAvail) : min(max(0.25, clip.dur), maxAvail)
             let segRange = CMTimeRange(
                 start: CMTime(seconds: startSec, preferredTimescale: 600),
                 duration: CMTime(seconds: reqDur, preferredTimescale: 600)
@@ -409,8 +400,17 @@ final class RepostiumGpuRenderer {
             try videoCompTrack.insertTimeRange(segRange, of: srcVTrack, at: cursor)
 
             if !clip.isImage && !clip.muteAudio, let srcATrack = clipAsset.tracks(withMediaType: .audio).first {
-                try? audioOrigTrack?.insertTimeRange(segRange, of: srcATrack, at: cursor)
-                hasOriginalAudio = true
+                let aTrackDur = CMTimeGetSeconds(srcATrack.timeRange.duration)
+                if aTrackDur.isFinite && aTrackDur > startSec + 0.05 {
+                    let aDur = min(reqDur, max(0.05, aTrackDur - startSec))
+                    let aRange = CMTimeRange(
+                        start: CMTime(seconds: startSec, preferredTimescale: 600),
+                        duration: CMTime(seconds: aDur, preferredTimescale: 600)
+                    )
+                    if (try? audioOrigTrack?.insertTimeRange(aRange, of: srcATrack, at: cursor)) != nil {
+                        hasOriginalAudio = true
+                    }
+                }
             }
 
             let outSegRange = CMTimeRange(start: cursor, duration: segRange.duration)
@@ -434,6 +434,19 @@ final class RepostiumGpuRenderer {
         }
 
         let actualTimelineSec = max(0.5, CMTimeGetSeconds(cursor))
+        log(String(format: "[2/3] Menyiapkan overlay banner (mode: %@, durasi aktual %.2fs)...", req.banner.mode, actualTimelineSec))
+
+        let schedule = buildCardSchedule(cards: req.cards, sourceLabel: req.source, totalDurSec: actualTimelineSec, banner: req.banner)
+        RepostiumCompositorStore.lock.lock()
+        RepostiumCompositorStore.current = CompositorConfig(
+            schedule: schedule,
+            totalDurSec: actualTimelineSec,
+            boxX: req.boxX,
+            boxY: req.boxY,
+            boxScale: req.boxScale
+        )
+        RepostiumCompositorStore.lock.unlock()
+
         let videoComp = AVMutableVideoComposition()
         videoComp.renderSize = CGSize(width: 1080, height: 1920)
         videoComp.frameDuration = CMTime(value: 1, timescale: 30)
@@ -559,20 +572,25 @@ final class RepostiumGpuRenderer {
             return [ScheduledCardCI(startSec: 0, endSec: totalDurSec + 2.0, image: img)]
         }
 
-        let c1Raw = max(1.0, cards[0].dur)
-        let c1Dur = totalDurSec <= (c1Raw + 1.0) ? min(c1Raw, max(0.8, totalDurSec * 0.45)) : c1Raw
+        let safeTotal = max(0.5, totalDurSec)
+        let allRawSum = max(0.5, cards.reduce(0.0) { $0 + max(0.5, $1.dur) })
+        let c1Raw = max(0.5, cards[0].dur)
+        let c1Dur = min(
+            max(0.2, safeTotal - 0.2),
+            safeTotal > (c1Raw + 1.0) ? c1Raw : min(c1Raw, max(0.3, safeTotal * (c1Raw / allRawSum)))
+        )
         var result: [ScheduledCardCI] = []
         result.append(ScheduledCardCI(startSec: 0, endSec: c1Dur, image: cardRenderer.renderCardStripCI(text: cards[0].text, sourceLabel: sourceLabel, banner: banner)))
 
         let rest = Array(cards.dropFirst())
-        let remSec = max(0.5, totalDurSec - c1Dur)
+        let remSec = max(0.2, safeTotal - c1Dur)
         let restRawSum = max(0.001, rest.reduce(0.0) { $0 + max(0.5, $1.dur) })
         let scale = remSec / restRawSum
 
         var cur = c1Dur
         for (idx, card) in rest.enumerated() {
-            let seg = max(0.5, card.dur) * scale
-            let end = (idx == rest.count - 1) ? (totalDurSec + 2.0) : (cur + seg)
+            let seg = max(0.1, max(0.5, card.dur) * scale)
+            let end = (idx == rest.count - 1) ? max(cur + 0.1, safeTotal + 2.0) : (cur + seg)
             result.append(ScheduledCardCI(startSec: cur, endSec: end, image: cardRenderer.renderCardStripCI(text: card.text, sourceLabel: sourceLabel, banner: banner)))
             cur = end
         }

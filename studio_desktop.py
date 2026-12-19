@@ -1603,6 +1603,12 @@ class RepostiumDesktopApp:
     def is_orig_dur_mode(self) -> bool:
         return dict(TARGET_OPTIONS).get(self.target_var.get(), "59.5") == "orig"
 
+    def is_cards_dur_mode(self) -> bool:
+        return dict(TARGET_OPTIONS).get(self.target_var.get(), "59.5") == "cards"
+
+    def allows_over_60(self) -> bool:
+        return self.is_orig_dur_mode() or self.is_cards_dur_mode()
+
     def get_target_dur(self) -> float:
         label = self.target_var.get()
         mode = dict(TARGET_OPTIONS).get(label, "59.5")
@@ -1612,9 +1618,9 @@ class RepostiumDesktopApp:
             visuals = [x for x in self.bahan_items if x["type"] != "audio"]
             return sum((5.0 if v["type"] == "image" else float(v.get("dur") or 5.0)) for v in visuals)
         if mode == "cards":
-            s = sum(float(c.get("dur") or 5.0) for c in self.cards)
-            return min(59.5, max(10.0, s or 59.5))
-        return min(59.5, max(10.0, float(mode)))
+            s = sum(max(0.5, float(c.get("dur") or 5.0)) for c in self.cards)
+            return max(3.0, s or 15.0)
+        return min(59.5, max(5.0, float(mode)))
 
     def _on_target_change(self):
         if self.is_orig_dur_mode():
@@ -1622,8 +1628,11 @@ class RepostiumDesktopApp:
                 self.auto_fill_clips("continuous")
             else:
                 self.refresh_clips_list()
-        elif self.clips_auto:
-            self.auto_fill_clips(self.last_auto_mode)
+        elif self.clips_auto or self.is_cards_dur_mode():
+            if any(x["type"] != "audio" for x in self.bahan_items):
+                self.auto_fill_clips(self.last_auto_mode)
+            else:
+                self.refresh_clips_list()
         else:
             self.refresh_clips_list()
 
@@ -1638,34 +1647,66 @@ class RepostiumDesktopApp:
         self.last_auto_mode = "continuous" if orig_mode else mode
         self.clips = []
         self.selected_clip_idx = -1
-        if len(visuals) == 1:
+
+        def _append_looped(items: list[dict], target_sec: float):
+            if all(v["type"] == "image" for v in items):
+                each = round(max(1.0, (target_sec + 0.3 * max(0, len(items) - 1)) / len(items)), 2)
+                for idx_i, v in enumerate(items):
+                    self.clips.append({"name": f"{idx_i+1:02d}_{Path(v['name']).stem[:16]}", "src": v["src"], "t0": 0.0, "t1": each, "dur": each, "zoom": [1.0, 1.03], "censors": [], **self._clone_vfx(v)})
+                return
+            rem = target_sec
+            seg_i = 0
+            while rem > 0.35 and seg_i < 24:
+                for v in items:
+                    if rem <= 0.35 or seg_i >= 24:
+                        break
+                    base_d = 5.0 if v["type"] == "image" else max(0.5, float(v.get("dur") or 5.0) - 0.05)
+                    need = rem + (0.3 if seg_i > 0 else 0.0)
+                    span = round(min(base_d, max(0.5, need)), 2)
+                    if span < 0.45:
+                        break
+                    seg_i += 1
+                    self.clips.append({"name": f"{seg_i:02d}_{Path(v['name']).stem[:16]}", "src": v["src"], "t0": 0.0, "t1": span, "dur": span, "zoom": [1.0, 1.03], "censors": [], **self._clone_vfx(v)})
+                    rem -= (span - (0.3 if seg_i > 1 else 0.0))
+
+        if orig_mode:
+            for idx, v in enumerate(visuals):
+                if len(visuals) == 1 and v["type"] == "image":
+                    span = max(5.0, sum(float(c.get("dur") or 5.0) for c in self.cards) or 15.0)
+                else:
+                    span = 5.0 if v["type"] == "image" else max(0.5, round(float(v.get("dur") or 5.0), 2))
+                self.clips.append({"name": f"{idx+1:02d}_{Path(v['name']).stem[:16]}", "src": v["src"], "t0": 0.0, "t1": span, "dur": span, "zoom": [1.0, 1.03], "censors": [], **self._clone_vfx(v)})
+        elif len(visuals) == 1:
             v = visuals[0]
             vfx = self._clone_vfx(v)
-            if orig_mode:
-                span = max(5.0, sum(float(c.get("dur") or 5.0) for c in self.cards) or 15.0) if v["type"] == "image" else max(1.0, round(float(v.get("dur") or 5.0), 2))
+            v_dur = float(v.get("dur") or 5.0)
+            if v["type"] == "image":
+                span = round(max(1.0, target), 2)
                 self.clips.append({"name": f"01_{Path(v['name']).stem[:16]}", "src": v["src"], "t0": 0.0, "t1": span, "dur": span, "zoom": [1.0, 1.03], "censors": [], **vfx})
-            elif mode == "highlights" and v["dur"] > target + 3.0:
-                n_seg = 6
+            elif mode == "highlights" and v_dur > target + 3.0:
+                n_seg = min(12, max(6, int(round(target / 10.0))))
                 seg_dur = round((target + 0.3 * (n_seg - 1)) / n_seg, 2)
-                max_st = max(0.0, v["dur"] - seg_dur)
+                max_st = max(0.0, v_dur - seg_dur)
                 for i in range(n_seg):
                     t0 = round((max_st * i) / max(1, n_seg - 1), 2)
-                    t1 = round(min(v["dur"], t0 + seg_dur), 2)
+                    t1 = round(min(v_dur, t0 + seg_dur), 2)
                     self.clips.append({"name": f"{i+1:02d}_hl_{int(round(t0))}s", "src": v["src"], "t0": t0, "t1": t1, "dur": round(t1 - t0, 2), "zoom": [1.0, 1.03], "censors": [], **vfx})
+            elif v_dur < target - 0.5:
+                _append_looped([v], target)
             else:
-                span = round(min(v["dur"], target), 2)
+                span = round(min(v_dur, target), 2)
                 self.clips.append({"name": f"01_{Path(v['name']).stem[:16]}", "src": v["src"], "t0": 0.0, "t1": span, "dur": span, "zoom": [1.0, 1.03], "censors": [], **vfx})
-        elif orig_mode:
-            for idx, v in enumerate(visuals):
-                span = 5.0 if v["type"] == "image" else max(1.0, round(float(v.get("dur") or 5.0), 2))
-                self.clips.append({"name": f"{idx+1:02d}_{Path(v['name']).stem[:16]}", "src": v["src"], "t0": 0.0, "t1": span, "dur": span, "zoom": [1.0, 1.03], "censors": [], **self._clone_vfx(v)})
         else:
-            tot_avail = sum(v["dur"] for v in visuals)
+            tot_avail = sum((5.0 if v["type"] == "image" else float(v.get("dur") or 5.0)) for v in visuals)
             need_sum = target + 0.3 * max(0, len(visuals) - 1)
-            for idx, v in enumerate(visuals):
-                share = v["dur"] if tot_avail <= need_sum else min(v["dur"], max(2.5, need_sum * (v["dur"] / tot_avail)))
-                span = round(share, 2)
-                self.clips.append({"name": f"{idx+1:02d}_{Path(v['name']).stem[:16]}", "src": v["src"], "t0": 0.0, "t1": span, "dur": span, "zoom": [1.0, 1.03], "censors": [], **self._clone_vfx(v)})
+            if tot_avail < need_sum - 0.5:
+                _append_looped(visuals, target)
+            else:
+                for idx, v in enumerate(visuals):
+                    vd = 5.0 if v["type"] == "image" else float(v.get("dur") or 5.0)
+                    share = min(vd, max(2.0, need_sum * (vd / max(0.5, tot_avail))))
+                    span = round(share, 2)
+                    self.clips.append({"name": f"{idx+1:02d}_{Path(v['name']).stem[:16]}", "src": v["src"], "t0": 0.0, "t1": span, "dur": span, "zoom": [1.0, 1.03], "censors": [], **self._clone_vfx(v)})
         self.refresh_clips_list()
         self._sync_vid_edit_vars()
         self._redraw_canvas(fetch_frame=False)
@@ -1683,9 +1724,16 @@ class RepostiumDesktopApp:
         self.clips_lb.delete(0, "end")
         total = max(0.0, sum(c["dur"] for c in self.clips) - 0.3 * max(0, len(self.clips) - 1))
         orig_mode = self.is_orig_dur_mode()
+        cards_mode = self.is_cards_dur_mode()
+        allow_over = self.allows_over_60()
         target = self.get_target_dur()
-        ok_color = th["RED"] if (not orig_mode and (total > 59.8 or (self.clips and total < target * 0.75))) else th["GREEN"]
-        pill_txt = f"{len(self.clips)} klip • {total:.1f}s (Asli)" if orig_mode else f"{len(self.clips)} klip • {total:.1f}s / {target:.0f}s"
+        ok_color = th["RED"] if (not allow_over and total > 59.8) else th["GREEN"]
+        if orig_mode:
+            pill_txt = f"{len(self.clips)} klip • {total:.1f}s (Asli)"
+        elif cards_mode:
+            pill_txt = f"{len(self.clips)} klip • {total:.1f}s / {target:.0f}s (Teks)"
+        else:
+            pill_txt = f"{len(self.clips)} klip • {total:.1f}s / {target:.0f}s"
         self.clip_pill.configure(text=pill_txt, fg=ok_color, bg=th["PILL_BG"])
         for i, c in enumerate(self.clips, 1):
             nm = Path(c["src"]).name[:20]
@@ -1924,7 +1972,7 @@ class RepostiumDesktopApp:
             "box_x": round(float(self.box_x), 4),
             "box_y": round(float(self.box_y), 6),
             "box_scale": round(float(self.box_scale), 3),
-            "cap_duration": not orig_mode,
+            "cap_duration": not self.allows_over_60(),
             "banner": dict(self.banner_cfg),
             "cards": valid_cards,
             "clips": self.clips,

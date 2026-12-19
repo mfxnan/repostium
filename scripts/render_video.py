@@ -432,27 +432,48 @@ def render_project_video(
     qc_jpg = tmp_dir / "qc_contact_sheet.jpg"
     final_mp4 = hasil_dir / out_name
 
-    # Normalize clip durations (default = natural 1.0x t1 - t0 so original audio stays natural!)
+    # Normalize clip durations and clamp video clips strictly to actual source duration
     plan = []
     for c in clips:
         item = dict(c)
-        t0 = float(item.get("t0", 0.0))
+        src_p = Path(item["src"])
+        if not src_p.is_absolute():
+            src_p = (base_dir / src_p).resolve()
+        is_img = src_p.suffix.lower() in IMAGE_EXTS
+        t0 = max(0.0, float(item.get("t0", 0.0)))
         if "dur" not in item:
             t1 = float(item.get("t1", t0 + 5.0))
-            item["dur"] = max(1.0, round(t1 - t0, 2))
-        if "t1" not in item:
-            item["t1"] = round(t0 + float(item["dur"]), 2)
+            dur = max(0.5, round(t1 - t0, 2))
+        else:
+            dur = max(0.5, float(item["dur"]))
+        t1 = float(item.get("t1", round(t0 + dur, 2)))
+        if not is_img and src_p.exists():
+            try:
+                src_dur_str = subprocess.check_output([
+                    "ffprobe", "-v", "error", "-show_entries", "format=duration",
+                    "-of", "default=noprint_wrappers=1:nokey=1", str(src_p),
+                ], stderr=subprocess.DEVNULL).decode("utf-8").strip()
+                src_dur = float(src_dur_str) if src_dur_str else 0.0
+                if src_dur > 0.35:
+                    t0 = min(t0, max(0.0, src_dur - 0.35))
+                    t1 = min(max(t0 + 0.35, t1), src_dur)
+                    dur = max(0.35, round(t1 - t0, 2))
+            except Exception:
+                pass
+        item["t0"] = round(t0, 2)
+        item["t1"] = round(t0 + dur, 2)
+        item["dur"] = round(dur, 2)
         plan.append(item)
 
-    # Cap total timeline strictly <= 59.8s unless user chose original clip duration ("orig")
+    # Cap total timeline strictly <= 59.8s ONLY when cap_duration is True
     xfade_total = XFADE * max(0, len(plan) - 1)
-    total_dur = sum(float(c["dur"]) for c in plan) - xfade_total
+    total_dur = max(0.5, sum(float(c["dur"]) for c in plan) - xfade_total)
     if cap_duration and total_dur > 59.8:
-        scale = (59.5 + xfade_total) / sum(float(c["dur"]) for c in plan)
+        scale = (59.5 + xfade_total) / max(0.5, sum(float(c["dur"]) for c in plan))
         for c in plan:
-            c["dur"] = max(1.0, round(float(c["dur"]) * scale, 2))
+            c["dur"] = max(0.5, round(float(c["dur"]) * scale, 2))
             c["t1"] = round(float(c["t0"]) + float(c["dur"]), 2)
-        total_dur = sum(float(c["dur"]) for c in plan) - xfade_total
+        total_dur = max(0.5, sum(float(c["dur"]) for c in plan) - xfade_total)
 
     print(f"Building original clip audio track ({total_dur:.2f}s)...", flush=True)
     orig_dur = build_original_audio(plan, base_dir, tmp_dir, audio_orig_m4a)
@@ -529,26 +550,29 @@ def render_project_video(
     TOP_SLICE = slice(120, 210)  # Subtle top censor notice if ever provided via CLI
 
     # Card schedule: keep Card #1 (Judul) locked to its exact first 5 seconds (00-05s)
-    # whenever total_dur > card1_dur + 1.0, and smoothly adapt Cards #2..N across the rest!
+    # whenever total_dur > card1_dur + 1.0, and smoothly adapt Cards #2..N across any total_dur!
     card_schedule = []
     if len(card_pngs) == 1:
         rgb, alpha = _prep_card(Image.open(card_pngs[0][0]))
         card_schedule.append({"start": 0.0, "end": total_dur, "rgb": rgb, "alpha": alpha})
     else:
         c1_png, c1_raw_dur = card_pngs[0]
-        c1_dur = min(float(c1_raw_dur), max(2.0, total_dur * 0.45)) if total_dur <= float(c1_raw_dur) + 1.0 else float(c1_raw_dur)
+        all_raw_sum = max(0.5, sum(max(0.5, float(d)) for _, d in card_pngs))
+        c1_raw_f = max(0.5, float(c1_raw_dur))
+        c1_dur = c1_raw_f if total_dur > c1_raw_f + 1.0 else min(c1_raw_f, max(0.3, total_dur * (c1_raw_f / all_raw_sum)))
+        c1_dur = min(c1_dur, max(0.2, total_dur - 0.2))
         rgb0, alpha0 = _prep_card(Image.open(c1_png))
         card_schedule.append({"start": 0.0, "end": c1_dur, "rgb": rgb0, "alpha": alpha0})
 
         rest = card_pngs[1:]
-        rem_video = max(1.0, total_dur - c1_dur)
+        rem_video = max(0.2, total_dur - c1_dur)
         rest_raw_sum = sum(max(0.5, float(d)) for _, d in rest)
         rest_scale = rem_video / max(1e-6, rest_raw_sum)
         t_cur = c1_dur
         for idx, (png_path, c_dur) in enumerate(rest):
-            seg_d = max(0.5, float(c_dur)) * rest_scale
+            seg_d = max(0.1, max(0.5, float(c_dur)) * rest_scale)
             st = t_cur
-            en = total_dur if idx == len(rest) - 1 else (t_cur + seg_d)
+            en = max(st + 0.1, total_dur) if idx == len(rest) - 1 else (t_cur + seg_d)
             rgb, alpha = _prep_card(Image.open(png_path))
             card_schedule.append({"start": st, "end": en, "rgb": rgb, "alpha": alpha})
             t_cur = en
@@ -667,13 +691,13 @@ def render_project_video(
                 k = i - (n_out - fo)
                 fr = (fr.astype(np.float32) * max(0.0, 1.0 - (k + 1) / fo)).astype(np.uint8)
 
-            if prev_tail is not None and i < xfade_frames:
-                alpha = (i + 1) / (xfade_frames + 1)
+            if prev_tail is not None and i < len(prev_tail):
+                alpha = (i + 1) / (len(prev_tail) + 1)
                 blended = blend_rgb(prev_tail[i], fr, alpha)
                 blended = stamp_overlays(blended, frame_idx)
                 proc.stdin.write(blended.tobytes())
                 frame_idx += 1
-            elif not is_last and i >= n_out - xfade_frames:
+            elif not is_last and i >= max(0, n_out - xfade_frames):
                 next_tail.append(fr)
             else:
                 fr = stamp_overlays(fr, frame_idx)

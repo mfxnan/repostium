@@ -228,10 +228,6 @@ HTML_UI = r"""<!DOCTYPE html>
 
   /* 3-Pane NLE Shell */
   .nle-shell{display:grid;grid-template-columns:360px minmax(300px,1fr) 350px;gap:12px;padding:12px;max-width:1680px;margin:0 auto;align-items:start}
-  @media(max-width:1120px){
-    .nle-shell{grid-template-columns:1fr;padding:10px}
-    .nle-center{order:-1}
-  }
   .pane-card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
   .pane-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:6px;background:var(--bg);border-bottom:1px solid var(--line)}
   .pane-tabs.two{grid-template-columns:repeat(2,1fr)}
@@ -239,18 +235,22 @@ HTML_UI = r"""<!DOCTYPE html>
   .pane-tab:hover{color:var(--text)}
   .pane-tab.active{background:var(--surface2);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.22)}
   .pane-body{padding:14px;max-height:calc(100vh - 122px);overflow:auto}
-  @media(max-width:1120px){.pane-body{max-height:none}}
   .nle-panel{display:none}
   .nle-panel.active{display:block}
 
-  /* Center Studio Monitor & Timeline */
-  .nle-center{background:var(--monitor-bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;align-items:center;gap:10px}
+  /* Center Studio Monitor & Timeline (Pinned on Desktop & Mobile!) */
+  .nle-center{position:sticky;top:64px;background:var(--monitor-bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;align-items:center;gap:10px;z-index:20}
   .stage-toolbar{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
   .snap-group{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:2px;gap:2px}
   .snap-group button{border:0;background:transparent;color:var(--muted);padding:5px 10px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer}
   .snap-group button.active{background:var(--surface2);color:var(--text)}
   .stage-viewport{position:relative;width:258px;height:458.67px;background:var(--stage-bg);border:1px solid var(--line-strong);border-radius:12px;overflow:hidden;touch-action:none;user-select:none;box-shadow:0 18px 42px rgba(0,0,0,.48)}
-  @media(max-width:640px){.stage-viewport{width:210px;height:373.33px}}
+  @media(max-width:1120px){
+    .nle-shell{grid-template-columns:1fr;padding:8px;gap:8px}
+    .nle-center{order:-1;position:sticky;top:52px;z-index:35;padding:8px 10px;gap:6px;border-radius:12px;box-shadow:0 10px 26px rgba(0,0,0,.45)}
+    .stage-viewport{height:clamp(185px,33dvh,270px);aspect-ratio:9/16;width:auto}
+    .pane-body{max-height:none}
+  }
   .nle-timeline{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:5px}
   .tl-row{display:flex;align-items:center;gap:8px;height:22px}
   .tl-lbl{width:24px;font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.04em;flex-shrink:0;text-align:center}
@@ -361,8 +361,8 @@ HTML_UI = r"""<!DOCTYPE html>
             <option value="59.5" selected>~1 Menit (59.5s — Standar Repostium)</option>
             <option value="45">45 Detik</option>
             <option value="30">30 Detik</option>
-            <option value="cards">Ikuti Total Detik Kartu Teks</option>
-            <option value="orig">Ikuti durasi klip video aslinya</option>
+            <option value="cards">Ikuti Durasi Teks Naskah (Bebas &gt;1 Menit)</option>
+            <option value="orig">Ikuti Durasi Klip Video Asli</option>
           </select>
           <div class="row" style="margin-bottom:8px">
             <button class="btn btn-yellow btn-sm" style="flex:1" type="button" onclick="autoFillClips('highlights')">Sorotan ~60s</button>
@@ -1632,15 +1632,25 @@ function onPosSlider() {
 
 function isOriginalDurationMode() {
   const sel = document.getElementById('targetDurIn');
-  return !!sel && sel.value === 'orig';
+  return sel && sel.value === 'orig';
+}
+
+function isCardsDurationMode() {
+  const sel = document.getElementById('targetDurIn');
+  return sel && sel.value === 'cards';
+}
+
+function allowsOver60() {
+  return isOriginalDurationMode() || isCardsDurationMode();
 }
 
 function onTargetDurChange() {
+  const hasVisual = bahan.some(b => b.type !== 'audio');
   if (isOriginalDurationMode()) {
-    if (bahan.some(b => b.type !== 'audio')) autoFillClips('continuous');
+    if (hasVisual) autoFillClips('continuous');
     else renderClipsList();
   } else {
-    if (clipsAuto) autoFillClips(lastAutoMode);
+    if ((clipsAuto || isCardsDurationMode()) && hasVisual) autoFillClips(lastAutoMode);
     else renderClipsList();
   }
   saveDraft();
@@ -1655,10 +1665,10 @@ function getTargetVideoDur() {
     return visuals.reduce((s, v) => s + (v.type === 'image' ? 5 : (parseFloat(v.dur) || 5)), 0);
   }
   if (mode === 'cards') {
-    const sum = cards.reduce((s, c) => s + (parseFloat(c.dur) || 5), 0);
-    return Math.min(59.5, Math.max(10.0, sum || 59.5));
+    const sum = cards.reduce((s, c) => s + Math.max(0.5, parseFloat(c.dur) || 5), 0);
+    return Math.max(3.0, sum || 15.0);
   }
-  return Math.min(59.5, Math.max(10.0, parseFloat(mode) || 59.5));
+  return Math.min(59.5, Math.max(5.0, parseFloat(mode) || 59.5));
 }
 
 function autoFillClips(mode = 'highlights') {
@@ -1670,39 +1680,75 @@ function autoFillClips(mode = 'highlights') {
   lastAutoMode = origMode ? 'continuous' : mode;
   clips = [];
   selectedClipIdx = -1;
-  if (visuals.length === 1) {
+
+  function appendLooped(items, targetSec) {
+    if (items.every(v => v.type === 'image')) {
+      const each = +Math.max(1.0, (targetSec + 0.3 * Math.max(0, items.length - 1)) / items.length).toFixed(2);
+      for (let i = 0; i < items.length; i++) {
+        const v = items[i];
+        clips.push(Object.assign({ name: `${String(i+1).padStart(2,'0')}_${v.name.slice(0,16)}`, src: v.src, t0: 0, t1: each, dur: each, zoom: [1.0, 1.03], censors: [] }, cloneVfx(v)));
+      }
+      return;
+    }
+    let rem = targetSec;
+    let segI = 0;
+    while (rem > 0.35 && segI < 24) {
+      for (const v of items) {
+        if (rem <= 0.35 || segI >= 24) break;
+        const baseD = v.type === 'image' ? 5.0 : Math.max(0.5, Number(v.dur || 5) - 0.05);
+        const need = rem + (segI > 0 ? 0.3 : 0);
+        const span = +Math.min(baseD, Math.max(0.5, need)).toFixed(2);
+        if (span < 0.45) break;
+        segI += 1;
+        clips.push(Object.assign({ name: `${String(segI).padStart(2,'0')}_${v.name.slice(0,16)}`, src: v.src, t0: 0, t1: span, dur: span, zoom: [1.0, 1.03], censors: [] }, cloneVfx(v)));
+        rem -= (span - (segI > 1 ? 0.3 : 0));
+      }
+    }
+  }
+
+  if (origMode) {
+    for (let i = 0; i < visuals.length; i++) {
+      const v = visuals[i];
+      const span = (visuals.length === 1 && v.type === 'image')
+        ? Math.max(5.0, cards.reduce((s, c) => s + (parseFloat(c.dur) || 5), 0) || 15.0)
+        : (v.type === 'image' ? 5.0 : Math.max(0.5, +Number(v.dur || 5).toFixed(2)));
+      clips.push(Object.assign({ name: `${String(i+1).padStart(2,'0')}_${v.name.slice(0,16)}`, src: v.src, t0: 0, t1: span, dur: span, zoom: [1.0, 1.03], censors: [] }, cloneVfx(v)));
+    }
+  } else if (visuals.length === 1) {
     const v = visuals[0];
     const vfx = cloneVfx(v);
-    if (origMode) {
-      const span = v.type === 'image' ? Math.max(5.0, cards.reduce((s, c) => s + (parseFloat(c.dur) || 5), 0) || 15.0) : Math.max(1.0, +Number(v.dur || 5).toFixed(2));
+    const vDur = Number(v.dur || 5);
+    if (v.type === 'image') {
+      const span = +Math.max(1.0, target).toFixed(2);
       clips.push(Object.assign({ name: `01_${v.name.slice(0,16)}`, src: v.src, t0: 0, t1: span, dur: span, zoom: [1.0, 1.03], censors: [] }, vfx));
-    } else if (mode === 'highlights' && v.dur > target + 3.0) {
-      const nSeg = 6;
+    } else if (mode === 'highlights' && vDur > target + 3.0) {
+      const nSeg = Math.min(12, Math.max(6, Math.round(target / 10)));
       const segDur = +((target + 0.3 * (nSeg - 1)) / nSeg).toFixed(2);
-      const maxStart = Math.max(0, v.dur - segDur);
+      const maxStart = Math.max(0, vDur - segDur);
       for (let i = 0; i < nSeg; i++) {
         const t0 = +((maxStart * i) / Math.max(1, nSeg - 1)).toFixed(2);
-        const t1 = +Math.min(v.dur, t0 + segDur).toFixed(2);
+        const t1 = +Math.min(vDur, t0 + segDur).toFixed(2);
         clips.push(Object.assign({ name: `${String(i+1).padStart(2,'0')}_hl_${Math.round(t0)}s`, src: v.src, t0, t1, dur: +(t1 - t0).toFixed(2), zoom: [1.0, 1.03], censors: [] }, vfx));
       }
+    } else if (vDur < target - 0.5) {
+      appendLooped([v], target);
     } else {
-      const span = +Math.min(v.dur, target).toFixed(2);
+      const span = +Math.min(vDur, target).toFixed(2);
       clips.push(Object.assign({ name: `01_${v.name.slice(0,16)}`, src: v.src, t0: 0, t1: span, dur: span, zoom: [1.0, 1.03], censors: [] }, vfx));
     }
-  } else if (origMode) {
-    for (let i = 0; i < visuals.length; i++) {
-      const v = visuals[i];
-      const span = v.type === 'image' ? 5.0 : Math.max(1.0, +Number(v.dur || 5).toFixed(2));
-      clips.push(Object.assign({ name: `${String(i+1).padStart(2,'0')}_${v.name.slice(0,16)}`, src: v.src, t0: 0, t1: span, dur: span, zoom: [1.0, 1.03], censors: [] }, cloneVfx(v)));
-    }
   } else {
-    const totalAvail = visuals.reduce((s, v) => s + v.dur, 0);
+    const totalAvail = visuals.reduce((s, v) => s + (v.type === 'image' ? 5 : Number(v.dur || 5)), 0);
     const needSum = target + 0.3 * Math.max(0, visuals.length - 1);
-    for (let i = 0; i < visuals.length; i++) {
-      const v = visuals[i];
-      const share = totalAvail <= needSum ? v.dur : Math.min(v.dur, Math.max(2.5, needSum * (v.dur / totalAvail)));
-      const span = +share.toFixed(2);
-      clips.push(Object.assign({ name: `${String(i+1).padStart(2,'0')}_${v.name.slice(0,16)}`, src: v.src, t0: 0, t1: span, dur: span, zoom: [1.0, 1.03], censors: [] }, cloneVfx(v)));
+    if (totalAvail < needSum - 0.5) {
+      appendLooped(visuals, target);
+    } else {
+      for (let i = 0; i < visuals.length; i++) {
+        const v = visuals[i];
+        const vd = v.type === 'image' ? 5 : Number(v.dur || 5);
+        const share = Math.min(vd, Math.max(2.0, needSum * (vd / Math.max(0.5, totalAvail))));
+        const span = +share.toFixed(2);
+        clips.push(Object.assign({ name: `${String(i+1).padStart(2,'0')}_${v.name.slice(0,16)}`, src: v.src, t0: 0, t1: span, dur: span, zoom: [1.0, 1.03], censors: [] }, cloneVfx(v)));
+      }
     }
   }
   renderClipsList();
@@ -1764,10 +1810,16 @@ function renderClipsList() {
   const el = document.getElementById('clipsList');
   const total = Math.max(0, clips.reduce((s, c) => s + c.dur, 0) - 0.3 * Math.max(0, clips.length - 1));
   const origMode = isOriginalDurationMode();
+  const cardsMode = isCardsDurationMode();
+  const allowOver = allowsOver60();
   const target = getTargetVideoDur();
   const pill = document.getElementById('totalClipDur');
-  pill.textContent = origMode ? `${clips.length} klip • ${total.toFixed(1)}s (Asli)` : `${clips.length} klip • ${total.toFixed(1)}s / ${target.toFixed(0)}s`;
-  pill.style.color = (!origMode && (total > 59.8 || (clips.length && total < target * 0.75))) ? 'var(--red)' : 'var(--green)';
+  pill.textContent = origMode
+    ? `${clips.length} klip • ${total.toFixed(1)}s (Asli)`
+    : cardsMode
+      ? `${clips.length} klip • ${total.toFixed(1)}s / ${target.toFixed(0)}s (Teks)`
+      : `${clips.length} klip • ${total.toFixed(1)}s / ${target.toFixed(0)}s`;
+  pill.style.color = (!allowOver && total > 59.8) ? 'var(--red)' : 'var(--green)';
   renderNleTimeline();
   if (!clips.length) {
     el.innerHTML = origMode
@@ -1775,7 +1827,7 @@ function renderClipsList() {
       : `<div class="pill">Belum ada klip. Klik <b>Sorotan ~60s</b> (target saat ini: ${target.toFixed(1)}s).</div>`;
     return;
   }
-  const warn = (!origMode && total < target * 0.75) ? `<div class="meta-box meta-warn" style="margin-bottom:8px">Total klip (${total.toFixed(1)}s) lebih pendek dari target (${target.toFixed(0)}s). Klik <b>Sorotan ~60s</b> atau tambah klip lagi agar penuh ~1 menit.</div>` : '';
+  const warn = (!allowOver && total < target * 0.75) ? `<div class="meta-box meta-warn" style="margin-bottom:8px">Total klip (${total.toFixed(1)}s) lebih pendek dari target (${target.toFixed(0)}s). Klik <b>Sorotan ~60s</b> untuk auto-loop atau tambah klip.</div>` : '';
   el.innerHTML = warn + clips.map((c, i) => {
     const modeTag = ((c.fit_mode || c.fitMode) === 'fit') ? 'Fit+Blur' : 'Fill';
     const zoomTag = Math.round((c.video_zoom || 1) * 100) + '%';
@@ -1915,7 +1967,7 @@ async function startRender(autoCleanup) {
     box_x: +boxX.toFixed(4),
     box_y: +boxY.toFixed(6),
     box_scale: +boxScale.toFixed(3),
-    cap_duration: !origMode,
+    cap_duration: !allowsOver60(),
     banner: {
       mode: bannerCfg.mode || 'official',
       shape: bannerCfg.shape || 'classic',
