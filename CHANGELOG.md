@@ -2,6 +2,21 @@
 
 Semua catatan perubahan resmi untuk rilis **Repostium Studio** (Android GPU APK, iOS Metal GPU IPA, Web/Termux, Desktop, dan CLI).
 
+## [v2.0.0] - 2026-12-19
+### Perombakan Besar UI — Premium Minimalist Modern & Timeline Lega (Setara CapCut)
+- **Area Timeline 3,5× Lebih Lega (`~329px` di layar HP, bukan lagi `~95px`):**
+  - Mengubah struktur layar menjadi persis seperti **CapCut Mobile**: Topbar minimalis + **Preview `9:16` full-bleed `44dvh`** di latar hitam pekat `#000000` + **Transport Strip minimalis** + **Area Timeline Lega penuh** di separuh bawah layar!
+  - Track **`V1` (`54px`)** kini lega dengan filmstrip thumbnail & tombol putih **`+`** di ujung klip untuk tambah media instan, plus tombol **`Bisukan`** di sisi kiri (mute/unmute semua klip dalam 1 ketukan).
+  - Track **`T1` (`32px`)** tampil dengan bar oranye hangat bergaya CapCut yang menampilkan cuplikan naskah langsung, lengkap dengan handle kanan untuk ubah durasi teks.
+  - Track **`A1` (`32px`)** menampilkan pill **`+ Tambahkan audio / backsound`** atau bar waveform emerald saat BGM aktif.
+  - **Jarum Playhead Putih Penuh (`2px solid #FFFFFF`)** memanjang dari penggaris waktu (`00:00 · 00:02 · 00:04`) hingga dasar timeline, ditambah kontrol zoom mengambang (`− Fit +`) bergaya *glassmorphism*.
+- **CapCut Slide-Up Bottom Sheet Drawer:**
+  - Semua menu (`Media`, `Frame`, `Teks`, `Banner`, `Audio`, `Ekspor`) kini muncul sebagai **panel geser (*bottom sheet*)** yang naik mulus menutupi area timeline — **preview video `9:16` di atas tetap terkunci 100% terlihat**, lalu ketuk **`✓ Selesai`** (atau ketuk tab lagi) untuk kembali ke timeline lega.
+- **Contextual Edit Bottom Dock (Ikon SVG Monokrom Tajam — Bebas Emoji):**
+  - Saat klip `V1` atau teks `T1` diketuk, dock bawah otomatis berubah menjadi toolbar edit kontekstual bergaya CapCut (`<` Kembali | `Bagi`, `In -/+0.5s`, `Out -/+0.5s`, `Bisukan`, `Kiri/Kanan`, `Duplikat`, `Hapus`) tanpa menambah baris ekstra yang menyempitkan layar.
+  - Seluruh ikon transport (`Play/Pause`, `Snap`, `Marker`, `Undo`, `Redo`, `Bisukan`) & dock kini menggunakan **ikon garis SVG monokrom tajam**, lengkap dengan pill **`1080p`** dan tombol **`Ekspor`** emas langsung di pojok kanan atas.
+- **Sinkron di Semua Platform:** Tersedia serentak di **Android GPU (`RepostiumStudio-GPU-v2.0.0.apk`)**, **iOS Metal GPU (`RepostiumStudio-iOS-v2.0.0.ipa`)**, dan **Web / Termux (`studio_web.py`)**.
+
 ## [v1.5.0] - 2026-12-19
 ### Fitur Baru (Upgrade Timeline Pro bergaya CapCut & OpenCut)
 - **Kanvas Timeline Skala Piksel & Time Ruler Interaktif (`00:00`, `00:05`, `00:10`...):**

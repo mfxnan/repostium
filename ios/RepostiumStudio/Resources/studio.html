@@ -6,54 +6,56 @@
 <title>Repostium Studio</title>
 <style>
   :root {
-    --bg: #090a0d;
-    --surface: #111319;
-    --surface-2: #181b23;
-    --surface-3: #212531;
-    --topbar-bg: rgba(9, 10, 13, 0.92);
-    --monitor-bg: #060709;
-    --stage-bg: #0a0b0f;
-    --dock-bg: rgba(12, 14, 19, 0.96);
-    --log-bg: #07080c;
-    --log-text: #9ba6bc;
-    --border: rgba(255, 255, 255, 0.075);
-    --border-strong: rgba(255, 255, 255, 0.14);
-    --text: #f1f3f7;
-    --muted: #8791a4;
-    --accent: #f5c518;
+    --bg: #0b0b0d;
+    --surface: #141417;
+    --surface-2: #1d1d21;
+    --surface-3: #27272c;
+    --topbar-bg: #0b0b0d;
+    --monitor-bg: #000000;
+    --stage-bg: #000000;
+    --tl-bg: #111114;
+    --dock-bg: #0b0b0d;
+    --log-bg: #09090b;
+    --log-text: #a1a1aa;
+    --border: rgba(255, 255, 255, 0.065);
+    --border-strong: rgba(255, 255, 255, 0.13);
+    --text: #f4f4f5;
+    --muted: #8e8e98;
+    --accent: #ffcc00;
     --accent-ink: #090a0d;
     --cyan: #38bdf8;
     --green: #22c55e;
-    --red: #ef4444;
-    --vtrack: #334155;
-    --vtrack-act: #38bdf8;
-    --ttrack: #785a14;
-    --ttrack-act: #f5c518;
+    --red: #f43f5e;
+    --vtrack: #27272e;
+    --vtrack-act: #ffffff;
+    --ttrack: #d97706;
+    --ttrack-act: #f59e0b;
   }
   [data-theme="light"] {
-    --bg: #f2f4f8;
+    --bg: #f5f6f8;
     --surface: #ffffff;
-    --surface-2: #eef1f6;
-    --surface-3: #e2e7f0;
-    --topbar-bg: rgba(255, 255, 255, 0.94);
-    --monitor-bg: #e5e9f0;
-    --stage-bg: #0c0e13;
-    --dock-bg: rgba(255, 255, 255, 0.96);
+    --surface-2: #eceef2;
+    --surface-3: #e2e5ec;
+    --topbar-bg: #ffffff;
+    --monitor-bg: #e9ecf1;
+    --stage-bg: #090a0d;
+    --tl-bg: #f0f2f5;
+    --dock-bg: #ffffff;
     --log-bg: #f4f6fa;
     --log-text: #334155;
-    --border: rgba(15, 23, 42, 0.09);
-    --border-strong: rgba(15, 23, 42, 0.16);
-    --text: #0f172a;
-    --muted: #5b6577;
+    --border: rgba(15, 23, 42, 0.08);
+    --border-strong: rgba(15, 23, 42, 0.15);
+    --text: #09090b;
+    --muted: #64748b;
     --accent: #eab308;
     --accent-ink: #090a0d;
     --cyan: #0284c7;
     --green: #16a34a;
     --red: #dc2626;
     --vtrack: #cbd5e1;
-    --vtrack-act: #0284c7;
-    --ttrack: #fde68a;
-    --ttrack-act: #d97706;
+    --vtrack-act: #09090b;
+    --ttrack: #ea580c;
+    --ttrack-act: #f59e0b;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -74,18 +76,15 @@
     flex-direction: column;
     padding-bottom: 0;
   }
-  svg.ico { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+  svg.ico { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 
-  /* Top Bar (Fixed) */
+  /* CapCut-Style Minimalist Top Bar (iOS Safe-Area Aware) */
   .top-bar {
     flex-shrink: 0;
     z-index: 40;
-    height: calc(44px + env(safe-area-inset-top, 0px));
+    height: calc(46px + env(safe-area-inset-top, 0px));
     padding: env(safe-area-inset-top, 0px) 12px 0;
     background: var(--topbar-bg);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border-bottom: 1px solid var(--border);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -101,82 +100,78 @@
     width: 24px;
     height: 24px;
     border-radius: 7px;
-    border: 1px solid var(--border-strong);
     object-fit: cover;
     display: block;
     flex-shrink: 0;
   }
   .brand-title {
-    font-size: 14px;
+    font-size: 14.5px;
     font-weight: 700;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.02em;
     color: var(--text);
     white-space: nowrap;
-  }
-  .tag-badge {
-    font-size: 10px;
-    font-weight: 600;
-    color: var(--muted);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 2px 7px;
-    white-space: nowrap;
-    letter-spacing: 0.02em;
   }
   .top-actions {
     display: flex;
     align-items: center;
     gap: 6px;
   }
-  .pos-chip {
+  .res-pill {
     font-size: 11px;
-    color: var(--muted);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 3px 8px;
-    max-width: 116px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-weight: 700;
+    color: var(--text);
+    background: var(--surface-2);
+    padding: 5px 9px;
+    border-radius: 7px;
   }
   .theme-btn {
-    border: 1px solid var(--border);
+    border: 0;
     background: var(--surface-2);
     color: var(--text);
-    font-size: 11.5px;
-    font-weight: 600;
-    padding: 5px 10px;
+    width: 30px;
+    height: 30px;
     border-radius: 8px;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    justify-content: center;
+    padding: 0;
+  }
+  .top-export-btn {
+    border: 0;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 800;
+    font-size: 12px;
+    padding: 6px 13px;
+    border-radius: 8px;
+    cursor: pointer;
+    letter-spacing: -0.01em;
   }
 
-  /* Monitor Stage (CapCut Pinned Top Preview — NEVER scrolls away!) */
+  /* Full-Bleed 9:16 Monitor Stage (CapCut 44dvh Top Stage) */
   .monitor-section {
-    flex-shrink: 0;
-    padding: 8px 12px 7px;
+    flex: 0 0 44dvh;
+    min-height: 210px;
+    max-height: 420px;
+    padding: 6px 12px;
     display: flex;
-    flex-direction: column;
     align-items: center;
-    border-bottom: 1px solid var(--border);
+    justify-content: center;
     background: var(--monitor-bg);
+    position: relative;
+    overflow: hidden;
   }
   .stage-wrap {
     position: relative;
-    height: clamp(170px, 30dvh, 272px);
+    height: 100%;
     aspect-ratio: 9 / 16;
     width: auto;
     background: var(--stage-bg);
-    border: 1px solid var(--border);
-    border-radius: 11px;
+    border-radius: 6px;
     overflow: hidden;
     touch-action: none;
     user-select: none;
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.52);
   }
   .stage-bg {
     position: absolute;
@@ -686,114 +681,106 @@
     word-break: break-word;
   }
 
-  /* Bottom Tab Dock (CapCut 6-Tab Bar) */
-  .bottom-dock {
-    position: relative;
-    flex-shrink: 0;
-    z-index: 45;
-    background: var(--dock-bg);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border-top: 1px solid var(--border);
-    display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    padding: 5px 2px calc(6px + env(safe-area-inset-bottom, 0px));
-  }
-  .dock-btn {
-    border: none;
-    background: transparent;
-    color: var(--muted);
-    font-family: inherit;
-    font-size: 9.5px;
-    font-weight: 600;
-    padding: 3px 2px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    cursor: pointer;
-    position: relative;
-  }
-  .dock-btn svg {
-    width: 18px;
-    height: 18px;
-    stroke: currentColor;
-    fill: none;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .dock-btn.active { color: var(--accent); }
-  .dock-btn.active::after { content: ""; position: absolute; top: 0; width: 20px; height: 2.5px; border-radius: 99px; background: var(--accent); }
-  .play-btn { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); width: 26px; height: 22px; border-radius: 6px; font-size: 10px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; flex-shrink: 0; }
-  .play-btn.playing { background: var(--accent); color: #090a0d; border-color: transparent; }
-  .timecode { font-size: 10.5px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .transport-bar { width: 100%; max-width: 520px; margin-top: 5px; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10px; color: var(--muted); }
-  .tl-tools { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }
-  .tl-ico { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); height: 22px; min-width: 22px; padding: 0 5px; border-radius: 6px; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; line-height: 1; }
-  .tl-ico.on { background: rgba(255,204,0,0.18); border-color: var(--accent); color: var(--accent); }
-  [data-theme="light"] .tl-ico.on { background: rgba(217,119,6,0.14); color: #b45309; border-color: #d97706; }
-  .tl-ico:disabled { opacity: 0.35; pointer-events: none; }
+  /* Bottom Tab Dock + Contextual Edit Bar (iOS Safe-Area Aware) */
+  .dock-wrap { flex-shrink: 0; z-index: 45; height: calc(60px + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--dock-bg); border-top: 1px solid var(--border); position: relative; }
+  .bottom-dock { height: 60px; display: grid; grid-template-columns: repeat(6, 1fr); align-items: center; }
+  .dock-btn { border: none; background: transparent; color: var(--muted); font-family: inherit; font-size: 10px; font-weight: 600; padding: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; position: relative; }
+  .dock-btn svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .dock-btn.active { color: var(--text); }
+  .dock-btn.active svg { color: var(--accent); }
+  .dock-context { position: absolute; left: 0; right: 0; top: 0; height: 60px; background: var(--dock-bg); display: none; align-items: center; padding: 0 6px; gap: 2px; }
+  .dock-context.show { display: flex; }
+  .dock-back { width: 38px; height: 44px; flex-shrink: 0; border: 0; border-right: 1px solid var(--border); background: transparent; color: var(--text); display: flex; align-items: center; justify-content: center; cursor: pointer; margin-right: 4px; }
+  .dock-ctx-scroll { flex: 1; display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; height: 100%; }
+  .dock-ctx-scroll::-webkit-scrollbar { display: none; }
+  .ctx-btn { flex-shrink: 0; min-width: 52px; height: 48px; border: 0; background: transparent; color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 10px; font-weight: 600; cursor: pointer; border-radius: 8px; padding: 0 8px; }
+  .ctx-btn:active { background: var(--surface-2); }
+  .ctx-btn.accent { color: var(--accent); }
+  .ctx-btn.danger { color: var(--red); }
+  .ctx-btn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-  .nle-timeline { position: relative; width: 100%; max-width: 520px; margin-top: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 3px 4px; display: flex; align-items: stretch; gap: 3px; user-select: none; -webkit-user-select: none; }
-  .tl-rail { width: 24px; flex-shrink: 0; display: flex; flex-direction: column; gap: 3px; padding-top: 1px; }
-  .tl-lbl { width: 24px; font-size: 8.5px; font-weight: 800; color: var(--muted); letter-spacing: 0.03em; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: rgba(255,255,255,0.03); }
-  [data-theme="light"] .tl-lbl { background: rgba(15,23,42,0.04); }
-  .tl-lbl.h-ruler { height: 16px; background: transparent; }
-  .tl-lbl.h-v1 { height: 28px; color: #38bdf8; }
-  .tl-lbl.h-t1 { height: 20px; color: #f59e0b; }
-  .tl-lbl.h-a1 { height: 17px; color: #22c55e; cursor: pointer; }
+  /* Minimalist CapCut Transport Strip */
+  .transport-bar { flex-shrink: 0; height: 38px; padding: 0 12px; background: var(--bg); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; border-top: 1px solid var(--border); }
+  .tr-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .tr-center { display: flex; align-items: center; justify-content: center; }
+  .tr-right { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+  .play-btn { border: 0; background: transparent; color: var(--text); width: 34px; height: 32px; border-radius: 99px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+  .play-btn.playing { color: var(--accent); }
+  .timecode { font-size: 11px; font-weight: 700; color: var(--text); white-space: nowrap; }
+  .timecode .tc-tot { color: var(--muted); font-weight: 500; }
+  .tl-ico { border: 0; background: transparent; color: var(--muted); width: 28px; height: 28px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+  .tl-ico.on { color: var(--accent); }
+  .tl-ico:disabled { opacity: 0.28; pointer-events: none; }
+  .scrub-wrap { display: none !important; }
 
-  .tl-viewport { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; position: relative; scrollbar-width: thin; touch-action: pan-x; -webkit-overflow-scrolling: touch; }
-  .tl-viewport::-webkit-scrollbar { height: 3px; }
-  .tl-viewport::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.35); border-radius: 3px; }
-  .tl-canvas { position: relative; min-width: 100%; display: flex; flex-direction: column; gap: 3px; padding-bottom: 1px; }
+  /* SPACIOUS CAPCUT MULTI-TRACK TIMELINE WORKSPACE */
+  .timeline-stage { flex: 1; min-height: 0; background: var(--tl-bg); display: flex; flex-direction: column; position: relative; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  .nle-timeline { flex: 1; min-height: 0; display: flex; align-items: stretch; position: relative; overflow: hidden; }
+  .tl-rail { width: 46px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; padding: 0 4px; background: var(--tl-bg); z-index: 14; border-right: 1px solid var(--border); }
+  .tl-lbl { width: 100%; font-size: 9px; font-weight: 600; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; background: transparent; padding: 0; cursor: pointer; }
+  .tl-lbl.h-ruler { height: 24px; cursor: default; }
+  .tl-lbl.h-v1 { height: 54px; color: var(--text); border-radius: 8px; }
+  .tl-lbl.h-v1.all-muted { color: var(--red); }
+  .tl-lbl.h-t1 { height: 32px; color: #f59e0b; }
+  .tl-lbl.h-a1 { height: 32px; color: #22c55e; }
 
-  .tl-ruler-bar { position: relative; height: 16px; background: var(--bg); border-radius: 4px; border: 1px solid var(--border); cursor: ew-resize; touch-action: none; overflow: hidden; }
-  .tl-tick { position: absolute; bottom: 0; width: 1px; background: rgba(148,163,184,0.32); pointer-events: none; }
-  .tl-tick.major { height: 9px; background: rgba(148,163,184,0.65); }
-  .tl-tick.minor { height: 4px; }
-  .tl-tick-lbl { position: absolute; top: 1px; font-size: 7.5px; font-weight: 700; color: var(--muted); transform: translateX(2px); pointer-events: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .tl-marker { position: absolute; top: 0; width: 9px; height: 15px; transform: translateX(-4px); cursor: pointer; z-index: 6; display: flex; align-items: flex-start; justify-content: center; }
-  .tl-marker::after { content: ''; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 7px solid #facc15; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.6)); }
+  .tl-viewport { flex: 1; min-width: 0; overflow-x: auto; overflow-y: auto; position: relative; scrollbar-width: none; touch-action: pan-x; -webkit-overflow-scrolling: touch; }
+  .tl-viewport::-webkit-scrollbar { display: none; }
+  .tl-canvas { position: relative; min-width: 100%; min-height: 100%; display: flex; flex-direction: column; gap: 8px; padding-bottom: 24px; }
 
-  .tl-playhead { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; background: #f43f5e; pointer-events: none; z-index: 12; box-shadow: 0 0 6px rgba(244,63,94,0.75); }
-  .tl-playhead::before { content: ''; position: absolute; top: -1px; left: -5px; width: 12px; height: 8px; background: #f43f5e; clip-path: polygon(0 0,100% 0,100% 55%,50% 100%,0 55%); }
-  .tl-snap-line { position: absolute; top: 0; bottom: 0; left: 0; width: 1px; border-left: 1.5px dashed #38bdf8; pointer-events: none; z-index: 11; display: none; box-shadow: 0 0 6px rgba(56,189,248,0.7); }
-  .tl-drag-tip { position: absolute; top: 2px; left: 4px; z-index: 20; background: rgba(10,12,16,0.92); color: #ffdd33; border: 1px solid rgba(255,204,0,0.45); border-radius: 5px; padding: 1px 6px; font-size: 9px; font-weight: 800; pointer-events: none; display: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .tl-ruler-bar { position: relative; height: 24px; background: transparent; cursor: ew-resize; touch-action: none; overflow: hidden; flex-shrink: 0; }
+  .tl-tick { position: absolute; bottom: 6px; width: 2px; height: 2px; border-radius: 99px; background: rgba(161,161,170,0.45); pointer-events: none; }
+  .tl-tick.major { width: 1px; height: 6px; bottom: 0; background: rgba(161,161,170,0.5); border-radius: 0; }
+  .tl-tick-lbl { position: absolute; top: 5px; font-size: 9px; font-weight: 600; color: var(--muted); transform: translateX(3px); pointer-events: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tl-marker { position: absolute; top: 2px; width: 10px; height: 18px; transform: translateX(-5px); cursor: pointer; z-index: 6; display: flex; align-items: flex-start; justify-content: center; }
+  .tl-marker::after { content: ''; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 7px solid var(--accent); }
 
-  .tl-lane { position: relative; width: 100%; background: var(--bg); border-radius: 4px; border: 1px solid var(--border); overflow: hidden; }
-  .tl-lane.v1 { height: 28px; }
-  .tl-lane.t1 { height: 20px; }
-  .tl-lane.a1 { height: 17px; cursor: pointer; }
+  .tl-playhead { position: absolute; top: 20px; bottom: 0; left: 0; width: 2px; background: #ffffff; pointer-events: none; z-index: 15; box-shadow: 0 0 8px rgba(0,0,0,0.75); }
+  [data-theme="light"] .tl-playhead { background: #09090b; }
+  .tl-playhead::before { content: ''; position: absolute; top: -4px; left: -4px; width: 10px; height: 6px; border-radius: 2px; background: #ffffff; }
+  [data-theme="light"] .tl-playhead::before { background: #09090b; }
+  .tl-snap-line { position: absolute; top: 20px; bottom: 0; left: 0; width: 1px; border-left: 1.5px dashed var(--accent); pointer-events: none; z-index: 13; display: none; }
+  .tl-drag-tip { position: absolute; top: 26px; left: 8px; z-index: 20; background: rgba(9,9,11,0.92); color: var(--accent); border: 1px solid rgba(255,204,0,0.4); border-radius: 6px; padding: 2px 8px; font-size: 10px; font-weight: 700; pointer-events: none; display: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-  .tl-seg { position: absolute; top: 1px; bottom: 1px; border-radius: 4px; background-color: var(--vtrack); background-size: auto 100%; background-repeat: repeat-x; background-position: left center; color: #f8fafc; font-size: 8.5px; font-weight: 800; display: flex; align-items: center; justify-content: flex-start; padding: 0 5px; white-space: nowrap; overflow: hidden; cursor: pointer; box-sizing: border-box; border: 1px solid rgba(255,255,255,0.16); }
-  .tl-seg::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg,rgba(8,12,20,0.68),rgba(8,12,20,0.22) 60%,rgba(8,12,20,0.55)); pointer-events: none; }
-  .tl-seg > span { position: relative; z-index: 1; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px rgba(0,0,0,0.85); }
-  .tl-seg.active { border: 2px solid #ffffff; box-shadow: 0 0 0 1px rgba(255,204,0,0.75); z-index: 5; padding: 0 14px; }
-  .tl-seg.muted { opacity: 0.52; }
+  .tl-lane { position: relative; width: 100%; flex-shrink: 0; overflow: visible; }
+  .tl-lane.v1 { height: 54px; }
+  .tl-lane.t1 { height: 32px; }
+  .tl-lane.a1 { height: 32px; cursor: pointer; }
+
+  .tl-seg { position: absolute; top: 2px; bottom: 2px; border-radius: 7px; background-color: var(--vtrack); background-size: auto 100%; background-repeat: repeat-x; background-position: left center; color: #ffffff; font-size: 10px; font-weight: 700; display: flex; align-items: flex-end; justify-content: flex-start; padding: 4px 7px; white-space: nowrap; overflow: hidden; cursor: pointer; box-sizing: border-box; border: 1px solid rgba(255,255,255,0.1); }
+  .tl-seg::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg,rgba(0,0,0,0.08) 35%,rgba(0,0,0,0.72) 100%); pointer-events: none; }
+  .tl-seg > span { position: relative; z-index: 1; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 3px rgba(0,0,0,0.9); }
+  .tl-seg.active { border: 2px solid #ffffff; box-shadow: 0 0 0 1px rgba(0,0,0,0.6); z-index: 5; padding: 4px 16px; }
+  .tl-seg.muted { opacity: 0.48; }
   .tl-seg.muted > span { text-decoration: line-through; }
 
-  .tl-seg.card-seg { background: linear-gradient(90deg,rgba(217,119,6,0.52),rgba(245,158,11,0.34)); color: #fef3c7; border-color: rgba(251,191,36,0.45); font-size: 8px; }
+  .tl-add-btn { position: absolute; top: 10px; width: 34px; height: 34px; border-radius: 8px; background: #ffffff; color: #090a0d; border: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,0.45); z-index: 6; }
+  [data-theme="light"] .tl-add-btn { background: #09090b; color: #ffffff; }
+
+  .tl-seg.card-seg { background: #d97706; color: #ffffff; border: 1px solid rgba(255,255,255,0.14); font-size: 10.5px; font-weight: 600; align-items: center; padding: 0 9px; border-radius: 6px; }
   .tl-seg.card-seg::before { display: none; }
-  [data-theme="light"] .tl-seg.card-seg { background: linear-gradient(90deg,rgba(251,191,36,0.45),rgba(253,224,71,0.35)); color: #78350f; }
-  .tl-seg.card-seg.active { background: linear-gradient(90deg,#f59e0b,#facc15); color: #090a0d; border: 2px solid #ffffff; z-index: 5; }
-  .tl-seg.card-seg.active > span { text-shadow: none; }
+  .tl-seg.card-seg > span { text-shadow: none; }
+  .tl-seg.card-seg.active { background: #ea580c; color: #ffffff; border: 2px solid #ffffff; z-index: 5; padding: 0 16px 0 9px; }
 
-  .tl-handle { position: absolute; top: 0; bottom: 0; width: 11px; background: #ffdd33; z-index: 7; cursor: ew-resize; touch-action: none; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 4px rgba(0,0,0,0.5); }
-  .tl-handle::after { content: ''; width: 2px; height: 10px; border-radius: 2px; background: #0b0d11; }
-  .tl-handle.left { left: 0; border-radius: 3px 0 0 3px; }
-  .tl-handle.right { right: 0; border-radius: 0 3px 3px 0; }
+  .tl-handle { position: absolute; top: 0; bottom: 0; width: 13px; background: #ffffff; z-index: 7; cursor: ew-resize; touch-action: none; display: flex; align-items: center; justify-content: center; }
+  .tl-handle::after { content: ''; width: 2.5px; height: 16px; border-radius: 2px; background: #09090b; }
+  .tl-handle.left { left: 0; border-radius: 5px 0 0 5px; }
+  .tl-handle.right { right: 0; border-radius: 0 5px 5px 0; }
 
-  .tl-aud-wave { position: absolute; top: 1px; bottom: 1px; left: 0; border-radius: 3px; background-color: rgba(34,197,94,0.18); background-image: repeating-linear-gradient(90deg,rgba(74,222,128,0.68) 0px,rgba(74,222,128,0.68) 2px,transparent 2px,transparent 5px); background-size: 5px 62%; background-position: left center; background-repeat: repeat-x; display: flex; align-items: center; padding: 0 6px; font-size: 8px; font-weight: 700; color: #dcfce7; white-space: nowrap; overflow: hidden; text-shadow: 0 1px 2px rgba(0,0,0,0.85); }
-  [data-theme="light"] .tl-aud-wave { background-color: rgba(22,163,74,0.16); color: #14532d; text-shadow: none; }
+  .tl-aud-pill { position: absolute; top: 2px; bottom: 2px; left: 0; border-radius: 6px; background: var(--surface-2); color: var(--muted); display: flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 10.5px; font-weight: 600; white-space: nowrap; overflow: hidden; border: 1px solid var(--border); }
+  .tl-aud-wave { position: absolute; top: 2px; bottom: 2px; left: 0; border-radius: 6px; background-color: rgba(16,185,129,0.2); background-image: repeating-linear-gradient(90deg,rgba(52,211,153,0.55) 0px,rgba(52,211,153,0.55) 2px,transparent 2px,transparent 5px); background-size: 5px 58%; background-position: left center; background-repeat: repeat-x; display: flex; align-items: center; gap: 6px; padding: 0 10px; font-size: 10px; font-weight: 700; color: #d1fae5; white-space: nowrap; overflow: hidden; border: 1px solid rgba(52,211,153,0.3); }
+  [data-theme="light"] .tl-aud-wave { background-color: rgba(16,185,129,0.16); color: #065f46; }
 
-  .tl-edit-bar { display: none; width: 100%; max-width: 520px; margin-top: 4px; gap: 4px; align-items: center; overflow-x: auto; scrollbar-width: none; padding: 1px 0; }
-  .tl-edit-bar.show { display: flex; }
-  .tl-edit-bar::-webkit-scrollbar { display: none; }
-  .tl-act { flex-shrink: 0; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); border-radius: 7px; padding: 4px 7px; font-size: 10px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
-  .tl-act.accent { background: var(--accent); color: #090a0d; border-color: transparent; }
-  .tl-act.danger { color: var(--red); border-color: rgba(239,68,68,0.3); }
+  .tl-zoom-float { position: absolute; right: 10px; bottom: 10px; z-index: 16; display: flex; align-items: center; gap: 2px; background: rgba(20,20,23,0.88); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid var(--border-strong); border-radius: 99px; padding: 2px 4px; }
+  [data-theme="light"] .tl-zoom-float { background: rgba(255,255,255,0.92); }
+  .tl-zoom-float button { border: 0; background: transparent; color: var(--muted); height: 24px; min-width: 24px; padding: 0 6px; border-radius: 99px; font-size: 10px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+
+  /* CAPCUT SLIDE-UP BOTTOM SHEET DRAWER (iOS) */
+  .sheet-drawer { position: fixed; left: 0; right: 0; bottom: calc(60px + env(safe-area-inset-bottom, 0px)); height: 46dvh; max-height: 460px; background: var(--surface); border-top-left-radius: 18px; border-top-right-radius: 18px; border-top: 1px solid var(--border-strong); box-shadow: 0 -18px 44px rgba(0,0,0,0.62); z-index: 42; display: flex; flex-direction: column; transform: translateY(108%); opacity: 0; pointer-events: none; transition: transform .22s cubic-bezier(.22,1,.36,1), opacity .16s ease; }
+  .sheet-drawer.open { transform: translateY(0); opacity: 1; pointer-events: auto; }
+  .sheet-head { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 9px 14px 7px; border-bottom: 1px solid var(--border); }
+  .sheet-title { font-size: 12.5px; font-weight: 700; color: var(--text); letter-spacing: -0.01em; }
+  .sheet-done { border: 0; background: var(--surface-3); color: var(--text); font-size: 11.5px; font-weight: 700; padding: 5px 11px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
   .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; background: var(--bg); padding: 3px; border-radius: 10px; border: 1px solid var(--border); margin-bottom: 10px; }
   .seg button { border: 0; background: transparent; color: var(--muted); font-size: 11.5px; font-weight: 600; padding: 7px 6px; border-radius: 7px; cursor: pointer; }
   .seg button.active { background: var(--surface-3); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.25); }
@@ -816,18 +803,19 @@
   <div class="brand">
     <img class="brand-logo" src="logo.png" alt="Repostium">
     <span class="brand-title">Repostium</span>
-    <span class="tag-badge">Metal GPU</span>
   </div>
   <div class="top-actions">
-    <span class="pos-chip" id="posPill">Bawah (Default)</span>
-    <button class="theme-btn" id="themeToggleBtn" type="button" onclick="toggleTheme()">
+    <span class="res-pill">1080p</span>
+    <span id="posPill" style="display:none">Bawah (Default)</span>
+    <button class="theme-btn" id="themeToggleBtn" type="button" onclick="toggleTheme()" title="Ubah Tema">
       <svg id="themeIcon" class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-      <span id="themeLabel">Terang</span>
+      <span id="themeLabel" style="display:none">Terang</span>
     </button>
+    <button class="top-export-btn" type="button" onclick="switchTab('export')">Ekspor</button>
   </div>
 </header>
 
-<!-- ALWAYS-VISIBLE 9:16 MONITOR STAGE -->
+<!-- FULL-BLEED 9:16 MONITOR STAGE (CapCut Top Stage) -->
 <section class="monitor-section">
   <div class="stage-wrap" id="stageWrap">
     <img class="stage-bg-blur" id="stageBgBlurImg" alt="">
@@ -835,8 +823,8 @@
     <video id="stageBgBlurVid" playsinline webkit-playsinline muted preload="auto" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.12);display:none;pointer-events:none"></video>
     <video id="stageVideo" playsinline webkit-playsinline preload="auto" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;pointer-events:none"></video>
     <div class="stage-empty" id="stageEmptyHint">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
-      <span>Pilih video atau foto dari tab Media</span>
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 9 5 3-5 3V9Z"/></svg>
+      <span>Ketuk <b>+</b> di timeline atau tab <b>Media</b></span>
     </div>
     <div class="drag-box" id="dragBox">
       <div class="tpl-canvas" id="tplCanvas">
@@ -847,42 +835,61 @@
       </div>
     </div>
   </div>
+</section>
 
-  <div class="transport-bar">
-    <div style="display:flex;align-items:center;gap:5px;min-width:0">
-      <button class="play-btn" id="tlPlayBtn" type="button" onclick="toggleTimelinePlay()" title="Putar / Jeda Preview">▶</button>
-      <span class="timecode" id="playheadTimeLbl">00:00.0 / 00:00.0</span>
-      <span class="pill" id="totalClipDur" style="display:none">0 klip • 0.0s / 60s</span>
-    </div>
-    <div class="tl-tools">
-      <button class="tl-ico" id="tlUndoBtn" type="button" onclick="undoTimeline()" title="Undo" disabled>↩</button>
-      <button class="tl-ico" id="tlRedoBtn" type="button" onclick="redoTimeline()" title="Redo" disabled>↪</button>
-      <button class="tl-ico" type="button" onclick="zoomTimeline(0.75)" title="Zoom Out">−</button>
-      <button class="tl-ico" type="button" onclick="zoomTimeline(1.35)" title="Zoom In">+</button>
-      <button class="tl-ico" type="button" onclick="fitTimelineZoom()" title="Fit Timeline">Fit</button>
-      <button class="tl-ico on" id="tlSnapBtn" type="button" onclick="toggleTimelineSnap()" title="Magnetic Snap">🧲</button>
-      <button class="tl-ico" id="tlMarkerBtn" type="button" onclick="toggleTimelineMarker()" title="Tambah/Hapus Marker">🚩</button>
-    </div>
+<!-- MINIMALIST CAPCUT TRANSPORT STRIP -->
+<div class="transport-bar">
+  <div class="tr-left">
+    <span class="timecode" id="playheadTimeLbl">00:00.0 <span class="tc-tot">/ 00:00.0</span></span>
+    <span class="pill" id="totalClipDur" style="display:none">0 klip • 0.0s / 60s</span>
   </div>
-
-  <div class="scrub-wrap" id="frameScrubWrap" style="display:none">
-    <div class="scrub-row">
-      <span>Frame</span>
-      <input type="range" id="scrubRange" min="0" max="10" step="0.1" value="1.0" oninput="onScrub()">
-      <span><b id="scrubVal">1.0</b>s</span>
-    </div>
+  <div class="tr-center">
+    <button class="play-btn" id="tlPlayBtn" type="button" onclick="toggleTimelinePlay()" title="Putar / Jeda">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
+    </button>
   </div>
+  <div class="tr-right">
+    <button class="tl-ico on" id="tlSnapBtn" type="button" onclick="toggleTimelineSnap()" title="Magnetic Snap">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M6 15v-5a6 6 0 1 1 12 0v5"/><path d="M6 15h4v4H6zM14 15h4v4h-4z"/></svg>
+    </button>
+    <button class="tl-ico" id="tlMarkerBtn" type="button" onclick="toggleTimelineMarker()" title="Marker">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+    </button>
+    <button class="tl-ico" id="tlUndoBtn" type="button" onclick="undoTimeline()" title="Undo" disabled>
+      <svg class="ico" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+    </button>
+    <button class="tl-ico" id="tlRedoBtn" type="button" onclick="redoTimeline()" title="Redo" disabled>
+      <svg class="ico" viewBox="0 0 24 24"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>
+    </button>
+  </div>
+</div>
 
-  <div class="nle-timeline" id="nleTimeline" aria-label="Timeline Multi-Track Pro">
+<div class="scrub-wrap" id="frameScrubWrap" style="display:none">
+  <div class="scrub-row">
+    <input type="range" id="scrubRange" min="0" max="10" step="0.1" value="1.0" oninput="onScrub()">
+    <span><b id="scrubVal">1.0</b>s</span>
+  </div>
+</div>
+
+<!-- SPACIOUS CAPCUT MULTI-TRACK TIMELINE WORKSPACE -->
+<section class="timeline-stage" aria-label="Timeline Editor">
+  <div class="nle-timeline" id="nleTimeline">
     <div class="tl-rail">
-      <span class="tl-lbl h-ruler">⏱</span>
-      <span class="tl-lbl h-v1">V1</span>
-      <span class="tl-lbl h-t1">T1</span>
-      <span class="tl-lbl h-a1" onclick="switchTab('audio')" title="Pengaturan Audio & BGM">A1</span>
+      <div class="tl-lbl h-ruler"></div>
+      <button class="tl-lbl h-v1" id="tlMuteAllBtn" type="button" onclick="toggleAllClipsMute()" title="Bisukan / Aktifkan semua audio klip">
+        <svg class="ico" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+        <span style="font-size:8px;line-height:1.1">Bisukan</span>
+      </button>
+      <button class="tl-lbl h-t1" type="button" onclick="switchTab('teks')" title="Teks Berita">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M4 7V4h16v3"/><path d="M12 4v16"/><path d="M9 20h6"/></svg>
+      </button>
+      <button class="tl-lbl h-a1" type="button" onclick="switchTab('audio')" title="Audio & BGM">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      </button>
     </div>
     <div class="tl-viewport" id="tlViewport">
       <div class="tl-canvas" id="tlCanvas">
-        <div class="tl-ruler-bar" id="tlRulerBar" title="Geser atau ketuk untuk pindah posisi playhead"></div>
+        <div class="tl-ruler-bar" id="tlRulerBar"></div>
         <div class="tl-lane v1" id="tlVideoTrack"></div>
         <div class="tl-lane t1" id="tlTextTrack"></div>
         <div class="tl-lane a1" id="tlAudioTrack" onclick="switchTab('audio')"></div>
@@ -892,12 +899,23 @@
       </div>
     </div>
   </div>
-
-  <div class="tl-edit-bar" id="tlEditBar"></div>
+  <div class="tl-zoom-float">
+    <button type="button" onclick="zoomTimeline(0.75)" title="Zoom Out">−</button>
+    <button type="button" onclick="fitTimelineZoom()" title="Fit Timeline">Fit</button>
+    <button type="button" onclick="zoomTimeline(1.35)" title="Zoom In">+</button>
+  </div>
 </section>
 
-<!-- WORKSPACE SHEET -->
-<main class="workspace">
+<!-- CAPCUT SLIDE-UP BOTTOM SHEET DRAWER (iOS) -->
+<div class="sheet-drawer" id="sheetDrawer">
+  <div class="sheet-head">
+    <span class="sheet-title" id="sheetTitle">Media &amp; Klip</span>
+    <button class="sheet-done" type="button" onclick="closeSheet()">
+      <svg class="ico" style="width:13px;height:13px" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Selesai</span>
+    </button>
+  </div>
+  <main class="workspace">
 
   <!-- TAB 1: MEDIA -->
   <section class="pane active" id="pane-media">
@@ -1201,44 +1219,74 @@
     </div>
   </section>
 
-</main>
+  </main>
+</div>
 
-<!-- BOTTOM DOCK (6 TABS CAPCUT) -->
-<nav class="bottom-dock" aria-label="Navigasi Editor">
-  <button class="dock-btn active" type="button" data-tab="media" onclick="switchTab('media')">
-    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 9l5 3-5 3V9z"/></svg>
-    <span>Media</span>
-  </button>
-  <button class="dock-btn" type="button" data-tab="frame" onclick="switchTab('frame')">
-    <svg viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
-    <span>Frame</span>
-  </button>
-  <button class="dock-btn" type="button" data-tab="teks" onclick="switchTab('teks')">
-    <svg viewBox="0 0 24 24"><path d="M4 7V5h16v2"/><path d="M12 5v14"/><path d="M8 19h8"/></svg>
-    <span>Teks</span>
-  </button>
-  <button class="dock-btn" type="button" data-tab="posisi" onclick="switchTab('posisi')">
-    <svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8 15h8"/></svg>
-    <span>Banner</span>
-  </button>
-  <button class="dock-btn" type="button" data-tab="audio" onclick="switchTab('audio')">
-    <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-    <span>Audio</span>
-  </button>
-  <button class="dock-btn" type="button" data-tab="export" onclick="switchTab('export')">
-    <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg>
-    <span>Export</span>
-  </button>
-</nav>
+<!-- BOTTOM DOCK + CONTEXTUAL EDIT TOOLBAR (CAPCUT) -->
+<div class="dock-wrap">
+  <nav class="bottom-dock" aria-label="Navigasi Editor">
+    <button class="dock-btn" type="button" data-tab="media" onclick="switchTab('media')">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 9l5 3-5 3V9z"/></svg>
+      <span>Media</span>
+    </button>
+    <button class="dock-btn" type="button" data-tab="frame" onclick="switchTab('frame')">
+      <svg viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+      <span>Frame</span>
+    </button>
+    <button class="dock-btn" type="button" data-tab="teks" onclick="switchTab('teks')">
+      <svg viewBox="0 0 24 24"><path d="M4 7V5h16v2"/><path d="M12 5v14"/><path d="M8 19h8"/></svg>
+      <span>Teks</span>
+    </button>
+    <button class="dock-btn" type="button" data-tab="posisi" onclick="switchTab('posisi')">
+      <svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8 15h8"/></svg>
+      <span>Banner</span>
+    </button>
+    <button class="dock-btn" type="button" data-tab="audio" onclick="switchTab('audio')">
+      <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      <span>Audio</span>
+    </button>
+    <button class="dock-btn" type="button" data-tab="export" onclick="switchTab('export')">
+      <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg>
+      <span>Ekspor</span>
+    </button>
+  </nav>
+  <div class="dock-context" id="tlEditBar"></div>
+</div>
 
 <script>
 function sendNative(action, extra) {
   window.webkit.messageHandlers.repostium.postMessage(Object.assign({ action }, extra || {}));
 }
 
-function switchTab(tab) {
+const SHEET_TITLES = {
+  media: 'Media & Klip',
+  frame: 'Frame & Crop',
+  teks: 'Teks Berita',
+  posisi: 'Banner & Brand',
+  audio: 'Audio & BGM',
+  export: 'Ekspor Video',
+};
+let activeSheetTab = '';
+
+function closeSheet() {
+  activeSheetTab = '';
+  const sh = document.getElementById('sheetDrawer');
+  if (sh) sh.classList.remove('open');
+  document.querySelectorAll('.dock-btn').forEach(b => b.classList.remove('active'));
+}
+
+function switchTab(tab, forceOpen) {
+  const sh = document.getElementById('sheetDrawer');
+  const titleEl = document.getElementById('sheetTitle');
+  if (!forceOpen && activeSheetTab === tab && sh && sh.classList.contains('open')) {
+    closeSheet();
+    return;
+  }
+  activeSheetTab = tab;
   document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + tab));
   document.querySelectorAll('.dock-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  if (titleEl) titleEl.textContent = SHEET_TITLES[tab] || 'Studio';
+  if (sh) sh.classList.add('open');
 }
 
 let bahan = [];
@@ -2256,13 +2304,32 @@ function deleteSelectedCard() {
   saveDraft();
 }
 
+const SVG_PLAY = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>';
+const SVG_PAUSE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
+
+function exitTimelineSelection() {
+  selectedClipIdx = -1;
+  tlSelType = '';
+  renderNleTimeline();
+}
+
+function toggleAllClipsMute() {
+  if (!clips.length) return;
+  pushTimelineUndo();
+  const allMuted = clips.every(c => c.muteAudio);
+  clips.forEach(c => { c.muteAudio = !allMuted; });
+  clipsAuto = false;
+  renderClipsList();
+  saveDraft();
+}
+
 function syncPlayheadUI(previewFrame = false) {
   const tot = getTimelineTotalDur();
   const lbl = document.getElementById('playheadTimeLbl');
   const line = document.getElementById('tlPlayheadLine');
   const vp = document.getElementById('tlViewport');
   playheadSec = Math.max(0, Math.min(tot || 0, playheadSec));
-  if (lbl) lbl.textContent = `${fmtTimecode(playheadSec)} / ${fmtTimecode(tot)}`;
+  if (lbl) lbl.innerHTML = `${fmtTimecode(playheadSec)} <span class="tc-tot">/ ${fmtTimecode(tot)}</span>`;
   const px = playheadSec * tlZoomPx;
   if (line) {
     line.style.left = `${px.toFixed(1)}px`;
@@ -2296,7 +2363,7 @@ function stopTimelinePlay() {
   tlPlaying = false;
   if (tlRafId) { cancelAnimationFrame(tlRafId); tlRafId = null; }
   const btn = document.getElementById('tlPlayBtn');
-  if (btn) { btn.textContent = '▶'; btn.classList.remove('playing'); }
+  if (btn) { btn.innerHTML = SVG_PLAY; btn.classList.remove('playing'); }
   const vid = document.getElementById('stageVideo');
   const bvid = document.getElementById('stageBgBlurVid');
   if (vid && !vid.paused) vid.pause();
@@ -2355,7 +2422,7 @@ function toggleTimelinePlay() {
   tlPlaying = true;
   tlLastTs = performance.now();
   const btn = document.getElementById('tlPlayBtn');
-  if (btn) { btn.textContent = '⏸'; btn.classList.add('playing'); }
+  if (btn) { btn.innerHTML = SVG_PAUSE; btn.classList.add('playing'); }
   syncVideoToTimeline(playheadSec, true);
   tlRafId = requestAnimationFrame(tlPlaybackTick);
 }
@@ -2479,17 +2546,23 @@ function renderNleTimeline() {
   const tt = document.getElementById('tlTextTrack');
   const at = document.getElementById('tlAudioTrack');
   const bar = document.getElementById('tlEditBar');
+  const muteAllBtn = document.getElementById('tlMuteAllBtn');
 
   const tot = getTimelineTotalDur();
   const cardTot = cards.reduce((s, c) => s + Math.max(0.5, parseFloat(c.dur) || 5), 0);
   const spanSec = Math.max(tot, cardTot, 10);
   const minW = vp ? Math.max(240, vp.clientWidth) : 320;
-  const canvasW = Math.max(minW, Math.ceil(spanSec * tlZoomPx + 64));
+  const canvasW = Math.max(minW, Math.ceil(spanSec * tlZoomPx + 100));
   if (canvas) canvas.style.width = `${canvasW}px`;
 
+  if (muteAllBtn) {
+    const allM = clips.length > 0 && clips.every(c => c.muteAudio);
+    muteAllBtn.classList.toggle('all-muted', allM);
+  }
+
   if (ruler) {
-    const majorStep = tlZoomPx >= 55 ? 1 : tlZoomPx >= 30 ? 2 : tlZoomPx >= 15 ? 5 : 10;
-    const minorStep = majorStep >= 5 ? 1 : 0.5;
+    const majorStep = tlZoomPx >= 55 ? 1 : tlZoomPx >= 26 ? 2 : tlZoomPx >= 14 ? 5 : 10;
+    const minorStep = majorStep >= 5 ? 1 : majorStep / 2;
     const maxTickSec = Math.ceil(canvasW / tlZoomPx);
     let html = '';
     for (let s = 0; s <= maxTickSec; s = +(s + minorStep).toFixed(2)) {
@@ -2497,7 +2570,7 @@ function renderNleTimeline() {
       const isMajor = Math.abs(s % majorStep) < 0.01;
       html += `<div class="tl-tick ${isMajor ? 'major' : 'minor'}" style="left:${left}px"></div>`;
       if (isMajor) {
-        const mm = Math.floor(s / 60);
+        const mm = String(Math.floor(s / 60)).padStart(2, '0');
         const ss = String(Math.floor(s % 60)).padStart(2, '0');
         html += `<span class="tl-tick-lbl" style="left:${left}px">${mm}:${ss}</span>`;
       }
@@ -2509,24 +2582,23 @@ function renderNleTimeline() {
   }
 
   if (vt) {
-    if (!clips.length) {
-      vt.innerHTML = '<div style="font-size:9px;color:var(--muted);padding:0 8px;height:100%;display:flex;align-items:center">Belum ada klip — pilih media di tab Media</div>';
-    } else {
-      let acc = 0;
-      vt.innerHTML = clips.map((c, i) => {
-        const dur = Math.max(0.2, Number(c.dur) || 1);
-        const left = acc * tlZoomPx;
-        const width = Math.max(22, dur * tlZoomPx - 2);
-        acc += dur;
-        const isAct = tlSelType === 'clip' && selectedClipIdx === i;
-        const bm = bahan.find(x => x.path === c.path);
-        const thumbBg = (bm && bm.thumb) ? `background-image:url('${bm.thumb}');` : '';
-        const handles = isAct
-          ? `<div class="tl-handle left" onpointerdown="startClipTrimDrag(event,${i},'left')" title="Geser Trim In"></div><div class="tl-handle right" onpointerdown="startClipTrimDrag(event,${i},'right')" title="Geser Trim Out"></div>`
-          : '';
-        return `<div class="tl-seg ${isAct ? 'active' : ''} ${c.muteAudio ? 'muted' : ''}" style="left:${left.toFixed(1)}px;width:${width.toFixed(1)}px;${thumbBg}" onclick="selectClip(${i})" title="${escHtml(c.name)} (${dur.toFixed(1)}s)">${handles}<span>${c.muteAudio ? '🔇 ' : ''}#${i + 1} ${dur.toFixed(1)}s</span></div>`;
-      }).join('');
-    }
+    let acc = 0;
+    const segs = clips.map((c, i) => {
+      const dur = Math.max(0.2, Number(c.dur) || 1);
+      const left = acc * tlZoomPx;
+      const width = Math.max(28, dur * tlZoomPx - 2);
+      acc += dur;
+      const isAct = tlSelType === 'clip' && selectedClipIdx === i;
+      const bm = bahan.find(x => x.path === c.path);
+      const thumbBg = (bm && bm.thumb) ? `background-image:url('${bm.thumb}');` : '';
+      const handles = isAct
+        ? `<div class="tl-handle left" onpointerdown="startClipTrimDrag(event,${i},'left')" title="Geser Trim In"></div><div class="tl-handle right" onpointerdown="startClipTrimDrag(event,${i},'right')" title="Geser Trim Out"></div>`
+        : '';
+      return `<div class="tl-seg ${isAct ? 'active' : ''} ${c.muteAudio ? 'muted' : ''}" style="left:${left.toFixed(1)}px;width:${width.toFixed(1)}px;${thumbBg}" onclick="selectClip(${i})" title="${escHtml(c.name)} (${dur.toFixed(1)}s)">${handles}<span>${c.muteAudio ? 'Mute · ' : ''}#${i + 1} · ${dur.toFixed(1)}s</span></div>`;
+    }).join('');
+    const addLeft = Math.max(6, acc * tlZoomPx + 8);
+    const addBtn = `<button class="tl-add-btn" style="left:${addLeft.toFixed(1)}px" type="button" onclick="event.stopPropagation();switchTab('media',true)" title="Tambah Klip"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>`;
+    vt.innerHTML = segs + addBtn;
   }
 
   if (tt) {
@@ -2537,13 +2609,13 @@ function renderNleTimeline() {
       tt.innerHTML = cards.map((c, i) => {
         const l = lay[i] || { start: 0, dur: 5 };
         const left = l.start * tlZoomPx;
-        const width = Math.max(26, l.dur * tlZoomPx - 2);
+        const width = Math.max(36, l.dur * tlZoomPx - 2);
         const isAct = tlSelType === 'card' && selectedCardIdx === i;
-        const snip = String(c.text || '').replace(/\s+/g, ' ').trim().slice(0, 18);
+        const snip = String(c.text || '').replace(/\s+/g, ' ').trim().slice(0, 32);
         const handle = isAct
           ? `<div class="tl-handle right" onpointerdown="startCardResizeDrag(event,${i})" title="Geser Durasi Teks"></div>`
           : '';
-        return `<div class="tl-seg card-seg ${isAct ? 'active' : ''}" style="left:${left.toFixed(1)}px;width:${width.toFixed(1)}px" onclick="selectTimelineCard(${i})" title="Kartu #${i + 1} (${Number(c.dur || 5).toFixed(1)}s)">${handle}<span>#${i + 1} ${escHtml(snip || 'Teks')}</span></div>`;
+        return `<div class="tl-seg card-seg ${isAct ? 'active' : ''}" style="left:${left.toFixed(1)}px;width:${width.toFixed(1)}px" onclick="selectTimelineCard(${i})" title="Kartu #${i + 1} (${Number(c.dur || 5).toFixed(1)}s)">${handle}<span>${escHtml(snip || ('Kartu #' + (i + 1)))}</span></div>`;
       }).join('');
     }
   }
@@ -2553,40 +2625,42 @@ function renderNleTimeline() {
     const volEl = document.getElementById('bgmVolIn');
     const mood = moodEl ? moodEl.value : 'none';
     const vol = volEl ? volEl.value : '22';
-    const mutedCount = clips.filter(c => c.muteAudio).length;
-    const origTxt = mutedCount === clips.length && clips.length ? 'Audio Asli (Mute)' : (mutedCount > 0 ? `Audio Asli (${mutedCount} mute)` : 'Audio Asli');
-    const bgmTxt = mood === 'none' ? '' : ` + BGM ${mood === 'custom' ? 'Custom' : mood} ${vol}%`;
-    const audW = Math.max(120, tot * tlZoomPx);
-    at.innerHTML = `<div class="tl-aud-wave" style="width:${audW.toFixed(1)}px">🎵 ${escHtml(origTxt + bgmTxt)}</div>`;
+    const audW = Math.max(190, tot * tlZoomPx);
+    if (mood === 'none') {
+      at.innerHTML = `<div class="tl-aud-pill" style="width:${audW.toFixed(1)}px"><svg class="ico" style="width:13px;height:13px" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Tambahkan audio / backsound</span></div>`;
+    } else {
+      const bgmTxt = `BGM ${mood === 'custom' ? 'Custom' : mood} ${vol}%`;
+      at.innerHTML = `<div class="tl-aud-wave" style="width:${audW.toFixed(1)}px"><svg class="ico" style="width:13px;height:13px" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>${escHtml(bgmTxt)}</span></div>`;
+    }
   }
 
   if (bar) {
+    const backBtn = `<button class="dock-back" type="button" onclick="exitTimelineSelection()" title="Kembali"><svg class="ico" style="width:18px;height:18px" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>`;
     if (tlSelType === 'card' && selectedCardIdx >= 0 && selectedCardIdx < cards.length) {
       const cd = cards[selectedCardIdx];
       bar.classList.add('show');
-      bar.innerHTML = `
-        <button class="tl-act accent" type="button" onclick="switchTab('teks')">✎ Edit Teks #${selectedCardIdx + 1}</button>
-        <button class="tl-act" type="button" onclick="nudgeSelectedCardDur(-0.5)">Teks -0.5s</button>
-        <button class="tl-act" type="button" onclick="nudgeSelectedCardDur(0.5)">Teks +0.5s</button>
-        <span class="pill" style="flex-shrink:0">${Number(cd.dur || 5).toFixed(1)}s</span>
-        <button class="tl-act" type="button" onclick="duplicateSelectedCard()">⧉ Duplikat</button>
-        <button class="tl-act danger" type="button" onclick="deleteSelectedCard()">✕ Hapus</button>
-      `;
-    } else if (selectedClipIdx >= 0 && selectedClipIdx < clips.length) {
+      bar.innerHTML = `${backBtn}<div class="dock-ctx-scroll">
+        <button class="ctx-btn accent" type="button" onclick="switchTab('teks',true)"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Edit Teks #${selectedCardIdx + 1}</span></button>
+        <button class="ctx-btn" type="button" onclick="nudgeSelectedCardDur(-0.5)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="8" y1="12" x2="16" y2="12"/></svg><span>-0.5s (${Number(cd.dur || 5).toFixed(1)}s)</span></button>
+        <button class="ctx-btn" type="button" onclick="nudgeSelectedCardDur(0.5)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg><span>+0.5s</span></button>
+        <button class="ctx-btn" type="button" onclick="duplicateSelectedCard()"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Duplikat</span></button>
+        <button class="ctx-btn danger" type="button" onclick="deleteSelectedCard()"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Hapus</span></button>
+      </div>`;
+    } else if (tlSelType === 'clip' && selectedClipIdx >= 0 && selectedClipIdx < clips.length) {
       const cl = clips[selectedClipIdx];
       bar.classList.add('show');
-      bar.innerHTML = `
-        <button class="tl-act accent" type="button" onclick="splitSelectedClip()">✂ Bagi</button>
-        <button class="tl-act" type="button" onclick="nudgeClipTrim('in', -0.5)">In -0.5s</button>
-        <button class="tl-act" type="button" onclick="nudgeClipTrim('in', 0.5)">In +0.5s</button>
-        <button class="tl-act" type="button" onclick="nudgeClipTrim('out', -0.5)">Out -0.5s</button>
-        <button class="tl-act" type="button" onclick="nudgeClipTrim('out', 0.5)">Out +0.5s</button>
-        <button class="tl-act" type="button" id="tlMuteBtn" onclick="toggleSelectedClipMute()">${cl.muteAudio ? '🔇 Unmute' : '🔊 Mute'}</button>
-        <button class="tl-act" type="button" onclick="moveSelectedClip(-1)">◀</button>
-        <button class="tl-act" type="button" onclick="moveSelectedClip(1)">▶</button>
-        <button class="tl-act" type="button" onclick="duplicateSelectedClip()">⧉ Duplikat</button>
-        <button class="tl-act danger" type="button" onclick="removeClip(selectedClipIdx)">✕ Hapus</button>
-      `;
+      bar.innerHTML = `${backBtn}<div class="dock-ctx-scroll">
+        <button class="ctx-btn accent" type="button" onclick="splitSelectedClip()"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg><span>Bagi</span></button>
+        <button class="ctx-btn" type="button" onclick="nudgeClipTrim('in', -0.5)"><svg viewBox="0 0 24 24"><polyline points="11 17 6 12 11 7"/><line x1="18" y1="12" x2="6" y2="12"/></svg><span>In -0.5s</span></button>
+        <button class="ctx-btn" type="button" onclick="nudgeClipTrim('in', 0.5)"><svg viewBox="0 0 24 24"><polyline points="13 17 18 12 13 7"/><line x1="6" y1="12" x2="18" y2="12"/></svg><span>In +0.5s</span></button>
+        <button class="ctx-btn" type="button" onclick="nudgeClipTrim('out', -0.5)"><svg viewBox="0 0 24 24"><polyline points="11 17 6 12 11 7"/><line x1="18" y1="12" x2="6" y2="12"/></svg><span>Out -0.5s</span></button>
+        <button class="ctx-btn" type="button" onclick="nudgeClipTrim('out', 0.5)"><svg viewBox="0 0 24 24"><polyline points="13 17 18 12 13 7"/><line x1="6" y1="12" x2="18" y2="12"/></svg><span>Out +0.5s</span></button>
+        <button class="ctx-btn" type="button" id="tlMuteBtn" onclick="toggleSelectedClipMute()"><svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>${cl.muteAudio ? '<line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>' : '<path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>'}</svg><span>${cl.muteAudio ? 'Aktifkan' : 'Bisukan'}</span></button>
+        <button class="ctx-btn" type="button" onclick="moveSelectedClip(-1)"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg><span>Kiri</span></button>
+        <button class="ctx-btn" type="button" onclick="moveSelectedClip(1)"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg><span>Kanan</span></button>
+        <button class="ctx-btn" type="button" onclick="duplicateSelectedClip()"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Duplikat</span></button>
+        <button class="ctx-btn danger" type="button" onclick="removeClip(selectedClipIdx)"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Hapus</span></button>
+      </div>`;
     } else {
       bar.classList.remove('show');
     }
