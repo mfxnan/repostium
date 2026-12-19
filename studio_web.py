@@ -206,6 +206,20 @@ HTML_UI = r"""<!DOCTYPE html>
 <style>
   @font-face{font-family:"RepostiumTitle";src:url("/files/assets/fonts/PlusJakartaSans-ExtraBold.ttf") format("truetype");font-weight:800;font-style:normal}
   @font-face{font-family:"RepostiumLabel";src:url("/files/assets/fonts/NotoSans-Bold.ttf") format("truetype");font-weight:700;font-style:normal}
+  @font-face{font-family:"FontSteady";src:url("/files/assets/fonts/SteadyCapCut-Black.ttf") format("truetype");font-weight:900;font-style:normal}
+  @font-face{font-family:"FontBebas";src:url("/files/assets/fonts/BebasNeue-Regular.ttf") format("truetype");font-weight:400;font-style:normal}
+  @font-face{font-family:"FontAnton";src:url("/files/assets/fonts/Anton-Regular.ttf") format("truetype");font-weight:400;font-style:normal}
+  @font-face{font-family:"FontOswald";src:url("/files/assets/fonts/Oswald-Bold.ttf") format("truetype");font-weight:700;font-style:normal}
+  @font-face{font-family:"FontArchivo";src:url("/files/assets/fonts/ArchivoBlack-Regular.ttf") format("truetype");font-weight:400;font-style:normal}
+  @font-face{font-family:"FontSpartan";src:url("/files/assets/fonts/LeagueSpartan-Bold.ttf") format("truetype");font-weight:700;font-style:normal}
+  @font-face{font-family:"FontMontserrat";src:url("/files/assets/fonts/Montserrat-SemiBold.ttf") format("truetype");font-weight:600;font-style:normal}
+  @font-face{font-family:"FontMontserratBold";src:url("/files/assets/fonts/Montserrat-Bold.ttf") format("truetype");font-weight:700;font-style:normal}
+  @font-face{font-family:"FontSora";src:url("/files/assets/fonts/Sora-Bold.ttf") format("truetype");font-weight:700;font-style:normal}
+  @font-face{font-family:"FontSpace";src:url("/files/assets/fonts/SpaceGrotesk-Bold.ttf") format("truetype");font-weight:700;font-style:normal}
+  @font-face{font-family:"FontBarlow";src:url("/files/assets/fonts/BarlowCondensed-Bold.ttf") format("truetype");font-weight:700;font-style:normal}
+  @font-face{font-family:"FontPlayfair";src:url("/files/assets/fonts/PlayfairDisplay-Bold.ttf") format("truetype");font-weight:700;font-style:normal}
+  @font-face{font-family:"FontInter";src:url("/files/assets/fonts/Inter-Bold.ttf") format("truetype");font-weight:700;font-style:normal}
+  @font-face{font-family:"FontInterReg";src:url("/files/assets/fonts/Inter-Regular.ttf") format("truetype");font-weight:400;font-style:normal}
   :root{--bg:#090a0d;--card:#111319;--surface:#181b23;--surface2:#212531;--input-bg:#161922;--ghost-bg:#1a1e28;--active-bg:rgba(245,197,24,.09);--pill-bg:#1a1e28;--log-bg:#07080c;--log-text:#9ba6bc;--monitor-bg:#060709;--stage-bg:#0a0b0f;--line:rgba(255,255,255,.075);--line-strong:rgba(255,255,255,.14);--yellow:#f5c518;--y2:#e0b20c;--text:#f1f3f7;--muted:#8791a4;--red:#ef4444;--green:#22c55e;--vtrack:#334155;--vtrack-act:#38bdf8;--ttrack:#785a14;--ttrack-act:#f5c518;}
   [data-theme="light"]{--bg:#f2f4f8;--card:#ffffff;--surface:#eef1f6;--surface2:#e2e7f0;--input-bg:#f6f8fb;--ghost-bg:#eaeff6;--active-bg:rgba(234,179,8,.11);--pill-bg:#eef1f6;--log-bg:#f4f6fa;--log-text:#334155;--monitor-bg:#e4e8f0;--stage-bg:#0c0e13;--line:rgba(15,23,42,.09);--line-strong:rgba(15,23,42,.16);--yellow:#eab308;--y2:#ca8a04;--text:#0f172a;--muted:#5b6577;--red:#dc2626;--green:#16a34a;--vtrack:#cbd5e1;--vtrack-act:#0284c7;--ttrack:#fde68a;--ttrack-act:#d97706;}
   *{box-sizing:border-box;margin:0;padding:0;font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -449,6 +463,29 @@ HTML_UI = r"""<!DOCTYPE html>
           <button class="btn btn-ghost btn-sm" type="button" onclick="document.getElementById('sourceIn').value='sc/';updateLivePreview();saveDraft()" title="Reset ke sc/">↺</button>
         </div>
         <input type="hidden" id="slugIn" value="berita_repostium">
+
+        <label>Pilihan Font Teks (Bawaan Offline)</label>
+        <select id="titleFontIn" onchange="onTitleFontChange(this.value)">
+          <option value="default">Plus Jakarta Sans (Default Repostium)</option>
+          <option value="steady">Steady — CapCut Style (Tebal &amp; Tegas)</option>
+          <optgroup label="Headline Tebal &amp; Mencolok">
+            <option value="bebas">Bebas Neue (Tinggi &amp; Ramping)</option>
+            <option value="anton">Anton (Headline Utama · Sangat Tebal)</option>
+            <option value="oswald">Oswald Bold (Headline Panjang / Koran)</option>
+            <option value="archivo">Archivo Black (Judul Berita · Editorial)</option>
+            <option value="spartan">League Spartan Bold (Breaking News)</option>
+          </optgroup>
+          <optgroup label="Modern &amp; Profesional">
+            <option value="montserrat">Montserrat SemiBold (Subheadline Modern)</option>
+            <option value="montserrat_bold">Montserrat Bold (Berita Nasional)</option>
+            <option value="sora">Sora Bold (Digital &amp; Futuristik)</option>
+            <option value="space">Space Grotesk Bold (Kontemporer / Tech)</option>
+            <option value="barlow">Barlow Condensed Bold (Headline Panjang)</option>
+            <option value="playfair">Playfair Display Bold (Majalah / Elegan)</option>
+            <option value="inter">Inter Bold (Bersih &amp; Mudah Dibaca)</option>
+            <option value="inter_reg">Inter Regular (Keterangan / Sumber)</option>
+          </optgroup>
+        </select>
 
         <label>Tempel Format Timestamp (00–05 DETIK...)</label>
         <div class="row" style="margin-bottom:6px">
@@ -887,6 +924,35 @@ const BANNER_PRESETS = {
   green:     { bgColor:'#047857', textColor:'#FFFFFF', accentColor:'#A7F3D0', tabBgColor:'#064E3B', tabTextColor:'#FFFFFF' },
 };
 
+const FONT_CATALOG = {
+  default:         { css: '"RepostiumTitle","Plus Jakarta Sans",sans-serif', weight: '800' },
+  steady:          { css: '"FontSteady",sans-serif', weight: '900' },
+  bebas:           { css: '"FontBebas",sans-serif', weight: '400' },
+  anton:           { css: '"FontAnton",sans-serif', weight: '400' },
+  oswald:          { css: '"FontOswald",sans-serif', weight: '700' },
+  archivo:         { css: '"FontArchivo",sans-serif', weight: '400' },
+  spartan:         { css: '"FontSpartan",sans-serif', weight: '700' },
+  montserrat:      { css: '"FontMontserrat",sans-serif', weight: '600' },
+  montserrat_bold: { css: '"FontMontserratBold",sans-serif', weight: '700' },
+  sora:            { css: '"FontSora",sans-serif', weight: '700' },
+  space:           { css: '"FontSpace",sans-serif', weight: '700' },
+  barlow:          { css: '"FontBarlow",sans-serif', weight: '700' },
+  playfair:        { css: '"FontPlayfair",serif', weight: '700' },
+  inter:           { css: '"FontInter",sans-serif', weight: '700' },
+  inter_reg:       { css: '"FontInterReg",sans-serif', weight: '400' },
+};
+
+function getActiveFontSpec() {
+  const key = (bannerCfg && bannerCfg.fontFamily) || 'default';
+  return FONT_CATALOG[key] || FONT_CATALOG.default;
+}
+
+function onTitleFontChange(val) {
+  bannerCfg.fontFamily = val || 'default';
+  updateLivePreview();
+  saveDraft();
+}
+
 let bannerCfg = {
   mode: 'official',
   shape: 'classic',
@@ -898,6 +964,7 @@ let bannerCfg = {
   opacity: 1.0,
   cornerRadius: 24,
   brandText: '@repostium.id',
+  fontFamily: 'default',
   showBrand: true,
   showSourceTab: true,
   brandLogo: '',
@@ -1118,9 +1185,10 @@ function drawCustomBannerPreview() {
     const innerW = x2 - x1, innerH = Math.max(80, ty2 - ty1);
     const centerX = (x1 + x2) / 2;
     const paras = titleUp.split(/\n+/).map(p => p.trim()).filter(Boolean);
+    const fSpec = getActiveFontSpec();
     let chosenSz = 16, chosenLines = [], lastLines = [titleUp];
     for (let sz = 60; sz >= 16; sz -= 2) {
-      ctx.font = `800 ${sz}px "RepostiumTitle","Plus Jakarta Sans",sans-serif`;
+      ctx.font = `${fSpec.weight} ${sz}px ${fSpec.css}`;
       const lines = [];
       for (const para of paras) {
         const words = para.split(/\s+/).filter(Boolean);
@@ -1140,7 +1208,7 @@ function drawCustomBannerPreview() {
       }
     }
     if (!chosenLines.length) { chosenSz = 16; chosenLines = lastLines; }
-    ctx.font = `800 ${chosenSz}px "RepostiumTitle","Plus Jakarta Sans",sans-serif`;
+    ctx.font = `${fSpec.weight} ${chosenSz}px ${fSpec.css}`;
     ctx.fillStyle = txtCol;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -1180,6 +1248,8 @@ function syncBannerUI() {
   document.getElementById('banBrandTextIn').value = bannerCfg.brandText ?? '@repostium.id';
   document.getElementById('banTextYOffIn').value = bannerCfg.textYOffset ?? 0;
   document.getElementById('banTextYOffVal').textContent = bannerCfg.textYOffset ?? 0;
+  const fSel = document.getElementById('titleFontIn');
+  if (fSel) fSel.value = bannerCfg.fontFamily || 'default';
   document.getElementById('banTplName').textContent = bannerCfg.customTemplateName ? `Template aktif: ${bannerCfg.customTemplateName}` : 'Disarankan PNG transparan 1080×1920 atau strip 1080×520.';
   document.getElementById('banLogoName').textContent = bannerCfg.brandLogo === 'assets/logo.png' ? 'Logo aktif: logo.png (Repostium)' : (bannerCfg.brandLogoName ? `Logo aktif: ${bannerCfg.brandLogoName}` : 'Tanpa logo tambahan.');
 }
@@ -1356,7 +1426,11 @@ function updateLivePreview() {
     const s = document.getElementById('sourceIn').value.trim();
     document.getElementById('prevSource').textContent = s || 'sc/';
     const cur = cards[selectedCardIdx] || cards[0] || { text: '' };
-    document.getElementById('prevTitle').textContent = (cur.text || 'TEKS KETERANGAN REPOSTIUM').toUpperCase();
+    const titleEl = document.getElementById('prevTitle');
+    const fSpec = getActiveFontSpec();
+    titleEl.style.fontFamily = fSpec.css;
+    titleEl.style.fontWeight = fSpec.weight;
+    titleEl.textContent = (cur.text || 'TEKS KETERANGAN REPOSTIUM').toUpperCase();
     fitTemplateText();
   } else {
     drawCustomBannerPreview();
@@ -2947,6 +3021,7 @@ async function startRender(autoCleanup) {
       opacity: +(Number(bannerCfg.opacity) || 1.0).toFixed(2),
       corner_radius: parseInt(bannerCfg.cornerRadius, 10) || 0,
       brand_text: (bannerCfg.brandText || '').trim(),
+      font_family: bannerCfg.fontFamily || 'default',
       show_brand: bannerCfg.showBrand !== false,
       show_source_tab: bannerCfg.showSourceTab !== false,
       brand_logo: bannerCfg.brandLogo || '',

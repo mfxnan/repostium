@@ -583,7 +583,8 @@ final class ViewController: UIViewController,
                 showSourceTab: (b["showSourceTab"] as? Bool) ?? true,
                 brandLogoPath: (b["brandLogoPath"] as? String) ?? "",
                 customTemplatePath: (b["customTemplatePath"] as? String) ?? "",
-                textYOffset: (b["textYOffset"] as? NSNumber)?.intValue ?? 0
+                textYOffset: (b["textYOffset"] as? NSNumber)?.intValue ?? 0,
+                fontFamily: (b["fontFamily"] as? String) ?? "default"
             )
         } ?? .default
 

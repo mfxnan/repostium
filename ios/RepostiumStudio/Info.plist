@@ -36,6 +36,20 @@
     <array>
         <string>fonts/PlusJakartaSans-ExtraBold.ttf</string>
         <string>fonts/NotoSans-Bold.ttf</string>
+        <string>fonts/BebasNeue-Regular.ttf</string>
+        <string>fonts/Anton-Regular.ttf</string>
+        <string>fonts/Oswald-Bold.ttf</string>
+        <string>fonts/ArchivoBlack-Regular.ttf</string>
+        <string>fonts/LeagueSpartan-Bold.ttf</string>
+        <string>fonts/Montserrat-SemiBold.ttf</string>
+        <string>fonts/Montserrat-Bold.ttf</string>
+        <string>fonts/Sora-Bold.ttf</string>
+        <string>fonts/SpaceGrotesk-Bold.ttf</string>
+        <string>fonts/BarlowCondensed-Bold.ttf</string>
+        <string>fonts/PlayfairDisplay-Bold.ttf</string>
+        <string>fonts/Inter-Regular.ttf</string>
+        <string>fonts/Inter-Bold.ttf</string>
+        <string>fonts/SteadyCapCut-Black.ttf</string>
     </array>
     <key>UILaunchScreen</key>
     <dict>

@@ -428,10 +428,30 @@ def render(
     inner_h = max(80, y2 - y1)
     center_x = (x1 + x2) / 2.0
 
+    font_map = {
+        "default": "PlusJakartaSans-ExtraBold.ttf",
+        "steady": "SteadyCapCut-Black.ttf",
+        "bebas": "BebasNeue-Regular.ttf",
+        "anton": "Anton-Regular.ttf",
+        "oswald": "Oswald-Bold.ttf",
+        "archivo": "ArchivoBlack-Regular.ttf",
+        "spartan": "LeagueSpartan-Bold.ttf",
+        "montserrat": "Montserrat-SemiBold.ttf",
+        "montserrat_bold": "Montserrat-Bold.ttf",
+        "sora": "Sora-Bold.ttf",
+        "space": "SpaceGrotesk-Bold.ttf",
+        "barlow": "BarlowCondensed-Bold.ttf",
+        "playfair": "PlayfairDisplay-Bold.ttf",
+        "inter": "Inter-Bold.ttf",
+        "inter_reg": "Inter-Regular.ttf",
+    }
+    font_key = str(cfg.get("font_family", "default") or "default").strip().lower()
+    title_font_path = ASSETS_DIR / "fonts" / font_map.get(font_key, "PlusJakartaSans-ExtraBold.ttf")
+
     chosen_size, chosen_lines = 16, []
     last_lines = [title_up]
     for size in range(60, 15, -1):
-        fnt = _load_font(FONT_TITLE_PATH, size)
+        fnt = _load_font(title_font_path, size)
         lines = _wrap_text(draw, title_up, fnt, inner_w)
         last_lines = lines
         lh = size * 1.22
@@ -442,7 +462,7 @@ def render(
     if not chosen_lines:
         chosen_size, chosen_lines = 16, last_lines
 
-    fnt = _load_font(FONT_TITLE_PATH, chosen_size)
+    fnt = _load_font(title_font_path, chosen_size)
     lh = chosen_size * 1.22
     total_h = len(chosen_lines) * lh
     y_cursor = y1 + max(0.0, (inner_h - total_h) / 2.0)

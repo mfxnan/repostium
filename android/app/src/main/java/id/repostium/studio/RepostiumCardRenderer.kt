@@ -49,6 +49,36 @@ class RepostiumCardRenderer(private val context: Context) {
         }.getOrDefault(Typeface.DEFAULT_BOLD)
     }
 
+    private val titleFontCache = mutableMapOf<String, Typeface>()
+
+    private fun resolveTitleTypeface(fontKey: String): Typeface {
+        val k = fontKey.trim().lowercase()
+        if (k.isEmpty() || k == "default") return titleTypeface
+        titleFontCache[k]?.let { return it }
+        val fileName = when (k) {
+            "steady" -> "SteadyCapCut-Black.ttf"
+            "bebas" -> "BebasNeue-Regular.ttf"
+            "anton" -> "Anton-Regular.ttf"
+            "oswald" -> "Oswald-Bold.ttf"
+            "archivo" -> "ArchivoBlack-Regular.ttf"
+            "spartan" -> "LeagueSpartan-Bold.ttf"
+            "montserrat" -> "Montserrat-SemiBold.ttf"
+            "montserrat_bold" -> "Montserrat-Bold.ttf"
+            "sora" -> "Sora-Bold.ttf"
+            "space" -> "SpaceGrotesk-Bold.ttf"
+            "barlow" -> "BarlowCondensed-Bold.ttf"
+            "playfair" -> "PlayfairDisplay-Bold.ttf"
+            "inter" -> "Inter-Bold.ttf"
+            "inter_reg" -> "Inter-Regular.ttf"
+            else -> return titleTypeface
+        }
+        val tf = runCatching {
+            Typeface.createFromAsset(context.assets, "fonts/$fileName")
+        }.getOrDefault(titleTypeface)
+        titleFontCache[k] = tf
+        return tf
+    }
+
     private val labelTypeface: Typeface by lazy {
         runCatching {
             Typeface.createFromAsset(context.assets, "fonts/NotoSans-Bold.ttf")
@@ -400,7 +430,7 @@ class RepostiumCardRenderer(private val context: Context) {
             val txtColor = if (mode == "official") Color.rgb(11, 13, 17) else parseHexColor(banner.textColor, 1f, Color.rgb(11, 13, 17))
 
             val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                typeface = titleTypeface
+                typeface = resolveTitleTypeface(banner.fontFamily)
                 color = txtColor
             }
 

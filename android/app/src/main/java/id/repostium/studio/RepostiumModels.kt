@@ -39,7 +39,8 @@ data class BannerStyle(
     val showSourceTab: Boolean = true,
     val brandLogoUri: String = "",
     val customTemplateUri: String = "",
-    val textYOffset: Int = 0
+    val textYOffset: Int = 0,
+    val fontFamily: String = "default"
 )
 
 data class RenderRequest(

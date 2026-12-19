@@ -2,6 +2,17 @@
 
 Semua catatan perubahan resmi untuk rilis **Repostium Studio** (Android GPU APK, iOS Metal GPU IPA, Web/Termux, Desktop, dan CLI).
 
+## [v2.2.0] - 2026-12-19
+### Koleksi 15 Font Headline Bawaan Offline (Google Fonts + CapCut Steady Style)
+- **Pilihan Font Teks Langsung di Tab Teks (`100% Offline`, Langsung Terbundel di APK & IPA):**
+  - Menambahkan dropdown **Pilihan Font Teks (Bawaan Offline)** di tab **Teks** dengan pratinjau langsung (*live preview*) di layar 9:16 maupun saat render video MP4 final!
+  - **Font CapCut & Default:** `Plus Jakarta Sans ExtraBold` (Default Repostium) & **`Steady — CapCut Style`** (`SteadyCapCut-Black.ttf`, tebal & tegas bergaya neo-grotesque CapCut Steady).
+  - **Font Headline Tebal & Mencolok:** `Bebas Neue`, `Anton` (Headline Utama), `Oswald Bold` (Headline Panjang / Koran), `Archivo Black` (Judul Berita Editorial), dan `League Spartan Bold` (Breaking News).
+  - **Font Modern & Profesional:** `Montserrat SemiBold`, `Montserrat Bold`, `Sora Bold`, `Space Grotesk Bold`, `Barlow Condensed Bold`, `Playfair Display Bold`, `Inter Bold`, dan `Inter Regular`.
+- **Dukungan Penuh Native Render Engine:**
+  - Seluruh 14 file `.ttf` baru ikut terbundel otomatis di dalam **Android GPU APK (`RepostiumStudio-GPU-v2.2.0.apk`)**, **iOS Metal GPU IPA (`RepostiumStudio-iOS-v2.2.0.ipa`)**, **Web / Termux (`studio_web.py`)**, dan **CLI (`assets/render_judul.py`)** — berfungsi penuh tanpa koneksi internet.
+  - Pilihan font tersimpan otomatis di draft proyek dan berfungsi baik di **Banner Resmi** maupun **Custom Banner Builder**.
+
 ## [v2.1.0] - 2026-12-19
 ### Upgrade Timeline Pro Standar Industri + Header Bersih Sesuai Permintaan
 - **Header Atas Bersih & Minimalis (Sesuai Permintaan):**

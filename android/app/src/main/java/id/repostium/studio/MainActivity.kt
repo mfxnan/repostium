@@ -828,7 +828,8 @@ class MainActivity : AppCompatActivity() {
                             showSourceTab = bObj.optBoolean("showSourceTab", true),
                             brandLogoUri = bObj.optString("brandLogoUri", ""),
                             customTemplateUri = bObj.optString("customTemplateUri", ""),
-                            textYOffset = bObj.optInt("textYOffset", 0)
+                            textYOffset = bObj.optInt("textYOffset", 0),
+                            fontFamily = bObj.optString("fontFamily", "default")
                         )
                     } else {
                         BannerStyle()

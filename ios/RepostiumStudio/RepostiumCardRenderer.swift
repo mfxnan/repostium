@@ -22,6 +22,36 @@ final class RepostiumCardRenderer {
 
     private lazy var titleCGFont: CGFont? = loadBundledCGFont(named: "PlusJakartaSans-ExtraBold")
     private lazy var labelCGFont: CGFont? = loadBundledCGFont(named: "NotoSans-Bold")
+    private var titleFontCache: [String: CGFont] = [:]
+
+    private func resolveTitleCGFont(for key: String) -> CGFont? {
+        let k = key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if k.isEmpty || k == "default" { return titleCGFont }
+        if let cached = titleFontCache[k] { return cached }
+        let name: String
+        switch k {
+        case "steady": name = "SteadyCapCut-Black"
+        case "bebas": name = "BebasNeue-Regular"
+        case "anton": name = "Anton-Regular"
+        case "oswald": name = "Oswald-Bold"
+        case "archivo": name = "ArchivoBlack-Regular"
+        case "spartan": name = "LeagueSpartan-Bold"
+        case "montserrat": name = "Montserrat-SemiBold"
+        case "montserrat_bold": name = "Montserrat-Bold"
+        case "sora": name = "Sora-Bold"
+        case "space": name = "SpaceGrotesk-Bold"
+        case "barlow": name = "BarlowCondensed-Bold"
+        case "playfair": name = "PlayfairDisplay-Bold"
+        case "inter": name = "Inter-Bold"
+        case "inter_reg": name = "Inter-Regular"
+        default: return titleCGFont
+        }
+        if let loaded = loadBundledCGFont(named: name) {
+            titleFontCache[k] = loaded
+            return loaded
+        }
+        return titleCGFont
+    }
 
     private lazy var baseTemplateFull: UIImage = {
         guard let path = Bundle.main.path(forResource: "repostium_textbox", ofType: "png"),
@@ -389,11 +419,12 @@ final class RepostiumCardRenderer {
                 paragraph.alignment = .center
                 paragraph.lineHeightMultiple = 1.08
 
+                let activeTitleFont = resolveTitleCGFont(for: banner.fontFamily)
                 var chosenAttrs: [NSAttributedString.Key: Any] = [:]
                 var chosenHeight: CGFloat = innerH
 
                 for sizePt in stride(from: 60, through: 16, by: -1) {
-                    let f = makeFont(cgFont: titleCGFont, size: CGFloat(sizePt), fallbackWeight: .heavy)
+                    let f = makeFont(cgFont: activeTitleFont, size: CGFloat(sizePt), fallbackWeight: .heavy)
                     let attrs: [NSAttributedString.Key: Any] = [
                         .font: f,
                         .foregroundColor: txtColor,
@@ -418,7 +449,7 @@ final class RepostiumCardRenderer {
                     let fallbackPara = NSMutableParagraphStyle()
                     fallbackPara.alignment = .center
                     fallbackPara.lineHeightMultiple = 1.04
-                    let f = makeFont(cgFont: titleCGFont, size: 16, fallbackWeight: .heavy)
+                    let f = makeFont(cgFont: activeTitleFont, size: 16, fallbackWeight: .heavy)
                     chosenAttrs = [
                         .font: f,
                         .foregroundColor: txtColor,

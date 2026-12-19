@@ -39,6 +39,7 @@ struct BannerStyle {
     let brandLogoPath: String
     let customTemplatePath: String
     let textYOffset: Int
+    let fontFamily: String
 
     static let `default` = BannerStyle(
         mode: "official",
@@ -55,7 +56,8 @@ struct BannerStyle {
         showSourceTab: true,
         brandLogoPath: "",
         customTemplatePath: "",
-        textYOffset: 0
+        textYOffset: 0,
+        fontFamily: "default"
     )
 }
 
