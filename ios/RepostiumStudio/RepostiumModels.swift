@@ -61,6 +61,16 @@ struct BannerStyle {
     )
 }
 
+struct OverlayItem {
+    let dataUrl: String
+    let start: Double
+    let end: Double
+    let x: Double
+    let y: Double
+    let scale: Double
+    let opacity: Double
+}
+
 struct RenderRequest {
     let slug: String
     let source: String
@@ -72,6 +82,7 @@ struct RenderRequest {
     let boxScale: Double
     let cards: [CardItem]
     let clips: [ClipItem]
+    let overlays: [OverlayItem]
     let youtubeTitle: String
     let hashtags: String
     let pinnedComment: String

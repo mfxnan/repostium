@@ -2361,18 +2361,48 @@ function stepFrame(dir) {
   syncPlayheadUI(true);
 }
 
+let _webTrimActive = false;
+function _getEvClientX(e) {
+  if (e.touches && e.touches.length) return e.touches[0].clientX;
+  if (e.changedTouches && e.changedTouches.length) return e.changedTouches[0].clientX;
+  return e.clientX;
+}
+function _bindWebWindowTrim(onMoveFn, onUpFn) {
+  const vp = document.getElementById('tlViewport');
+  _webTrimActive = true;
+  if (vp) vp.style.overflowX = 'hidden';
+  const moveWrap = (me) => { if (me.cancelable) me.preventDefault(); onMoveFn(_getEvClientX(me)); };
+  const upWrap = () => {
+    _webTrimActive = false;
+    if (vp) vp.style.overflowX = '';
+    window.removeEventListener('pointermove', moveWrap);
+    window.removeEventListener('pointerup', upWrap);
+    window.removeEventListener('pointercancel', upWrap);
+    window.removeEventListener('touchmove', moveWrap);
+    window.removeEventListener('touchend', upWrap);
+    window.removeEventListener('touchcancel', upWrap);
+    showDragTip('');
+    onUpFn();
+  };
+  window.addEventListener('pointermove', moveWrap, { passive: false });
+  window.addEventListener('pointerup', upWrap);
+  window.addEventListener('pointercancel', upWrap);
+  window.addEventListener('touchmove', moveWrap, { passive: false });
+  window.addEventListener('touchend', upWrap);
+  window.addEventListener('touchcancel', upWrap);
+}
+
 function startClipTrimDrag(ev, idx, edge) {
   ev.stopPropagation();
-  ev.preventDefault();
+  if (ev.cancelable) ev.preventDefault();
+  if (_webTrimActive) return;
   const c = clips[idx];
   if (!c) return;
   if (tlPlaying) stopTimelinePlay();
-  const vp = document.getElementById('tlViewport');
-  if (vp) vp.style.overflowX = 'hidden';
   pushTimelineUndo();
   selectedClipIdx = idx;
   tlSelType = 'clip';
-  const startX = ev.clientX;
+  const startX = _getEvClientX(ev);
   const origT0 = Number(c.t0) || 0;
   const origT1 = Number(c.t1) || (origT0 + (Number(c.dur) || 1));
   const origDur = Number(c.dur) || 1;
@@ -2382,10 +2412,8 @@ function startClipTrimDrag(ev, idx, edge) {
   let startOnTl = 0;
   for (let i = 0; i < idx; i++) startOnTl += (parseFloat(clips[i].dur) || 0);
 
-  const onMove = (me) => {
-    me.preventDefault();
-    const dx = me.clientX - startX;
-    const dSec = dx / tlZoomPx;
+  _bindWebWindowTrim((cx) => {
+    const dSec = (cx - startX) / tlZoomPx;
     if (isImg) {
       const nd = +Math.max(0.5, Math.min(600, origDur + (edge === 'right' ? dSec : -dSec))).toFixed(2);
       c.t0 = 0; c.t1 = nd; c.dur = nd;
@@ -2410,58 +2438,35 @@ function startClipTrimDrag(ev, idx, edge) {
     }
     clipsAuto = false;
     renderNleTimeline();
-  };
-
-  const onUp = () => {
-    if (vp) vp.style.overflowX = '';
-    window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', onUp);
-    window.removeEventListener('pointercancel', onUp);
-    showDragTip('');
+  }, () => {
     renderClipsList();
     saveDraft();
-  };
-  window.addEventListener('pointermove', onMove, { passive: false });
-  window.addEventListener('pointerup', onUp);
-  window.addEventListener('pointercancel', onUp);
+  });
 }
 
 function startCardResizeDrag(ev, idx, edge = 'right') {
   ev.stopPropagation();
-  ev.preventDefault();
+  if (ev.cancelable) ev.preventDefault();
+  if (_webTrimActive) return;
   const card = cards[idx];
   if (!card) return;
   if (tlPlaying) stopTimelinePlay();
-  const vp = document.getElementById('tlViewport');
-  if (vp) vp.style.overflowX = 'hidden';
   pushTimelineUndo();
   selectedCardIdx = idx;
   tlSelType = 'card';
-  const startX = ev.clientX;
+  const startX = _getEvClientX(ev);
   const origDur = Math.max(0.5, parseFloat(card.dur) || 5);
 
-  const onMove = (me) => {
-    me.preventDefault();
-    const dx = me.clientX - startX;
-    const dSec = (edge === 'left' ? -dx : dx) / tlZoomPx;
+  _bindWebWindowTrim((cx) => {
+    const dSec = (edge === 'left' ? -(cx - startX) : (cx - startX)) / tlZoomPx;
     const nd = +Math.max(0.5, Math.min(180, origDur + dSec)).toFixed(1);
     card.dur = nd;
-    showDragTip(`Kartu #${idx + 1}: ${nd.toFixed(1)}s`, Math.max(8, me.clientX - (document.getElementById('tlCanvas')?.getBoundingClientRect().left || 0)));
+    showDragTip(`Kartu #${idx + 1}: ${nd.toFixed(1)}s`, Math.max(8, cx - (document.getElementById('tlCanvas')?.getBoundingClientRect().left || 0)));
     renderNleTimeline();
-  };
-
-  const onUp = () => {
-    if (vp) vp.style.overflowX = '';
-    window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', onUp);
-    window.removeEventListener('pointercancel', onUp);
-    showDragTip('');
+  }, () => {
     renderCardsEditor();
     saveDraft();
-  };
-  window.addEventListener('pointermove', onMove, { passive: false });
-  window.addEventListener('pointerup', onUp);
-  window.addEventListener('pointercancel', onUp);
+  });
 }
 
 function selectTimelineCard(idx) {
@@ -2778,7 +2783,7 @@ function renderNleTimeline() {
         const bm = bahan.find(x => x.src === c.src);
         const thumbBg = (bm && bm.type === 'image') ? `background-image:url('/files/bahan/${encodeURIComponent(nm)}');` : '';
         const handles = isAct
-          ? `<div class="tl-handle left" onpointerdown="startClipTrimDrag(event,${i},'left')" title="Geser Trim In"></div><div class="tl-handle right" onpointerdown="startClipTrimDrag(event,${i},'right')" title="Geser Trim Out"></div>`
+          ? `<div class="tl-handle left" ontouchstart="startClipTrimDrag(event,${i},'left')" onpointerdown="startClipTrimDrag(event,${i},'left')" title="Geser Trim In"></div><div class="tl-handle right" ontouchstart="startClipTrimDrag(event,${i},'right')" onpointerdown="startClipTrimDrag(event,${i},'right')" title="Geser Trim Out"></div>`
           : '';
         return `<div class="tl-seg ${isAct ? 'active' : ''} ${c.mute_audio ? 'muted' : ''}" style="left:${left.toFixed(1)}px;width:${width.toFixed(1)}px;${thumbBg}" onclick="selectClip(${i})" title="${tlEsc(nm)} (${dur.toFixed(1)}s)">${handles}<span>${c.mute_audio ? '🔇 ' : ''}#${i + 1} ${dur.toFixed(1)}s</span></div>`;
       }).join('');
@@ -2797,7 +2802,7 @@ function renderNleTimeline() {
         const isAct = tlSelType === 'card' && selectedCardIdx === i;
         const snip = String(c.text || '').replace(/\s+/g, ' ').trim().slice(0, 18);
         const handle = isAct
-          ? `<div class="tl-handle right" onpointerdown="startCardResizeDrag(event,${i})" title="Geser Durasi Teks"></div>`
+          ? `<div class="tl-handle left" ontouchstart="startCardResizeDrag(event,${i},'left')" onpointerdown="startCardResizeDrag(event,${i},'left')" title="Geser Awal Teks"></div><div class="tl-handle right" ontouchstart="startCardResizeDrag(event,${i},'right')" onpointerdown="startCardResizeDrag(event,${i},'right')" title="Geser Durasi Teks"></div>`
           : '';
         return `<div class="tl-seg card-seg ${isAct ? 'active' : ''}" style="left:${left.toFixed(1)}px;width:${width.toFixed(1)}px" onclick="selectTimelineCard(${i})" title="Kartu #${i + 1} (${Number(c.dur || 5).toFixed(1)}s)">${handle}<span>#${i + 1} ${tlEsc(snip || 'Teks')}</span></div>`;
       }).join('');

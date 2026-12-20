@@ -588,6 +588,23 @@ final class ViewController: UIViewController,
             )
         } ?? .default
 
+        let rawOverlays = (obj["overlays"] as? [[String: Any]]) ?? []
+        let overlays: [OverlayItem] = rawOverlays.compactMap { ov in
+            let dataUrl = (ov["dataUrl"] as? String) ?? ""
+            let st = (ov["start"] as? NSNumber)?.doubleValue ?? 0.0
+            let en = (ov["end"] as? NSNumber)?.doubleValue ?? 0.0
+            guard !dataUrl.isEmpty, en > st + 0.05 else { return nil }
+            return OverlayItem(
+                dataUrl: dataUrl,
+                start: st,
+                end: en,
+                x: (ov["x"] as? NSNumber)?.doubleValue ?? 0.5,
+                y: (ov["y"] as? NSNumber)?.doubleValue ?? 0.36,
+                scale: (ov["scale"] as? NSNumber)?.doubleValue ?? 0.42,
+                opacity: (ov["opacity"] as? NSNumber)?.doubleValue ?? 1.0
+            )
+        }
+
         let req = RenderRequest(
             slug: (obj["slug"] as? String) ?? "berita_repostium",
             source: (obj["source"] as? String) ?? "sc/",
@@ -599,6 +616,7 @@ final class ViewController: UIViewController,
             boxScale: (obj["boxScale"] as? NSNumber)?.doubleValue ?? 1.0,
             cards: cards,
             clips: clips,
+            overlays: overlays,
             youtubeTitle: (obj["youtubeTitle"] as? String) ?? "",
             hashtags: (obj["hashtags"] as? String) ?? "#Repostium #RepostiumMedia",
             pinnedComment: (obj["pinnedComment"] as? String) ?? "",

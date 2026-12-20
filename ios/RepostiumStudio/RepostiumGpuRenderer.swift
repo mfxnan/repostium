@@ -49,8 +49,19 @@ struct ScheduledCardCI {
     let image: CIImage
 }
 
+struct ScheduledOverlayCI {
+    let startSec: Double
+    let endSec: Double
+    let image: CIImage
+    let x: Double
+    let y: Double
+    let scale: Double
+    let opacity: Double
+}
+
 struct CompositorConfig {
     let schedule: [ScheduledCardCI]
+    let overlays: [ScheduledOverlayCI]
     let totalDurSec: Double
     let boxX: Double
     let boxY: Double
@@ -143,6 +154,31 @@ final class RepostiumMetalCompositor: NSObject, AVVideoCompositing {
         RepostiumCompositorStore.lock.lock()
         let cfg = RepostiumCompositorStore.current
         RepostiumCompositorStore.lock.unlock()
+
+        if let cfg = cfg {
+            let t = CMTimeGetSeconds(request.compositionTime)
+            // Composite timed O1 PiP overlays beneath the news banner
+            for ov in cfg.overlays where t >= ov.startSec && t <= ov.endSec {
+                var img = ov.image
+                let op = CGFloat(max(0.05, min(1.0, ov.opacity)))
+                if op < 0.999, let faded = CIFilter(name: "CIColorMatrix", parameters: [
+                    kCIInputImageKey: img,
+                    "inputAVector": CIVector(x: 0, y: 0, z: 0, w: op)
+                ])?.outputImage {
+                    img = faded
+                }
+                let ext = img.extent
+                guard ext.width > 1, ext.height > 1 else { continue }
+                let targetW = Self.outW * CGFloat(max(0.10, min(0.95, ov.scale)))
+                let sc = targetW / ext.width
+                let cx = Self.outW * CGFloat(max(0.05, min(0.95, ov.x)))
+                let cy = Self.outH * CGFloat(1.0 - max(0.05, min(0.95, ov.y)))
+                let tx = CGAffineTransform(translationX: -ext.midX, y: -ext.midY)
+                    .scaledBy(x: sc, y: sc)
+                    .translatedBy(x: cx / sc, y: cy / sc)
+                frame = img.transformed(by: tx).composited(over: frame).cropped(to: Self.outRect)
+            }
+        }
 
         if let cfg = cfg, !cfg.schedule.isEmpty {
             let t = CMTimeGetSeconds(request.compositionTime)
@@ -437,9 +473,30 @@ final class RepostiumGpuRenderer {
         log(String(format: "[2/3] Menyiapkan overlay banner (mode: %@, durasi aktual %.2fs)...", req.banner.mode, actualTimelineSec))
 
         let schedule = buildCardSchedule(cards: req.cards, sourceLabel: req.source, totalDurSec: actualTimelineSec, banner: req.banner)
+        let overlayCIs: [ScheduledOverlayCI] = req.overlays.compactMap { ov in
+            let b64: String = {
+                if let comma = ov.dataUrl.firstIndex(of: ",") {
+                    return String(ov.dataUrl[ov.dataUrl.index(after: comma)...])
+                }
+                return ov.dataUrl
+            }()
+            guard let data = Data(base64Encoded: b64, options: .ignoreUnknownCharacters),
+                  let uiImg = UIImage(data: data),
+                  let cgImg = uiImg.cgImage else { return nil }
+            return ScheduledOverlayCI(
+                startSec: max(0.0, ov.start),
+                endSec: max(ov.start + 0.1, ov.end),
+                image: CIImage(cgImage: cgImg),
+                x: ov.x,
+                y: ov.y,
+                scale: ov.scale,
+                opacity: ov.opacity
+            )
+        }
         RepostiumCompositorStore.lock.lock()
         RepostiumCompositorStore.current = CompositorConfig(
             schedule: schedule,
+            overlays: overlayCIs,
             totalDurSec: actualTimelineSec,
             boxX: req.boxX,
             boxY: req.boxY,

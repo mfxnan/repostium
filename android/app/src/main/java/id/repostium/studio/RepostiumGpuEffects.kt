@@ -288,3 +288,33 @@ class RepostiumCardOverlay(
             .build()
     }
 }
+
+@UnstableApi
+class RepostiumPipOverlay(
+    private val bitmap: Bitmap,
+    private val startUs: Long,
+    private val endUs: Long,
+    xFrac: Float = 0.5f,
+    yFrac: Float = 0.36f,
+    opacity: Float = 1.0f
+) : BitmapOverlay() {
+
+    private val emptyBmp: Bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
+    private val bgAnchorX = (xFrac.coerceIn(0.05f, 0.95f) * 2.0f) - 1.0f
+    private val bgAnchorY = 1.0f - 2.0f * (yFrac.coerceIn(0.05f, 0.95f))
+    private val alphaVal = opacity.coerceIn(0.05f, 1.0f)
+
+    override fun getBitmap(presentationTimeUs: Long): Bitmap {
+        return if (presentationTimeUs in startUs..endUs) bitmap else emptyBmp
+    }
+
+    override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
+        val active = presentationTimeUs in startUs..endUs
+        return OverlaySettings.Builder()
+            .setAlphaScale(if (active) alphaVal else 0f)
+            .setScale(1f, 1f)
+            .setBackgroundFrameAnchor(bgAnchorX, bgAnchorY)
+            .setOverlayFrameAnchor(0f, 0f)
+            .build()
+    }
+}

@@ -43,6 +43,16 @@ data class BannerStyle(
     val fontFamily: String = "default"
 )
 
+data class OverlayItem(
+    val dataUrl: String,
+    val start: Float,
+    val end: Float,
+    val x: Float = 0.5f,
+    val y: Float = 0.36f,
+    val scale: Float = 0.42f,
+    val opacity: Float = 1.0f
+)
+
 data class RenderRequest(
     val slug: String,
     val source: String,
@@ -54,6 +64,7 @@ data class RenderRequest(
     val boxScale: Float = 1.0f,
     val cards: List<CardItem>,
     val clips: List<ClipItem>,
+    val overlays: List<OverlayItem> = emptyList(),
     val youtubeTitle: String,
     val hashtags: String,
     val pinnedComment: String,

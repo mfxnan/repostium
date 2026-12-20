@@ -2,6 +2,19 @@
 
 Semua catatan perubahan resmi untuk rilis **Repostium Studio** (Android GPU APK, iOS Metal GPU IPA, Web/Termux, Desktop, dan CLI).
 
+## [v2.4.0] - 2026-12-20
+### Playhead Diam di Tengah ala CapCut Mobile + Track Overlay / PiP (`O1`) + Fix Total Trim Sentuh di HP
+- **Playhead Statis di Tengah (*CapCut Mobile Style*):**
+  - Jarum playhead putih kini **diam persis di tengah layar timeline (`left: 50%`)**, sementara seluruh track (`V1`, `O1`, `T1`, `A1`) meluncur mulus saat timeline digeser ke kiri/kanan dengan padding otomatis setengah lebar layar (`--tl-half`).
+  - Preview video 9:16, kartu teks, dan overlay PiP otomatis sinkron mengikuti posisi timeline di bawah garis tengah secara real-time, termasuk saat *pinch-to-zoom* 2 jari.
+- **Track Overlay / Picture-in-Picture (`O1`, `#594A82`, `38dp`) + Render Native GPU:**
+  - Tambahkan gambar/PNG/screenshot berita melayang di atas video pada rentang waktu tertentu (`[start, end]`) langsung lewat tombol **PiP (`O1`)** di rail kiri atau pil *Tambahkan overlay / gambar PiP*.
+  - Dilengkapi **Contextual Overlay Dock** (`+ Overlay`, `Kecil/Besar`, `Naik/Turun`, `Kiri/Kanan`, `Duplikat`, `Hapus`), drag untuk geser posisi waktu di track `O1`, serta trim kiri/kanan.
+  - Terintegrasi penuh ke pipeline GPU native: **Android Media3 (`RepostiumPipOverlay` / `OverlayEffect`)** dan **iOS Metal CoreImage (`ScheduledOverlayCI`)** sehingga overlay ikut terekspor mulus di MP4 1080×1920 di bawah banner berita.
+- **Fix Total Geser Trim In & Out di Layar Sentuh HP (`V1`, `O1`, `T1`, `A1`):**
+  - Memperbaiki masalah trim yang masih gagal di WebView Android/iOS asli karena scroll horizontal WebView membajak `pointermove` dan memicu `pointercancel`. Kini seluruh handle trim mengikat **dual `ontouchstart` + `touchmove` (`passive: false` + `preventDefault()`) sekaligus `pointer*` pada `window`**, sehingga geser Trim In maupun Trim Out bekerja mulus pada **Video (`V1`), Overlay (`O1`), Teks (`T1`), dan Audio BGM (`A1`)**.
+- **Sinkron di Semua Platform:** Tersedia di **Android GPU (`RepostiumStudio-GPU-v2.4.0.apk`)**, **iOS Metal GPU (`RepostiumStudio-iOS-v2.4.0.ipa`)**, dan **Web / Termux (`studio_web.py`)**.
+
 ## [v2.3.0] - 2026-12-20
 ### Perbaikan Besar Gestur Timeline (Sesuai Part 8 & Part 9 `timeline.md`)
 - **Fix Handle Trim Tidak Lagi Putus Saat Diseret (`V1` & `T1`):**

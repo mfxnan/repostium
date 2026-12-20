@@ -835,6 +835,30 @@ class MainActivity : AppCompatActivity() {
                         BannerStyle()
                     }
 
+                    val overlaysArr = obj.optJSONArray("overlays")
+                    val overlays = mutableListOf<OverlayItem>()
+                    if (overlaysArr != null) {
+                        for (i in 0 until overlaysArr.length()) {
+                            val ov = overlaysArr.optJSONObject(i) ?: continue
+                            val dataUrl = ov.optString("dataUrl", "")
+                            val st = ov.optDouble("start", 0.0).toFloat()
+                            val en = ov.optDouble("end", 0.0).toFloat()
+                            if (dataUrl.isNotEmpty() && en > st + 0.05f) {
+                                overlays.add(
+                                    OverlayItem(
+                                        dataUrl = dataUrl,
+                                        start = st,
+                                        end = en,
+                                        x = ov.optDouble("x", 0.5).toFloat(),
+                                        y = ov.optDouble("y", 0.36).toFloat(),
+                                        scale = ov.optDouble("scale", 0.42).toFloat(),
+                                        opacity = ov.optDouble("opacity", 1.0).toFloat()
+                                    )
+                                )
+                            }
+                        }
+                    }
+
                     val req = RenderRequest(
                         slug = obj.optString("slug", "berita_repostium"),
                         source = obj.optString("source", "sc/"),
@@ -846,6 +870,7 @@ class MainActivity : AppCompatActivity() {
                         boxScale = obj.optDouble("boxScale", 1.0).toFloat(),
                         cards = cards,
                         clips = clips,
+                        overlays = overlays,
                         youtubeTitle = obj.optString("youtubeTitle", ""),
                         hashtags = obj.optString("hashtags", "#Repostium #RepostiumMedia"),
                         pinnedComment = obj.optString("pinnedComment", ""),

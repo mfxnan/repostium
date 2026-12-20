@@ -181,7 +181,32 @@ class RepostiumGpuRenderer(private val context: Context) {
         activeBitmapsToRecycle.forEach { if (!it.isRecycled) it.recycle() }
         activeBitmapsToRecycle.clear()
         val schedule = buildCardSchedule(req.cards, req.source, totalDurUs, activeBitmapsToRecycle, req.banner)
-        val overlays = listOf<TextureOverlay>(
+        val overlays = mutableListOf<TextureOverlay>()
+        for (ov in req.overlays) {
+            val comma = ov.dataUrl.indexOf(',')
+            val b64 = if (comma >= 0) ov.dataUrl.substring(comma + 1) else ov.dataUrl
+            val decoded = runCatching {
+                val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+                android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            }.getOrNull() ?: continue
+            val targetW = (RepostiumCardRenderer.OUT_W * ov.scale.coerceIn(0.10f, 0.95f)).toInt().coerceAtLeast(32)
+            val aspect = decoded.height.toFloat() / decoded.width.coerceAtLeast(1).toFloat()
+            val targetH = (targetW * aspect).toInt().coerceAtLeast(32)
+            val scaled = Bitmap.createScaledBitmap(decoded, targetW, targetH, true)
+            if (scaled !== decoded) decoded.recycle()
+            activeBitmapsToRecycle.add(scaled)
+            overlays.add(
+                RepostiumPipOverlay(
+                    bitmap = scaled,
+                    startUs = max(0L, (ov.start * 1_000_000f).toLong()),
+                    endUs = max(100_000L, (ov.end * 1_000_000f).toLong()),
+                    xFrac = ov.x,
+                    yFrac = ov.y,
+                    opacity = ov.opacity
+                )
+            )
+        }
+        overlays.add(
             RepostiumCardOverlay(
                 schedule = schedule,
                 totalDurUs = totalDurUs,
