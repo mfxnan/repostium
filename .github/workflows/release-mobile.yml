@@ -19,10 +19,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '17'
@@ -32,6 +32,12 @@ jobs:
         with:
           channel: 'stable'
           cache: true
+
+      - name: Analyze & test Flutter app
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter test
 
       - name: Ensure Android SDK 35 & Build Tools
         run: |
@@ -52,7 +58,6 @@ jobs:
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$REPOSTIUM_KEYSTORE_FILE"
           trap 'rm -f "$REPOSTIUM_KEYSTORE_FILE"' EXIT
 
-          flutter pub get
           flutter build apk --release
           APK_OUT="build/app/outputs/flutter-apk/app-release.apk"
           test -f "$APK_OUT"
@@ -64,7 +69,7 @@ jobs:
           ls -lh RepostiumStudio-GPU.apk
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: RepostiumStudio-GPU-apk
           path: RepostiumStudio-GPU.apk
@@ -74,7 +79,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -102,7 +107,7 @@ jobs:
           ls -lh RepostiumStudio-iOS.ipa
 
       - name: Upload IPA artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: RepostiumStudio-iOS-ipa
           path: RepostiumStudio-iOS.ipa
@@ -113,17 +118,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Download APK artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: RepostiumStudio-GPU-apk
 
       - name: Download IPA artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: RepostiumStudio-iOS-ipa
 
