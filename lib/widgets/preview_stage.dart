@@ -26,6 +26,49 @@ class PreviewStage extends StatelessWidget {
     return fallback;
   }
 
+  /// Computes the largest font size (scaled to stage) where the wrapped text fits
+  /// completely inside [maxWidth] x [maxHeight] without overflowing or truncating.
+  double _computeAutoFitFontSize({
+    required String text,
+    required String fontFamily,
+    required FontWeight fontWeight,
+    required double maxWidth,
+    required double maxHeight,
+    required double maxFontSize,
+    required double minFontSize,
+    double lineHeight = 1.14,
+  }) {
+    if (text.trim().isEmpty || maxWidth <= 4 || maxHeight <= 4) {
+      return minFontSize;
+    }
+    double lo = minFontSize;
+    double hi = maxFontSize;
+    double best = minFontSize;
+    for (int iter = 0; iter < 12; iter++) {
+      final mid = (lo + hi) * 0.5;
+      final tp = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: TextStyle(
+            fontFamily: fontFamily,
+            fontWeight: fontWeight,
+            fontSize: mid,
+            height: lineHeight,
+          ),
+        ),
+        textAlign: TextAlign.center,
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: maxWidth);
+      if (tp.height <= maxHeight && tp.width <= maxWidth + 0.5) {
+        best = mid;
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    return best;
+  }
+
   Widget _buildNativeVideoLayer() {
     if (kIsWeb) return const SizedBox.shrink();
     if (defaultTargetPlatform == TargetPlatform.android) {
@@ -218,8 +261,23 @@ class PreviewStage extends StatelessWidget {
     );
   }
 
+  /// Matches Android RepostiumCardRenderer.kt & iOS RepostiumCardRenderer.swift pixel-for-pixel:
+  /// - Dark source tab: x=142..256 (w=114), y=1469..1502 (h=33) on 1080x1920
+  /// - Safe text box:   x=108..972 (w=864), y=1522..1736 (h=214) on 1080x1920
   Widget _buildOfficialBanner(double stageW, double stageH, String cardText, FontOption fontOpt) {
     final sc = stageW / 1080.0;
+    final safeW = 864.0 * sc;
+    final safeH = 214.0 * sc;
+    final fittedFontSize = _computeAutoFitFontSize(
+      text: cardText,
+      fontFamily: fontOpt.family,
+      fontWeight: fontOpt.weight,
+      maxWidth: safeW - 4 * sc,
+      maxHeight: safeH - 4 * sc,
+      maxFontSize: 58.0 * sc,
+      minFontSize: 14.0 * sc,
+    );
+
     return IgnorePointer(
       child: Stack(
         fit: StackFit.expand,
@@ -229,12 +287,12 @@ class PreviewStage extends StatelessWidget {
             fit: BoxFit.fill,
             errorBuilder: (_, __, ___) => const SizedBox.shrink(),
           ),
-          // SC/<akun> dark tab (x: 112..258, y: 1416..1452 on 1080x1920)
+          // SC/<akun> dark tab (exact native coordinates: x: 142..256, y: 1469..1502)
           Positioned(
-            left: 112 * sc,
-            top: 1416 * sc,
-            width: 146 * sc,
-            height: 36 * sc,
+            left: 142 * sc,
+            top: 1469 * sc,
+            width: 114 * sc,
+            height: 33 * sc,
             child: Center(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
@@ -242,7 +300,7 @@ class PreviewStage extends StatelessWidget {
                   ctrl.sourceLabel.trim().isEmpty ? 'sc/' : ctrl.sourceLabel.trim(),
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 18 * sc,
+                    fontSize: 17 * sc,
                     fontWeight: FontWeight.w700,
                     fontFamily: 'Inter',
                   ),
@@ -250,29 +308,24 @@ class PreviewStage extends StatelessWidget {
               ),
             ),
           ),
-          // ALL-CAPS centered headline inside yellow box (x: 96..984, y: 1485..1725 on 1080x1920)
+          // ALL-CAPS centered headline strictly inside safe yellow box (x: 108..972, y: 1522..1736)
           Positioned(
-            left: 96 * sc,
-            top: (1485 + ctrl.banner.textYOffset) * sc,
-            width: 888 * sc,
-            height: 235 * sc,
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: SizedBox(
-                  width: 888 * sc,
-                  child: Text(
-                    cardText,
-                    textAlign: TextAlign.center,
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: const Color(0xFF0B0D11),
-                      fontFamily: fontOpt.family,
-                      fontWeight: fontOpt.weight,
-                      fontSize: 52 * sc,
-                      height: 1.15,
-                    ),
+            left: 108 * sc,
+            top: (1522 + ctrl.banner.textYOffset) * sc,
+            width: safeW,
+            height: safeH,
+            child: ClipRect(
+              child: Center(
+                child: Text(
+                  cardText,
+                  textAlign: TextAlign.center,
+                  softWrap: true,
+                  style: TextStyle(
+                    color: const Color(0xFF0B0D11),
+                    fontFamily: fontOpt.family,
+                    fontWeight: fontOpt.weight,
+                    fontSize: fittedFontSize,
+                    height: 1.14,
                   ),
                 ),
               ),
@@ -293,6 +346,17 @@ class PreviewStage extends StatelessWidget {
     final cx = stageW * (0.5 + ctrl.boxX.clamp(-0.35, 0.35));
     final cy = stageH * ctrl.boxY.clamp(0.12, 0.88);
     final rad = ctrl.banner.cornerRadius.clamp(0, 48) * (stageW / 1080.0);
+    final innerW = (boxW - 24).clamp(40.0, stageW);
+    final innerH = stageH * 0.14;
+    final fittedSize = _computeAutoFitFontSize(
+      text: cardText,
+      fontFamily: fontOpt.family,
+      fontWeight: fontOpt.weight,
+      maxWidth: innerW,
+      maxHeight: innerH,
+      maxFontSize: (stageW * 0.055).clamp(11.0, 22.0),
+      minFontSize: 7.0,
+    );
 
     return Positioned(
       left: cx - boxW / 2,
@@ -332,17 +396,21 @@ class PreviewStage extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    cardText,
-                    textAlign: TextAlign.center,
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: fg,
-                      fontFamily: fontOpt.family,
-                      fontWeight: fontOpt.weight,
-                      fontSize: (stageW * 0.052).clamp(11.0, 22.0),
-                      height: 1.15,
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: innerH),
+                    child: Center(
+                      child: Text(
+                        cardText,
+                        textAlign: TextAlign.center,
+                        softWrap: true,
+                        style: TextStyle(
+                          color: fg,
+                          fontFamily: fontOpt.family,
+                          fontWeight: fontOpt.weight,
+                          fontSize: fittedSize,
+                          height: 1.14,
+                        ),
+                      ),
                     ),
                   ),
                   if (ctrl.banner.showBrand && ctrl.banner.brandText.trim().isNotEmpty) ...[

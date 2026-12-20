@@ -195,24 +195,24 @@ class _CapCutTimelineState extends State<CapCutTimeline> {
                                   width: 12,
                                   height: 12,
                                   transform: Matrix4.translationValues(-5, 0, 0),
-                                  decoration: const BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.vertical(
+                                  decoration: BoxDecoration(
+                                    color: isDark ? Colors.white : const Color(0xFF11141B),
+                                    borderRadius: const BorderRadius.vertical(
                                       top: Radius.circular(3),
                                       bottom: Radius.circular(6),
                                     ),
                                     boxShadow: [
-                                      BoxShadow(color: Colors.black54, blurRadius: 4),
+                                      BoxShadow(color: isDark ? Colors.black54 : Colors.white70, blurRadius: 4),
                                     ],
                                   ),
                                 ),
                                 Expanded(
                                   child: Container(
                                     width: 2,
-                                    decoration: const BoxDecoration(
-                                      color: Colors.white,
+                                    decoration: BoxDecoration(
+                                      color: isDark ? Colors.white : const Color(0xFF11141B),
                                       boxShadow: [
-                                        BoxShadow(color: Colors.black45, blurRadius: 3),
+                                        BoxShadow(color: isDark ? Colors.black45 : Colors.white70, blurRadius: 3),
                                       ],
                                     ),
                                   ),

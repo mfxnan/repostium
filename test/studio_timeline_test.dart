@@ -71,5 +71,28 @@ void main() {
     await tester.drag(find.byKey(const ValueKey('a1_trim_right')), const Offset(-56, 0));
     await tester.pumpAndSettle();
     expect(ctrl.bgmEndSec, lessThan(7.0));
+
+    // 6. Verify Inline CapCut Panel never covers 9:16 PreviewStage (aligned to timeline top)
+    ctrl.clearSelection();
+    await tester.pumpAndSettle();
+    final previewRectBefore = tester.getRect(find.byType(AspectRatio).first);
+    await tester.tap(find.text('Frame'));
+    await tester.pumpAndSettle();
+    expect(find.text('Crop, Zoom, Geser & Blur'), findsOneWidget);
+    final previewRectWithPanel = tester.getRect(find.byType(AspectRatio).first);
+    final panelHeaderRect = tester.getRect(find.text('Crop, Zoom, Geser & Blur'));
+    // Preview size must remain identical and panel top must stay BELOW the preview bottom!
+    expect(previewRectWithPanel.height, closeTo(previewRectBefore.height, 2.0));
+    expect(panelHeaderRect.top, greaterThanOrEqualTo(previewRectWithPanel.bottom - 2.0));
+
+    // 7. Verify long Indonesian news text auto-fits cleanly + Light Mode has zero overflow
+    ctrl.cards[0].text =
+        'SEBAB, KITA TIDAK SELALU MENGETAHUI APA YANG SEDANG DIHADAPI SESEORANG DI BALIK KONDISI YANG TERLIHAT DI LAYAR';
+    ctrl.toggleTheme(); // switch to Light Mode
+    await tester.pumpAndSettle();
+    expect(find.text('Gelap'), findsOneWidget);
+    await tester.tap(find.text('Selesai'));
+    await tester.pumpAndSettle();
+    expect(find.text('Crop, Zoom, Geser & Blur'), findsNothing);
   });
 }

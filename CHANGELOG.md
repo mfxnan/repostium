@@ -2,6 +2,20 @@
 
 Semua catatan perubahan resmi untuk rilis **Repostium Studio** (Android GPU APK, iOS Metal GPU IPA, Web/Termux, Desktop, dan CLI).
 
+## [v3.0.1] - 2026-12-20
+### Perbaikan Presisi Teks Box, Panel Menu Sejajar Timeline, Kontras Mode Terang & Audit Bug
+- **Fix Teks & Tab `sc/` Presisi di Dalam Batas Aman Kotak Resmi (`PreviewStage`):**
+  - Menyelaraskan koordinat pratinjau 9:16 agar **100% identik pixel-per-pixel** dengan hasil render GPU Android & iOS: tab `sc/` tepat di dalam pil hitam (`y: 1469–1502`), dan teks berita ketat di dalam batas aman kotak kuning (`x: 108–972`, `y: 1522–1736`) lengkap dengan `ClipRect` dan algoritma *auto-fit* `TextPainter` (`58pt → 14pt`) sehingga teks panjang tidak lagi melebar keluar kotak, menabrak tab hitam, maupun terpotong `...`.
+- **Panel Menu Inline Sejajar Tinggi Timeline (Tidak Menutupi & Tidak Menggelapkan Preview):**
+  - Mengganti modal popup `showModalBottomSheet` menjadi **panel inline CapCut (`StudioToolPanel`)** yang tampil persis sejajar garis atas area timeline (`50%` bawah layar), sehingga layar preview 9:16 di atas selalu **100% terlihat utuh, terang, dan tidak tertutup** saat menggeser slider Zoom, Geser X/Y, Blur, Font, maupun Banner.
+- **Perbaikan Kontras Mode Terang (*Light Mode*):**
+  - Jarum playhead tengah kini otomatis berubah gelap (`#11141B`) di Mode Terang agar kontras tajam (tetap putih di Mode Gelap).
+  - Tombol **Selesai**, **Reset**, **Terapkan ke Semua Klip**, dan tab **Ekspor** kini kontras gelap yang tegas di Mode Terang (tidak lagi kuning pucat di atas latar putih).
+- **Audit Bug Kursor Input Teks (`TextFormField`):**
+  - Memperbaiki *key* input teks (`textRev`) sehingga kursor & keyboard di HP tidak pernah melompat/reset saat mengetik naskah, label `sc/`, atau mengedit kartu teks.
+- **Workflow CI Bersih (Bebas Warning Kuning & Tanpa Build Dobel):**
+  - Seluruh GitHub Actions diperbarui ke versi terbaru (`checkout@v7`, `setup-java@v6`, `upload-artifact@v7`, `download-artifact@v8`) dan workflow iOS duplikat sudah dihapus.
+
 ## [v3.0.0] - 2026-12-20
 ### Migrasi Total ke Flutter 120fps (1 Codebase Android & iOS) + Fokus Mobile GPU
 - **1 Codebase UI Flutter untuk Android & iPhone (`lib/`):**

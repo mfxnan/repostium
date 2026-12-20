@@ -3,29 +3,21 @@ import 'package:flutter/services.dart';
 import '../models/studio_models.dart';
 import '../services/native_bridge.dart';
 
-void openStudioSheet(BuildContext context, StudioController ctrl, String tab) {
-  showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (ctx) => _StudioBottomSheet(ctrl: ctrl, tab: tab),
-  );
-}
-
-class _StudioBottomSheet extends StatefulWidget {
+/// Inline CapCut-style tool panel that occupies ONLY the timeline workspace area
+/// directly below the 9:16 preview stage — never covers or dims the preview!
+class StudioToolPanel extends StatelessWidget {
   final StudioController ctrl;
   final String tab;
+  final VoidCallback onClose;
 
-  const _StudioBottomSheet({required this.ctrl, required this.tab});
+  const StudioToolPanel({
+    super.key,
+    required this.ctrl,
+    required this.tab,
+    required this.onClose,
+  });
 
-  @override
-  State<_StudioBottomSheet> createState() => _StudioBottomSheetState();
-}
-
-class _StudioBottomSheetState extends State<_StudioBottomSheet> {
-  StudioController get ctrl => widget.ctrl;
-
-  String get _title => switch (widget.tab) {
+  String get _title => switch (tab) {
         'media' => 'Media & Klip',
         'frame' => 'Crop, Zoom, Geser & Blur',
         'teks' => 'Naskah, Font & Kartu Teks',
@@ -37,74 +29,92 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: ctrl,
-      builder: (context, _) {
-        final isDark = ctrl.isDark;
-        final bg = isDark ? const Color(0xFF141418) : Colors.white;
-        final fg = isDark ? Colors.white : const Color(0xFF11141B);
-        final sub = isDark ? Colors.white60 : Colors.black54;
+    final isDark = ctrl.isDark;
+    final bg = isDark ? const Color(0xFF141418) : Colors.white;
+    final fg = isDark ? Colors.white : const Color(0xFF0B0D11);
+    final sub = isDark ? Colors.white60 : Colors.black54;
+    final border = isDark ? Colors.white12 : Colors.black12;
+    final doneColor = isDark ? const Color(0xFFFED815) : const Color(0xFF0B0D11);
 
-        return DraggableScrollableSheet(
-          initialChildSize: 0.62,
-          minChildSize: 0.38,
-          maxChildSize: 0.90,
-          expand: false,
-          builder: (_, sc) {
-            return Container(
-              decoration: BoxDecoration(
-                color: bg,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-                border: Border(top: BorderSide(color: isDark ? Colors.white12 : Colors.black12)),
-              ),
-              child: Column(
-                children: [
-                  // Sheet header
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
+    return Container(
+      decoration: BoxDecoration(
+        color: bg,
+        border: Border(top: BorderSide(color: border)),
+      ),
+      child: Column(
+        children: [
+          // Compact 42dp header aligned with timeline top edge
+          Container(
+            height: 42,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: border)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: fg, fontSize: 13.5, fontWeight: FontWeight.w800),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                InkWell(
+                  onTap: onClose,
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFFFED815).withValues(alpha: 0.14)
+                          : const Color(0xFFFED815),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
+                        Icon(Icons.check, size: 14, color: doneColor),
+                        const SizedBox(width: 4),
                         Text(
-                          _title,
-                          style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w800),
-                        ),
-                        const Spacer(),
-                        TextButton.icon(
-                          onPressed: () => Navigator.pop(context),
-                          icon: const Icon(Icons.check, size: 16, color: Color(0xFFFED815)),
-                          label: const Text('Selesai', style: TextStyle(color: Color(0xFFFED815), fontWeight: FontWeight.w700)),
+                          'Selesai',
+                          style: TextStyle(
+                            color: doneColor,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  const Divider(height: 1),
-                  Expanded(
-                    child: ListView(
-                      controller: sc,
-                      padding: const EdgeInsets.all(14),
-                      children: [
-                        if (widget.tab == 'media') _buildMediaTab(fg, sub),
-                        if (widget.tab == 'frame') _buildFrameTab(fg, sub),
-                        if (widget.tab == 'teks') _buildTeksTab(fg, sub),
-                        if (widget.tab == 'banner') _buildBannerTab(fg, sub),
-                        if (widget.tab == 'audio') _buildAudioTab(fg, sub),
-                        if (widget.tab == 'export') _buildExportTab(fg, sub),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+                ),
+              ],
+            ),
+          ),
+          // Scrollable tool body
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
+              children: [
+                if (tab == 'media') _buildMediaTab(fg, sub),
+                if (tab == 'frame') _buildFrameTab(fg, sub),
+                if (tab == 'teks') _buildTeksTab(fg, sub),
+                if (tab == 'banner') _buildBannerTab(fg, sub),
+                if (tab == 'audio') _buildAudioTab(fg, sub),
+                if (tab == 'export') _buildExportTab(context, fg, sub),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _sectionCard(Widget child) {
     final isDark = ctrl.isDark;
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1B1B21) : const Color(0xFFF3F4F6),
@@ -114,6 +124,12 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
       child: child,
     );
   }
+
+  ButtonStyle _outlinedStyle(Color fg) => OutlinedButton.styleFrom(
+        foregroundColor: fg,
+        side: BorderSide(color: ctrl.isDark ? Colors.white24 : Colors.black26),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      );
 
   // 1. MEDIA TAB
   Widget _buildMediaTab(Color fg, Color sub) {
@@ -126,7 +142,7 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
             children: [
               Row(
                 children: [
-                  Text('Bahan Video & Foto', style: TextStyle(color: fg, fontWeight: FontWeight.w700)),
+                  Text('Bahan Video & Foto', style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 13)),
                   const Spacer(),
                   if (ctrl.bahan.isNotEmpty)
                     TextButton(
@@ -135,21 +151,23 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
                     ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFFED815),
                   foregroundColor: const Color(0xFF0B0D11),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  padding: const EdgeInsets.symmetric(vertical: 11),
                 ),
                 onPressed: ctrl.pickMedia,
                 icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
                 label: const Text('Pilih Video / Foto dari Galeri', style: TextStyle(fontWeight: FontWeight.w800)),
               ),
               if (ctrl.bahan.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Text('${ctrl.bahan.length} file media dimuat • Total ${ctrl.totalClipsDur.toStringAsFixed(1)}s',
-                    style: TextStyle(color: sub, fontSize: 12)),
+                const SizedBox(height: 8),
+                Text(
+                  '${ctrl.bahan.length} file media dimuat • Total ${ctrl.totalClipsDur.toStringAsFixed(1)}s',
+                  style: TextStyle(color: sub, fontSize: 11.5),
+                ),
               ],
             ],
           ),
@@ -158,11 +176,14 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Target Durasi Output (Default 1 Menit, Bebas Custom)',
-                  style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 12.5)),
+              Text(
+                'Target Durasi Output (Default 1 Menit, Bebas Custom)',
+                style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 12),
+              ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 initialValue: ctrl.targetDurMode,
+                isExpanded: true,
                 decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true),
                 items: const [
                   DropdownMenuItem(value: '59.5', child: Text('~1 Menit (59.5s — Default)')),
@@ -180,10 +201,10 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
                 },
               ),
               if (ctrl.targetDurMode == 'custom') ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Row(
                   children: [
-                    Text('Durasi Custom: ${ctrl.customDurSec.round()}s', style: TextStyle(color: fg, fontSize: 12)),
+                    Text('Durasi: ${ctrl.customDurSec.round()}s', style: TextStyle(color: fg, fontSize: 12)),
                     Expanded(
                       child: Slider(
                         value: ctrl.customDurSec.clamp(5, 300),
@@ -199,11 +220,12 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
                   ],
                 ),
               ],
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
                     child: OutlinedButton(
+                      style: _outlinedStyle(fg),
                       onPressed: () => ctrl.autoFillClips('highlights'),
                       child: const Text('Auto Sorotan'),
                     ),
@@ -211,6 +233,7 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton(
+                      style: _outlinedStyle(fg),
                       onPressed: () => ctrl.autoFillClips('sequential'),
                       child: const Text('Pakai Utuh'),
                     ),
@@ -234,6 +257,7 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
     final panX = c?.panX ?? 0.0;
     final panY = c?.panY ?? 0.0;
     final bgBlur = c?.bgBlur ?? 65.0;
+    final inactiveBg = ctrl.isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.08);
 
     return _sectionCard(
       Column(
@@ -244,69 +268,49 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
               Expanded(
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: fitMode == 'fill' ? const Color(0xFFFED815) : Colors.white12,
-                    foregroundColor: fitMode == 'fill' ? Colors.black : fg,
+                    backgroundColor: fitMode == 'fill' ? const Color(0xFFFED815) : inactiveBg,
+                    foregroundColor: fitMode == 'fill' ? const Color(0xFF0B0D11) : fg,
+                    elevation: 0,
                   ),
                   onPressed: () => ctrl.updateClipFrame(fitMode: 'fill'),
-                  child: const Text('Fill 9:16', style: TextStyle(fontWeight: FontWeight.w700)),
+                  child: const Text('Fill 9:16', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: fitMode == 'fit' ? const Color(0xFFFED815) : Colors.white12,
-                    foregroundColor: fitMode == 'fit' ? Colors.black : fg,
+                    backgroundColor: fitMode == 'fit' ? const Color(0xFFFED815) : inactiveBg,
+                    foregroundColor: fitMode == 'fit' ? const Color(0xFF0B0D11) : fg,
+                    elevation: 0,
                   ),
                   onPressed: () => ctrl.updateClipFrame(fitMode: 'fit'),
-                  child: const Text('Fit + Blur (CapCut)', style: TextStyle(fontWeight: FontWeight.w700)),
+                  child: const Text('Fit + Blur', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Text('Zoom Video: ${(zoom * 100).round()}%', style: TextStyle(color: fg, fontSize: 12)),
-          Slider(
-            value: zoom.clamp(0.5, 2.5),
-            min: 0.5,
-            max: 2.5,
-            onChanged: (v) => ctrl.updateClipFrame(zoom: v),
-            onChangeEnd: (_) => ctrl.saveDraft(),
-          ),
-          Text('Geser X: ${(panX * 100).round()}%', style: TextStyle(color: fg, fontSize: 12)),
-          Slider(
-            value: panX.clamp(-0.5, 0.5),
-            min: -0.5,
-            max: 0.5,
-            onChanged: (v) => ctrl.updateClipFrame(panX: v),
-            onChangeEnd: (_) => ctrl.saveDraft(),
-          ),
-          Text('Geser Y: ${(panY * 100).round()}%', style: TextStyle(color: fg, fontSize: 12)),
-          Slider(
-            value: panY.clamp(-0.5, 0.5),
-            min: -0.5,
-            max: 0.5,
-            onChanged: (v) => ctrl.updateClipFrame(panY: v),
-            onChangeEnd: (_) => ctrl.saveDraft(),
-          ),
-          Text('Background Blur: ${bgBlur.round()}%', style: TextStyle(color: fg, fontSize: 12)),
-          Slider(
-            value: bgBlur.clamp(0.0, 100.0),
-            min: 0.0,
-            max: 100.0,
-            onChanged: (v) => ctrl.updateClipFrame(bgBlur: v),
-            onChangeEnd: (_) => ctrl.saveDraft(),
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
+          _sliderRow('Zoom Video', '${(zoom * 100).round()}%', zoom.clamp(0.5, 2.5), 0.5, 2.5, fg,
+              (v) => ctrl.updateClipFrame(zoom: v)),
+          _sliderRow('Geser X', '${(panX * 100).round()}%', panX.clamp(-0.5, 0.5), -0.5, 0.5, fg,
+              (v) => ctrl.updateClipFrame(panX: v)),
+          _sliderRow('Geser Y', '${(panY * 100).round()}%', panY.clamp(-0.5, 0.5), -0.5, 0.5, fg,
+              (v) => ctrl.updateClipFrame(panY: v)),
+          _sliderRow('Background Blur', '${bgBlur.round()}%', bgBlur.clamp(0.0, 100.0), 0.0, 100.0, fg,
+              (v) => ctrl.updateClipFrame(bgBlur: v)),
+          const SizedBox(height: 6),
           Row(
             children: [
               OutlinedButton(
+                style: _outlinedStyle(fg),
                 onPressed: () => ctrl.updateClipFrame(fitMode: 'fill', zoom: 1.0, panX: 0.0, panY: 0.0, bgBlur: 65.0),
                 child: const Text('Reset'),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton(
+                  style: _outlinedStyle(fg),
                   onPressed: ctrl.applyFrameToAll,
                   child: const Text('Terapkan ke Semua Klip'),
                 ),
@@ -318,7 +322,47 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
     );
   }
 
-  // 3. TEKS TAB (15 BUNDLED FONTS + PARSER + META CHECKER)
+  Widget _sliderRow(
+    String label,
+    String valueText,
+    double value,
+    double min,
+    double max,
+    Color fg,
+    ValueChanged<double> onChanged,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(label, style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w600)),
+            const Spacer(),
+            Text(valueText, style: TextStyle(color: fg.withValues(alpha: 0.7), fontSize: 11.5, fontWeight: FontWeight.w700)),
+          ],
+        ),
+        SliderTheme(
+          data: SliderThemeData(
+            trackHeight: 3,
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+            activeTrackColor: const Color(0xFFFED815),
+            thumbColor: const Color(0xFFFED815),
+            inactiveTrackColor: ctrl.isDark ? Colors.white12 : Colors.black12,
+          ),
+          child: Slider(
+            value: value,
+            min: min,
+            max: max,
+            onChanged: onChanged,
+            onChangeEnd: (_) => ctrl.saveDraft(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // 3. TEKS TAB (15 BUNDLED FONTS + PARSER + META CHECKER — STABLE KEYS, NO CURSOR JUMP)
   Widget _buildTeksTab(Color fg, Color sub) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -329,25 +373,27 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
             children: [
               Row(
                 children: [
-                  Text('Naskah Timestamp (00–05 DETIK)', style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                  Text('Naskah Timestamp (00–05 DETIK)', style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 12)),
                   const Spacer(),
                   TextButton(
+                    style: TextButton.styleFrom(foregroundColor: fg),
                     onPressed: () async {
                       final clip = await Clipboard.getData(Clipboard.kTextPlain);
                       if (clip?.text != null && clip!.text!.isNotEmpty) {
                         ctrl.rawScript = clip.text!;
+                        ctrl.textRev++;
                         ctrl.refresh();
                         ctrl.saveDraft();
                       }
                     },
-                    child: const Text('Tempel Clipboard', style: TextStyle(fontSize: 12)),
+                    child: const Text('Tempel Clipboard', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                   ),
                 ],
               ),
               TextFormField(
-                key: ValueKey('raw_${ctrl.rawScript.hashCode}'),
+                key: ValueKey('raw_rev_${ctrl.textRev}'),
                 initialValue: ctrl.rawScript,
-                maxLines: 4,
+                maxLines: 3,
                 style: TextStyle(color: fg, fontSize: 12.5),
                 decoration: const InputDecoration(
                   hintText: 'Tempel naskah 00–05 DETIK ... 55–60 DETIK di sini',
@@ -363,21 +409,21 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFFFED815),
-                        foregroundColor: Colors.black,
+                        foregroundColor: const Color(0xFF0B0D11),
                       ),
                       onPressed: ctrl.parseRawScript,
                       child: const Text('Parse Naskah', style: TextStyle(fontWeight: FontWeight.w800)),
                     ),
                   ),
                   const SizedBox(width: 6),
-                  OutlinedButton(onPressed: ctrl.detectSourceOnly, child: const Text('sc/')),
+                  OutlinedButton(style: _outlinedStyle(fg), onPressed: ctrl.detectSourceOnly, child: const Text('sc/')),
                   const SizedBox(width: 6),
-                  OutlinedButton(onPressed: ctrl.softenAllCards, child: const Text('Haluskan')),
+                  OutlinedButton(style: _outlinedStyle(fg), onPressed: ctrl.softenAllCards, child: const Text('Haluskan')),
                 ],
               ),
               const SizedBox(height: 10),
               TextFormField(
-                key: ValueKey('src_${ctrl.sourceLabel}'),
+                key: ValueKey('src_rev_${ctrl.textRev}'),
                 initialValue: ctrl.sourceLabel,
                 style: TextStyle(color: fg, fontSize: 13),
                 decoration: const InputDecoration(
@@ -434,7 +480,9 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
                       ? '✓ Semua teks aman dari kata pemicu moderasi Meta.'
                       : 'Kata Sensitif Meta: ${ctrl.metaIssues.map((e) => '"${e.found}" → ${e.suggestion}').join(' | ')}',
                   style: TextStyle(
-                    color: ctrl.metaIssues.isEmpty ? Colors.greenAccent : Colors.orangeAccent,
+                    color: ctrl.metaIssues.isEmpty
+                        ? (ctrl.isDark ? Colors.greenAccent : Colors.green.shade800)
+                        : (ctrl.isDark ? Colors.orangeAccent : Colors.orange.shade900),
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -449,18 +497,20 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
             children: [
               Row(
                 children: [
-                  Text('Daftar Kartu Teks (${ctrl.cards.length})', style: TextStyle(color: fg, fontWeight: FontWeight.w700)),
+                  Text('Daftar Kartu Teks (${ctrl.cards.length})', style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 12.5)),
                   const Spacer(),
                   TextButton.icon(
+                    style: TextButton.styleFrom(foregroundColor: fg),
                     onPressed: () {
                       ctrl.pushUndo();
                       ctrl.cards.add(TextCardItem(text: 'TEKS KARTU BARU', dur: 5.0));
                       ctrl.selectedCardIdx = ctrl.cards.length - 1;
+                      ctrl.textRev++;
                       ctrl.refresh();
                       ctrl.saveDraft();
                     },
                     icon: const Icon(Icons.add, size: 16),
-                    label: const Text('Tambah Kartu'),
+                    label: const Text('Tambah Kartu', style: TextStyle(fontWeight: FontWeight.w700)),
                   ),
                 ],
               ),
@@ -473,7 +523,7 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
                     children: [
                       Expanded(
                         child: TextFormField(
-                          key: ValueKey('card_${i}_${card.text.hashCode}'),
+                          key: ValueKey('card_${i}_rev_${ctrl.textRev}'),
                           initialValue: card.text,
                           style: TextStyle(color: fg, fontSize: 12.5),
                           decoration: InputDecoration(
@@ -511,6 +561,7 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
 
   // 4. BANNER TAB
   Widget _buildBannerTab(Color fg, Color sub) {
+    final inactiveBg = ctrl.isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.08);
     return _sectionCard(
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -520,8 +571,9 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
               Expanded(
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: ctrl.banner.mode == 'official' ? const Color(0xFFFED815) : Colors.white12,
-                    foregroundColor: ctrl.banner.mode == 'official' ? Colors.black : fg,
+                    backgroundColor: ctrl.banner.mode == 'official' ? const Color(0xFFFED815) : inactiveBg,
+                    foregroundColor: ctrl.banner.mode == 'official' ? const Color(0xFF0B0D11) : fg,
+                    elevation: 0,
                   ),
                   onPressed: () {
                     ctrl.banner.mode = 'official';
@@ -535,8 +587,9 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
               Expanded(
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: ctrl.banner.mode == 'custom' ? const Color(0xFFFED815) : Colors.white12,
-                    foregroundColor: ctrl.banner.mode == 'custom' ? Colors.black : fg,
+                    backgroundColor: ctrl.banner.mode == 'custom' ? const Color(0xFFFED815) : inactiveBg,
+                    foregroundColor: ctrl.banner.mode == 'custom' ? const Color(0xFF0B0D11) : fg,
+                    elevation: 0,
                   ),
                   onPressed: () {
                     ctrl.banner.mode = 'custom';
@@ -548,43 +601,47 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Text('Offset Vertikal Teks: ${ctrl.banner.textYOffset}px', style: TextStyle(color: fg, fontSize: 12)),
-          Slider(
-            value: ctrl.banner.textYOffset.toDouble().clamp(-80, 80),
-            min: -80,
-            max: 80,
-            onChanged: (v) {
+          const SizedBox(height: 10),
+          _sliderRow(
+            'Offset Vertikal Teks',
+            '${ctrl.banner.textYOffset}px',
+            ctrl.banner.textYOffset.toDouble().clamp(-80, 80),
+            -80,
+            80,
+            fg,
+            (v) {
               ctrl.banner.textYOffset = v.round();
               ctrl.refresh();
             },
-            onChangeEnd: (_) => ctrl.saveDraft(),
           ),
           if (ctrl.banner.mode == 'custom') ...[
-            Text('Skala Kotak: ${(ctrl.boxScale * 100).round()}%', style: TextStyle(color: fg, fontSize: 12)),
-            Slider(
-              value: ctrl.boxScale.clamp(0.6, 1.15),
-              min: 0.6,
-              max: 1.15,
-              onChanged: (v) {
+            _sliderRow(
+              'Skala Kotak',
+              '${(ctrl.boxScale * 100).round()}%',
+              ctrl.boxScale.clamp(0.6, 1.15),
+              0.6,
+              1.15,
+              fg,
+              (v) {
                 ctrl.boxScale = v;
                 ctrl.refresh();
               },
-              onChangeEnd: (_) => ctrl.saveDraft(),
             ),
-            Text('Radius Sudut: ${ctrl.banner.cornerRadius}px', style: TextStyle(color: fg, fontSize: 12)),
-            Slider(
-              value: ctrl.banner.cornerRadius.toDouble().clamp(0, 48),
-              min: 0,
-              max: 48,
-              onChanged: (v) {
+            _sliderRow(
+              'Radius Sudut',
+              '${ctrl.banner.cornerRadius}px',
+              ctrl.banner.cornerRadius.toDouble().clamp(0, 48),
+              0,
+              48,
+              fg,
+              (v) {
                 ctrl.banner.cornerRadius = v.round();
                 ctrl.refresh();
               },
-              onChangeEnd: (_) => ctrl.saveDraft(),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             TextFormField(
+              key: ValueKey('brand_rev_${ctrl.textRev}'),
               initialValue: ctrl.banner.brandText,
               style: TextStyle(color: fg, fontSize: 13),
               decoration: const InputDecoration(
@@ -612,6 +669,7 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
         children: [
           DropdownButtonFormField<String>(
             initialValue: ctrl.bgmMood,
+            isExpanded: true,
             decoration: const InputDecoration(
               labelText: 'Backsound Identitas Repostium (Bebas Hak Cipta)',
               border: OutlineInputBorder(),
@@ -634,27 +692,29 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
             },
           ),
           if (ctrl.bgmMood == 'custom') ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             ElevatedButton.icon(
               onPressed: ctrl.pickCustomAudio,
               icon: const Icon(Icons.audio_file_outlined, size: 18),
               label: Text(ctrl.customBgmName.isEmpty ? 'Pilih File Audio dari HP' : ctrl.customBgmName),
             ),
           ],
-          const SizedBox(height: 12),
-          Text('Volume Backsound: ${(ctrl.bgmVolume * 100).round()}%', style: TextStyle(color: fg, fontSize: 12)),
-          Slider(
-            value: ctrl.bgmVolume.clamp(0.0, 1.0),
-            min: 0.0,
-            max: 1.0,
-            onChanged: (v) {
+          const SizedBox(height: 10),
+          _sliderRow(
+            'Volume Backsound',
+            '${(ctrl.bgmVolume * 100).round()}%',
+            ctrl.bgmVolume.clamp(0.0, 1.0),
+            0.0,
+            1.0,
+            fg,
+            (v) {
               ctrl.bgmVolume = v;
               ctrl.refresh();
             },
-            onChangeEnd: (_) => ctrl.saveDraft(),
           ),
           if (ctrl.bgmMood != 'none')
             OutlinedButton.icon(
+              style: _outlinedStyle(fg),
               onPressed: ctrl.toggleAudioPreview,
               icon: Icon(ctrl.isAudioPreviewing ? Icons.stop : Icons.play_arrow),
               label: Text(ctrl.isAudioPreviewing ? 'Hentikan Preview BGM' : 'Tes Putar Backsound'),
@@ -665,7 +725,7 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
   }
 
   // 6. EXPORT TAB
-  Widget _buildExportTab(Color fg, Color sub) {
+  Widget _buildExportTab(BuildContext context, Color fg, Color sub) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -674,6 +734,7 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               TextFormField(
+                key: ValueKey('slug_rev_${ctrl.textRev}'),
                 initialValue: ctrl.slug,
                 style: TextStyle(color: fg, fontSize: 13),
                 decoration: const InputDecoration(
@@ -686,8 +747,9 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
                   ctrl.saveDraft();
                 },
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               TextFormField(
+                key: ValueKey('yt_rev_${ctrl.textRev}'),
                 initialValue: ctrl.ytTitle,
                 style: TextStyle(color: fg, fontSize: 13),
                 decoration: const InputDecoration(
@@ -700,8 +762,9 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
                   ctrl.saveDraft();
                 },
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               TextFormField(
+                key: ValueKey('tags_rev_${ctrl.textRev}'),
                 initialValue: ctrl.hashtags,
                 style: TextStyle(color: fg, fontSize: 13),
                 decoration: const InputDecoration(
@@ -714,12 +777,12 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
                   ctrl.saveDraft();
                 },
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFFED815),
                   foregroundColor: const Color(0xFF0B0D11),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  padding: const EdgeInsets.symmetric(vertical: 13),
                 ),
                 onPressed: ctrl.isRendering ? null : ctrl.startGpuRender,
                 icon: const Icon(Icons.movie_creation_outlined, size: 19),
@@ -731,9 +794,8 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
                 ),
               ),
               if (ctrl.isRendering) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 LinearProgressIndicator(value: ctrl.renderProgress / 100.0, color: const Color(0xFFFED815)),
-                const SizedBox(height: 6),
                 TextButton(
                   onPressed: ctrl.cancelGpuRender,
                   child: const Text('Batalkan Render', style: TextStyle(color: Colors.redAccent)),
@@ -743,7 +805,7 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
                 const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(8)),
+                  decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8)),
                   child: Text(ctrl.renderLog, style: const TextStyle(color: Colors.white70, fontSize: 10.5, fontFamily: 'monospace')),
                 ),
               ],
@@ -757,21 +819,30 @@ class _StudioBottomSheetState extends State<_StudioBottomSheet> {
               children: [
                 Text(
                   '✓ Berhasil: ${ctrl.renderedSavedPath} (${ctrl.renderedDuration?.toStringAsFixed(1) ?? '-'}s)',
-                  style: const TextStyle(color: Colors.greenAccent, fontWeight: FontWeight.w700, fontSize: 12.5),
+                  style: TextStyle(
+                    color: ctrl.isDark ? Colors.greenAccent : Colors.green.shade800,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
                     Expanded(
                       child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFFED815),
+                          foregroundColor: const Color(0xFF0B0D11),
+                        ),
                         onPressed: NativeBridge.shareLastRender,
                         icon: const Icon(Icons.share, size: 16),
-                        label: const Text('Bagikan MP4'),
+                        label: const Text('Bagikan MP4', style: TextStyle(fontWeight: FontWeight.w800)),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: OutlinedButton.icon(
+                        style: _outlinedStyle(fg),
                         onPressed: () {
                           Clipboard.setData(ClipboardData(text: ctrl.renderedSocialPost));
                           ScaffoldMessenger.of(context).showSnackBar(

@@ -59,7 +59,7 @@ class _RepostiumStudioAppState extends State<RepostiumStudioApp> {
             brightness: Brightness.light,
             scaffoldBackgroundColor: const Color(0xFFF9FAFB),
             colorScheme: const ColorScheme.light(
-              primary: Color(0xFFFED815),
+              primary: Color(0xFF0B0D11),
               secondary: Color(0xFF2563EB),
               surface: Colors.white,
             ),
@@ -94,6 +94,7 @@ class StudioHomePage extends StatelessWidget {
     final border = isDark ? Colors.white10 : Colors.black12;
 
     return Scaffold(
+      resizeToAvoidBottomInset: true,
       body: SafeArea(
         child: Column(
           children: [
@@ -184,136 +185,149 @@ class StudioHomePage extends StatelessWidget {
               ),
             ),
 
-            // 2. FULL-BLEED 9:16 MONITOR STAGE
+            // 2. FULL-BLEED 9:16 MONITOR STAGE — ALWAYS UNCOVERED & BRIGHT!
             Expanded(
-              flex: 52,
+              flex: 50,
               child: Container(
                 width: double.infinity,
                 color: isDark ? const Color(0xFF09090B) : const Color(0xFFE5E7EB),
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: PreviewStage(
                   ctrl: ctrl,
-                  onTapAddMedia: () => openStudioSheet(context, ctrl, 'media'),
+                  onTapAddMedia: () => ctrl.openTab('media'),
                 ),
               ),
             ),
 
-            // 3. 42dp PLAYBACK TRANSPORT BAR (Current Time | Prev / Play / Next | Total + Snap + Marker)
-            Container(
-              height: 42,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              decoration: BoxDecoration(
-                color: barBg,
-                border: Border.symmetric(horizontal: BorderSide(color: border)),
-              ),
-              child: Row(
-                children: [
-                  Text(
-                    _fmtTime(ctrl.playheadSec),
-                    key: const ValueKey('playheadTimeLbl'),
-                    style: TextStyle(
-                      color: fg,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    style: IconButton.styleFrom(
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(30, 30),
-                    ),
-                    onPressed: () => ctrl.stepFrame(-1),
-                    icon: Icon(Icons.skip_previous, size: 18, color: fg),
-                    tooltip: 'Frame Sebelumnya',
-                  ),
-                  IconButton(
-                    style: IconButton.styleFrom(
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(34, 34),
-                    ),
-                    onPressed: ctrl.togglePlay,
-                    icon: Icon(
-                      ctrl.isPlaying ? Icons.pause_circle_filled : Icons.play_circle_filled,
-                      size: 25,
-                      color: ctrl.isPlaying ? const Color(0xFFFED815) : fg,
-                    ),
-                    tooltip: 'Putar / Jeda',
-                  ),
-                  IconButton(
-                    style: IconButton.styleFrom(
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(30, 30),
-                    ),
-                    onPressed: () => ctrl.stepFrame(1),
-                    icon: Icon(Icons.skip_next, size: 18, color: fg),
-                    tooltip: 'Frame Berikutnya',
-                  ),
-                  const Spacer(),
-                  Text(
-                    _fmtTime(ctrl.totalTimelineDur),
-                    style: TextStyle(
-                      color: fg.withValues(alpha: 0.55),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  IconButton(
-                    style: IconButton.styleFrom(
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(28, 28),
-                    ),
-                    onPressed: ctrl.toggleSnap,
-                    icon: Icon(
-                      Icons.grid_on,
-                      size: 16,
-                      color: ctrl.snapEnabled ? const Color(0xFF42A5FF) : fg.withValues(alpha: 0.4),
-                    ),
-                    tooltip: 'Magnetic Snap',
-                  ),
-                  IconButton(
-                    style: IconButton.styleFrom(
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(28, 28),
-                    ),
-                    onPressed: ctrl.toggleMarker,
-                    icon: Icon(Icons.flag_outlined, size: 16, color: fg.withValues(alpha: 0.7)),
-                    tooltip: 'Tambah Marker',
-                  ),
-                ],
-              ),
-            ),
-
-            // 4. SPACIOUS 120fps CAPCUT MULTI-TRACK TIMELINE (Fixed-Center Playhead + 4 Tracks)
+            // 3. LOWER WORKSPACE (50%): EITHER [Transport + Timeline] OR [Inline Tool Panel]
+            //    Aligned pixel-for-pixel to the timeline top border — NEVER covers the 9:16 preview!
             Expanded(
-              flex: 48,
-              child: CapCutTimeline(
-                ctrl: ctrl,
-                onOpenMedia: () => openStudioSheet(context, ctrl, 'media'),
-                onOpenText: () => openStudioSheet(context, ctrl, 'teks'),
-                onOpenAudio: () => openStudioSheet(context, ctrl, 'audio'),
-              ),
+              flex: 50,
+              child: ctrl.activeTab != null
+                  ? StudioToolPanel(
+                      ctrl: ctrl,
+                      tab: ctrl.activeTab!,
+                      onClose: () => ctrl.openTab(null),
+                    )
+                  : Column(
+                      children: [
+                        // 42dp PLAYBACK TRANSPORT BAR
+                        Container(
+                          height: 42,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: BoxDecoration(
+                            color: barBg,
+                            border: Border.symmetric(horizontal: BorderSide(color: border)),
+                          ),
+                          child: Row(
+                            children: [
+                              Text(
+                                _fmtTime(ctrl.playheadSec),
+                                key: const ValueKey('playheadTimeLbl'),
+                                style: TextStyle(
+                                  color: fg,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  fontFeatures: const [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                              const Spacer(),
+                              IconButton(
+                                style: IconButton.styleFrom(
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  padding: EdgeInsets.zero,
+                                  minimumSize: const Size(30, 30),
+                                ),
+                                onPressed: () => ctrl.stepFrame(-1),
+                                icon: Icon(Icons.skip_previous, size: 18, color: fg),
+                                tooltip: 'Frame Sebelumnya',
+                              ),
+                              IconButton(
+                                style: IconButton.styleFrom(
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  padding: EdgeInsets.zero,
+                                  minimumSize: const Size(34, 34),
+                                ),
+                                onPressed: ctrl.togglePlay,
+                                icon: Icon(
+                                  ctrl.isPlaying ? Icons.pause_circle_filled : Icons.play_circle_filled,
+                                  size: 25,
+                                  color: ctrl.isPlaying ? const Color(0xFFFED815) : fg,
+                                ),
+                                tooltip: 'Putar / Jeda',
+                              ),
+                              IconButton(
+                                style: IconButton.styleFrom(
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  padding: EdgeInsets.zero,
+                                  minimumSize: const Size(30, 30),
+                                ),
+                                onPressed: () => ctrl.stepFrame(1),
+                                icon: Icon(Icons.skip_next, size: 18, color: fg),
+                                tooltip: 'Frame Berikutnya',
+                              ),
+                              const Spacer(),
+                              Text(
+                                _fmtTime(ctrl.totalTimelineDur),
+                                style: TextStyle(
+                                  color: fg.withValues(alpha: 0.55),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  fontFeatures: const [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              IconButton(
+                                style: IconButton.styleFrom(
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  padding: EdgeInsets.zero,
+                                  minimumSize: const Size(28, 28),
+                                ),
+                                onPressed: ctrl.toggleSnap,
+                                icon: Icon(
+                                  Icons.grid_on,
+                                  size: 16,
+                                  color: ctrl.snapEnabled ? const Color(0xFF42A5FF) : fg.withValues(alpha: 0.4),
+                                ),
+                                tooltip: 'Magnetic Snap',
+                              ),
+                              IconButton(
+                                style: IconButton.styleFrom(
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  padding: EdgeInsets.zero,
+                                  minimumSize: const Size(28, 28),
+                                ),
+                                onPressed: ctrl.toggleMarker,
+                                icon: Icon(Icons.flag_outlined, size: 16, color: fg.withValues(alpha: 0.7)),
+                                tooltip: 'Tambah Marker',
+                              ),
+                            ],
+                          ),
+                        ),
+                        // 120fps CAPCUT MULTI-TRACK TIMELINE
+                        Expanded(
+                          child: CapCutTimeline(
+                            ctrl: ctrl,
+                            onOpenMedia: () => ctrl.openTab('media'),
+                            onOpenText: () => ctrl.openTab('teks'),
+                            onOpenAudio: () => ctrl.openTab('audio'),
+                          ),
+                        ),
+                      ],
+                    ),
             ),
 
-            // 5. DUAL-MODE BOTTOM DOCK (Main 6-Tab Dock OR Contextual Selection Dock)
-            _buildBottomDock(context, barBg, fg, border),
+            // 4. DUAL-MODE BOTTOM DOCK (Main 6-Tab Dock OR Contextual Selection Dock)
+            _buildBottomDock(barBg, fg, border),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildBottomDock(BuildContext context, Color barBg, Color fg, Color border) {
-    if (ctrl.selType != SelectionType.none) {
-      return _buildContextualDock(context, barBg, fg, border);
+  Widget _buildBottomDock(Color barBg, Color fg, Color border) {
+    if (ctrl.activeTab == null && ctrl.selType != SelectionType.none) {
+      return _buildContextualDock(barBg, fg, border);
     }
 
     return Container(
@@ -324,48 +338,64 @@ class StudioHomePage extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _dockTab(context, Icons.video_library_outlined, 'Media', 'media', fg),
-          _dockTab(context, Icons.crop_free, 'Frame', 'frame', fg),
-          _dockTab(context, Icons.title, 'Teks', 'teks', fg),
-          _dockTab(context, Icons.style_outlined, 'Banner', 'banner', fg),
-          _dockTab(context, Icons.music_note_outlined, 'Audio', 'audio', fg),
-          _dockTab(context, Icons.upload_rounded, 'Ekspor', 'export', const Color(0xFFFED815), isAccent: true),
+          _dockTab(Icons.video_library_outlined, 'Media', 'media', fg),
+          _dockTab(Icons.crop_free, 'Frame', 'frame', fg),
+          _dockTab(Icons.title, 'Teks', 'teks', fg),
+          _dockTab(Icons.style_outlined, 'Banner', 'banner', fg),
+          _dockTab(Icons.music_note_outlined, 'Audio', 'audio', fg),
+          _dockTab(
+            Icons.upload_rounded,
+            'Ekspor',
+            'export',
+            ctrl.isDark ? const Color(0xFFFED815) : const Color(0xFFB45309),
+            isAccent: true,
+          ),
         ],
       ),
     );
   }
 
-  Widget _dockTab(BuildContext context, IconData icon, String label, String tab, Color color, {bool isAccent = false}) {
+  Widget _dockTab(IconData icon, String label, String tab, Color baseColor, {bool isAccent = false}) {
+    final isActive = ctrl.activeTab == tab;
+    final activeColor = ctrl.isDark ? const Color(0xFFFED815) : const Color(0xFF2563EB);
+    final color = isActive ? activeColor : baseColor;
     return Expanded(
       child: InkWell(
-        onTap: () => openStudioSheet(context, ctrl, tab),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 20, color: color),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: TextStyle(
-                color: color,
-                fontSize: 10.5,
-                fontWeight: isAccent ? FontWeight.w800 : FontWeight.w600,
+        onTap: () => ctrl.openTab(tab),
+        child: Container(
+          decoration: isActive
+              ? BoxDecoration(
+                  border: Border(top: BorderSide(color: activeColor, width: 2.5)),
+                )
+              : null,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 20, color: color),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 10.5,
+                  fontWeight: (isAccent || isActive) ? FontWeight.w800 : FontWeight.w600,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildContextualDock(BuildContext context, Color barBg, Color fg, Color border) {
+  Widget _buildContextualDock(Color barBg, Color fg, Color border) {
     final actions = <Widget>[];
     if (ctrl.selType == SelectionType.clip && ctrl.selectedClipIdx >= 0 && ctrl.selectedClipIdx < ctrl.clips.length) {
       final cl = ctrl.clips[ctrl.selectedClipIdx];
       actions.addAll([
         _ctxBtn(Icons.content_cut, 'Bagi', ctrl.splitSelectedClip, accent: true),
         _ctxBtn(cl.muteAudio ? Icons.volume_up : Icons.volume_off, cl.muteAudio ? 'Aktifkan' : 'Bisukan', ctrl.toggleSelectedClipMute),
-        _ctxBtn(Icons.crop_free, 'Frame', () => openStudioSheet(context, ctrl, 'frame')),
+        _ctxBtn(Icons.crop_free, 'Frame', () => ctrl.openTab('frame')),
         _ctxBtn(Icons.chevron_left, 'Kiri', () => ctrl.moveSelectedClip(-1)),
         _ctxBtn(Icons.chevron_right, 'Kanan', () => ctrl.moveSelectedClip(1)),
         _ctxBtn(Icons.copy, 'Duplikat', ctrl.duplicateSelectedClip),
@@ -387,7 +417,7 @@ class StudioHomePage extends StatelessWidget {
     } else if (ctrl.selType == SelectionType.card && ctrl.selectedCardIdx >= 0 && ctrl.selectedCardIdx < ctrl.cards.length) {
       final cd = ctrl.cards[ctrl.selectedCardIdx];
       actions.addAll([
-        _ctxBtn(Icons.edit_outlined, 'Edit #${ctrl.selectedCardIdx + 1}', () => openStudioSheet(context, ctrl, 'teks'), accent: true),
+        _ctxBtn(Icons.edit_outlined, 'Edit #${ctrl.selectedCardIdx + 1}', () => ctrl.openTab('teks'), accent: true),
         _ctxBtn(Icons.remove_circle_outline, '-0.5s (${cd.dur.toStringAsFixed(1)}s)', () {
           ctrl.pushUndo();
           ctrl.resizeCard(ctrl.selectedCardIdx, -0.5);
@@ -403,7 +433,7 @@ class StudioHomePage extends StatelessWidget {
       ]);
     } else if (ctrl.selType == SelectionType.audio) {
       actions.addAll([
-        _ctxBtn(Icons.music_note, 'Ganti BGM', () => openStudioSheet(context, ctrl, 'audio'), accent: true),
+        _ctxBtn(Icons.music_note, 'Ganti BGM', () => ctrl.openTab('audio'), accent: true),
         _ctxBtn(Icons.volume_down, 'Vol -10%', () => ctrl.nudgeBgmVolume(-0.10)),
         _ctxBtn(Icons.volume_up, 'Vol +10%', () => ctrl.nudgeBgmVolume(0.10)),
         _ctxBtn(Icons.delete_outline, 'Hapus BGM', () {
@@ -447,9 +477,10 @@ class StudioHomePage extends StatelessWidget {
   }
 
   Widget _ctxBtn(IconData icon, String label, VoidCallback onTap, {bool accent = false, bool danger = false}) {
+    final accentColor = ctrl.isDark ? const Color(0xFFFED815) : const Color(0xFFB45309);
     final c = danger
         ? Colors.redAccent
-        : (accent ? const Color(0xFFFED815) : (ctrl.isDark ? Colors.white : Colors.black87));
+        : (accent ? accentColor : (ctrl.isDark ? Colors.white : Colors.black87));
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),

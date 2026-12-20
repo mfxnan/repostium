@@ -323,6 +323,8 @@ class StudioController extends ChangeNotifier {
   bool snapEnabled = true;
   bool isPlaying = false;
   bool isAudioPreviewing = false;
+  String? activeTab; // null = timeline visible, or media|frame|teks|banner|audio|export
+  int textRev = 0; // incremented only on programmatic script/card replacement (prevents cursor jump)
 
   double zoomPx = 28.0; // pixels per second
   double playheadSec = 0.0;
@@ -512,6 +514,15 @@ class StudioController extends ChangeNotifier {
     return null;
   }
 
+  void openTab(String? tab) {
+    if (tab != null && activeTab == tab) {
+      activeTab = null;
+    } else {
+      activeTab = tab;
+    }
+    notifyListeners();
+  }
+
   void toggleTheme() {
     isDark = !isDark;
     notifyListeners();
@@ -601,6 +612,7 @@ class StudioController extends ChangeNotifier {
     if (selectedClipIdx >= clips.length) selectedClipIdx = clips.length - 1;
     if (selectedOverlayIdx >= overlays.length) selectedOverlayIdx = overlays.length - 1;
     if (selectedCardIdx >= cards.length) selectedCardIdx = math.max(0, cards.length - 1);
+    textRev++;
     notifyListeners();
     saveDraft();
   }
@@ -983,6 +995,7 @@ class StudioController extends ChangeNotifier {
     pushUndo();
     cards.insert(selectedCardIdx + 1, cards[selectedCardIdx].copy());
     selectedCardIdx += 1;
+    textRev++;
     notifyListeners();
     saveDraft();
   }
@@ -992,6 +1005,7 @@ class StudioController extends ChangeNotifier {
     pushUndo();
     cards.removeAt(selectedCardIdx);
     selectedCardIdx = selectedCardIdx.clamp(0, cards.length - 1);
+    textRev++;
     notifyListeners();
     saveDraft();
   }
@@ -1012,6 +1026,7 @@ class StudioController extends ChangeNotifier {
     if ((res['title'] as String? ?? '').isNotEmpty) ytTitle = res['title'].toString();
     if ((res['source'] as String? ?? '').isNotEmpty) sourceLabel = res['source'].toString();
     selectedCardIdx = 0;
+    textRev++;
     await checkMetaLive();
     notifyListeners();
     saveDraft();
@@ -1020,6 +1035,7 @@ class StudioController extends ChangeNotifier {
   Future<void> detectSourceOnly() async {
     final txt = '$rawScript\n${cards.map((c) => c.text).join('\n')}';
     sourceLabel = await NativeBridge.detectSource(txt);
+    textRev++;
     notifyListeners();
     saveDraft();
   }
@@ -1035,6 +1051,7 @@ class StudioController extends ChangeNotifier {
     for (final c in cards) {
       c.text = (await NativeBridge.softenMeta(c.text)).toUpperCase();
     }
+    textRev++;
     await checkMetaLive();
     saveDraft();
   }
