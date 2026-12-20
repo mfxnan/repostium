@@ -1,3 +1,0 @@
-# Dependensi Python untuk Termux (Android)
-# Semua sudah tersedia via paket native Termux (tanpa pip!):
-#   pkg install -y python ffmpeg python-numpy python-pillow git

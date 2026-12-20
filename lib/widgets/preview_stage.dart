@@ -1,0 +1,367 @@
+import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../models/studio_models.dart';
+
+class PreviewStage extends StatelessWidget {
+  final StudioController ctrl;
+  final VoidCallback onTapAddMedia;
+
+  const PreviewStage({
+    super.key,
+    required this.ctrl,
+    required this.onTapAddMedia,
+  });
+
+  Color _parseHex(String hex, Color fallback) {
+    final s = hex.trim().replaceAll('#', '');
+    if (s.length == 6) {
+      final v = int.tryParse('FF$s', radix: 16);
+      if (v != null) return Color(v);
+    } else if (s.length == 8) {
+      final v = int.tryParse(s, radix: 16);
+      if (v != null) return Color(v);
+    }
+    return fallback;
+  }
+
+  Widget _buildNativeVideoLayer() {
+    if (kIsWeb) return const SizedBox.shrink();
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return const IgnorePointer(
+        child: AndroidView(
+          viewType: 'repostium/video_preview',
+          creationParamsCodec: StandardMessageCodec(),
+        ),
+      );
+    }
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      return const IgnorePointer(
+        child: UiKitView(
+          viewType: 'repostium/video_preview',
+          creationParamsCodec: StandardMessageCodec(),
+        ),
+      );
+    }
+    return const SizedBox.shrink();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hit = ctrl.clipAt(ctrl.playheadSec);
+    final activeClip = hit?.clip;
+    final activeMedia = activeClip != null ? ctrl.mediaForClip(activeClip) : null;
+    final hasClips = ctrl.clips.isNotEmpty;
+
+    final cardIdx = ctrl.cards.isEmpty
+        ? 0
+        : ctrl.selectedCardIdx.clamp(0, ctrl.cards.length - 1);
+    final cardText = ctrl.cards.isEmpty
+        ? 'JUDUL UTAMA BERITA REPOSTIUM DI SINI'
+        : ctrl.cards[cardIdx].text.toUpperCase();
+    final fontOpt = findFontOption(ctrl.banner.fontFamily);
+
+    final activeOverlays = ctrl.overlays
+        .asMap()
+        .entries
+        .where((e) =>
+            ctrl.playheadSec >= e.value.start - 0.02 &&
+            ctrl.playheadSec <= e.value.end + 0.02)
+        .toList();
+
+    return Center(
+      child: AspectRatio(
+        aspectRatio: 9 / 16,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final stageW = constraints.maxWidth;
+            final stageH = constraints.maxHeight;
+            final isFit = activeClip?.fitMode == 'fit';
+            final zoom = (activeClip?.videoZoom ?? 1.0).clamp(0.5, 2.5);
+            final panX = (activeClip?.panX ?? 0.0).clamp(-0.5, 0.5);
+            final panY = (activeClip?.panY ?? 0.0).clamp(-0.5, 0.5);
+            final blurSigma = ((activeClip?.bgBlur ?? 65.0) / 100.0) * 16.0;
+
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                color: Colors.black,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // 1. Background blur layer (when Fit+Blur mode)
+                    if (hasClips && isFit && activeMedia?.thumbBytes != null)
+                      ImageFiltered(
+                        imageFilter: ui.ImageFilter.blur(
+                          sigmaX: blurSigma,
+                          sigmaY: blurSigma,
+                        ),
+                        child: Transform.scale(
+                          scale: 1.15,
+                          child: Image.memory(
+                            activeMedia!.thumbBytes!,
+                            fit: BoxFit.cover,
+                            gaplessPlayback: true,
+                          ),
+                        ),
+                      ),
+
+                    // 2. Main video / image layer
+                    if (hasClips && activeClip != null)
+                      Transform(
+                        alignment: Alignment.center,
+                        transform: Matrix4.identity()
+                          ..translate(panX * stageW, panY * stageH)
+                          ..scale(zoom),
+                        child: activeClip.isImage
+                            ? (activeMedia?.thumbBytes != null
+                                ? Image.memory(
+                                    activeMedia!.thumbBytes!,
+                                    fit: isFit ? BoxFit.contain : BoxFit.cover,
+                                    gaplessPlayback: true,
+                                  )
+                                : const SizedBox.shrink())
+                            : Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  if (activeMedia?.thumbBytes != null)
+                                    Image.memory(
+                                      activeMedia!.thumbBytes!,
+                                      fit: isFit ? BoxFit.contain : BoxFit.cover,
+                                      gaplessPlayback: true,
+                                    ),
+                                  _buildNativeVideoLayer(),
+                                ],
+                              ),
+                      ),
+
+                    // 3. Empty state hint
+                    if (!hasClips)
+                      GestureDetector(
+                        onTap: onTapAddMedia,
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: Colors.black54,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: Colors.white12),
+                            ),
+                            child: const Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.video_library_outlined, color: Color(0xFFFED815), size: 26),
+                                SizedBox(height: 6),
+                                Text(
+                                  'Ketuk + atau Tab Media',
+                                  style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+
+                    // 4. O1 PiP Overlay Layer (beneath news banner)
+                    ...activeOverlays.map((entry) {
+                      final idx = entry.key;
+                      final ov = entry.value;
+                      final isSel = ctrl.selType == SelectionType.overlay &&
+                          ctrl.selectedOverlayIdx == idx;
+                      final w = stageW * ov.scale.clamp(0.12, 0.95);
+                      final bytes = ov.bytes;
+                      return Positioned(
+                        left: stageW * ov.x - w / 2,
+                        top: stageH * ov.y - w / 2,
+                        width: w,
+                        child: Opacity(
+                          opacity: ov.opacity.clamp(0.1, 1.0),
+                          child: Container(
+                            decoration: isSel
+                                ? BoxDecoration(
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: const Color(0xFF42A5FF), width: 2),
+                                  )
+                                : null,
+                            child: bytes != null
+                                ? ClipRRect(
+                                    borderRadius: BorderRadius.circular(5),
+                                    child: Image.memory(bytes, fit: BoxFit.contain, gaplessPlayback: true),
+                                  )
+                                : Container(
+                                    height: w * 0.65,
+                                    color: const Color(0xFF594A82),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      ov.name,
+                                      style: const TextStyle(color: Colors.white, fontSize: 10),
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      );
+                    }),
+
+                    // 5. Repostium Official / Custom News Banner
+                    if (ctrl.banner.mode == 'official')
+                      _buildOfficialBanner(stageW, stageH, cardText, fontOpt)
+                    else
+                      _buildCustomBanner(stageW, stageH, cardText, fontOpt),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOfficialBanner(double stageW, double stageH, String cardText, FontOption fontOpt) {
+    final sc = stageW / 1080.0;
+    return IgnorePointer(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(
+            'assets/repostium_textbox.png',
+            fit: BoxFit.fill,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+          ),
+          // SC/<akun> dark tab (x: 112..258, y: 1416..1452 on 1080x1920)
+          Positioned(
+            left: 112 * sc,
+            top: 1416 * sc,
+            width: 146 * sc,
+            height: 36 * sc,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  ctrl.sourceLabel.trim().isEmpty ? 'sc/' : ctrl.sourceLabel.trim(),
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18 * sc,
+                    fontWeight: FontWeight.w700,
+                    fontFamily: 'Inter',
+                  ),
+                ),
+              ),
+            ),
+          ),
+          // ALL-CAPS centered headline inside yellow box (x: 96..984, y: 1485..1725 on 1080x1920)
+          Positioned(
+            left: 96 * sc,
+            top: (1485 + ctrl.banner.textYOffset) * sc,
+            width: 888 * sc,
+            height: 235 * sc,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: SizedBox(
+                  width: 888 * sc,
+                  child: Text(
+                    cardText,
+                    textAlign: TextAlign.center,
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: const Color(0xFF0B0D11),
+                      fontFamily: fontOpt.family,
+                      fontWeight: fontOpt.weight,
+                      fontSize: 52 * sc,
+                      height: 1.15,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCustomBanner(double stageW, double stageH, String cardText, FontOption fontOpt) {
+    final bg = _parseHex(ctrl.banner.bgColor, const Color(0xFFFED815))
+        .withValues(alpha: ctrl.banner.opacity.clamp(0.2, 1.0));
+    final fg = _parseHex(ctrl.banner.textColor, const Color(0xFF0B0D11));
+    final tabBg = _parseHex(ctrl.banner.tabBgColor, const Color(0xFF0E1117));
+    final tabFg = _parseHex(ctrl.banner.tabTextColor, Colors.white);
+    final boxW = stageW * 0.88 * ctrl.boxScale.clamp(0.6, 1.15);
+    final cx = stageW * (0.5 + ctrl.boxX.clamp(-0.35, 0.35));
+    final cy = stageH * ctrl.boxY.clamp(0.12, 0.88);
+    final rad = ctrl.banner.cornerRadius.clamp(0, 48) * (stageW / 1080.0);
+
+    return Positioned(
+      left: cx - boxW / 2,
+      top: cy - stageH * 0.10,
+      width: boxW,
+      child: GestureDetector(
+        onPanUpdate: (d) {
+          ctrl.boxX = (ctrl.boxX + d.delta.dx / stageW).clamp(-0.35, 0.35);
+          ctrl.boxY = (ctrl.boxY + d.delta.dy / stageH).clamp(0.12, 0.88);
+          ctrl.refresh();
+        },
+        onPanEnd: (_) => ctrl.saveDraft(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (ctrl.banner.showSourceTab)
+              Container(
+                margin: const EdgeInsets.only(left: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: tabBg,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                ),
+                child: Text(
+                  ctrl.sourceLabel.trim().isEmpty ? 'sc/' : ctrl.sourceLabel.trim(),
+                  style: TextStyle(color: tabFg, fontSize: 9, fontWeight: FontWeight.w700),
+                ),
+              ),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.circular(rad.clamp(4.0, 24.0)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    cardText,
+                    textAlign: TextAlign.center,
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: fg,
+                      fontFamily: fontOpt.family,
+                      fontWeight: fontOpt.weight,
+                      fontSize: (stageW * 0.052).clamp(11.0, 22.0),
+                      height: 1.15,
+                    ),
+                  ),
+                  if (ctrl.banner.showBrand && ctrl.banner.brandText.trim().isNotEmpty) ...[
+                    const SizedBox(height: 5),
+                    Text(
+                      ctrl.banner.brandText.trim(),
+                      style: TextStyle(
+                        color: fg.withValues(alpha: 0.72),
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

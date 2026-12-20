@@ -1,0 +1,75 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:repostium_studio/main.dart';
+import 'package:repostium_studio/models/studio_models.dart';
+
+const String _kTinyPng =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAF0lEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC';
+
+void main() {
+  testWidgets('Repostium Studio v3.0 Flutter UI, 15 fonts, O1 PiP & native GestureDetector trim handles', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final ctrl = StudioController();
+    addTearDown(ctrl.dispose);
+
+    ctrl.zoomPx = 14.0;
+    ctrl.bahan.add(MediaItem(name: 'klip1.mp4', uri: 'vid1.mp4', mimeType: 'video/mp4', isImage: false, dur: 15.0));
+    ctrl.clips.add(ClipItem(name: 'klip1.mp4', uri: 'vid1.mp4', isImage: false, t0: 2.0, t1: 10.0, dur: 8.0));
+    ctrl.bgmMood = 'berita';
+    ctrl.bgmStartSec = 0.0;
+    ctrl.bgmEndSec = 8.0;
+
+    await tester.pumpWidget(RepostiumStudioApp(controller: ctrl));
+    await tester.pumpAndSettle();
+
+    // 1. Clean Topbar + 15 Offline Bundled Fonts check
+    expect(find.text('Repostium'), findsOneWidget);
+    expect(find.text('Terang'), findsOneWidget);
+    expect(find.text('Ekspor'), findsOneWidget);
+    expect(kBundledFonts.length, 15);
+    expect(kBundledFonts.any((f) => f.id == 'steady'), isTrue);
+
+    // 2. V1 Native GestureDetector Trim Out & Trim In
+    ctrl.selectClip(0);
+    await tester.pumpAndSettle();
+    await tester.drag(find.byKey(const ValueKey('v1_trim_right_0')), const Offset(56, 0));
+    await tester.pumpAndSettle();
+    expect(ctrl.clips[0].dur, greaterThan(9.5));
+
+    final durBeforeIn = ctrl.clips[0].dur;
+    await tester.drag(find.byKey(const ValueKey('v1_trim_left_0')), const Offset(42, 0));
+    await tester.pumpAndSettle();
+    expect(ctrl.clips[0].t0, greaterThan(2.5));
+    expect(ctrl.clips[0].dur, lessThan(durBeforeIn));
+
+    // 3. T1 Card Native Trim Out
+    ctrl.selectCard(0);
+    await tester.pumpAndSettle();
+    await tester.drag(find.byKey(const ValueKey('t1_trim_right_0')), const Offset(56, 0));
+    await tester.pumpAndSettle();
+    expect(ctrl.cards[0].dur, greaterThan(6.5));
+
+    // 4. O1 Overlay PiP add + Contextual Dock + Native Trim Out
+    ctrl.setPlayhead(1.0, syncVideo: false);
+    ctrl.addOverlayItem('Bukti', _kTinyPng);
+    await tester.pumpAndSettle();
+    expect(find.text('+ Overlay'), findsOneWidget);
+    expect(find.text('Besar'), findsOneWidget);
+
+    final ovEndBefore = ctrl.overlays[0].end;
+    await tester.drag(find.byKey(const ValueKey('o1_trim_right_0')), const Offset(56, 0));
+    await tester.pumpAndSettle();
+    expect(ctrl.overlays[0].end, greaterThan(ovEndBefore + 1.5));
+
+    // 5. A1 Audio BGM Native Trim Out
+    ctrl.selectAudio();
+    await tester.pumpAndSettle();
+    await tester.drag(find.byKey(const ValueKey('a1_trim_right')), const Offset(-56, 0));
+    await tester.pumpAndSettle();
+    expect(ctrl.bgmEndSec, lessThan(7.0));
+  });
+}

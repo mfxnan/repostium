@@ -2,6 +2,21 @@
 
 Semua catatan perubahan resmi untuk rilis **Repostium Studio** (Android GPU APK, iOS Metal GPU IPA, Web/Termux, Desktop, dan CLI).
 
+## [v3.0.0] - 2026-12-20
+### Migrasi Total ke Flutter 120fps (1 Codebase Android & iOS) + Fokus Mobile GPU
+- **1 Codebase UI Flutter untuk Android & iPhone (`lib/`):**
+  - Seluruh antarmuka studio kini dibangun ulang 100% menggunakan **Flutter / Dart** sehingga tampilan, animasi, tipografi, dan pengalaman sentuhan antara Android dan iPhone benar-benar identik (1 konsep).
+  - **Timeline Multi-Track 120fps Native (`GestureDetector` + `CustomPainter`):**
+    - **Playhead Statis di Tengah (*CapCut Mobile Style*)** dengan scroll horizontal mulus yang langsung menyinkronkan preview 9:16, kartu teks, dan overlay PiP.
+    - **Handle Trim In & Out Native (`V1`, `O1`, `T1`, `A1`)** memakai `GestureDetector` Flutter yang otomatis memenangkan arena gestur terhadap scroll horizontal — 100% bebas konflik WebView!
+    - Lengkap dengan 4 track (`V1` Video/Foto, `O1` Overlay/PiP, `T1` Teks Berita, `A1` Audio/BGM), Track Lock `V1`, Mute All, Marker, Snap, Undo/Redo, Zoom `- / Fit / +`, dan Contextual Bottom Dock.
+- **Mesin Render GPU Native 100% Dipertahankan (`MethodChannel` + `PlatformView`):**
+  - **Android (`RepostiumStudio-GPU-v3.0.0.apk`):** Preview video real-time `ExoPlayer` (`PlatformView`) + ekspor Full HD 1080×1920 via **Media3 Transformer + OpenGL ES + `RepostiumPipOverlay`**.
+  - **iPhone / iPad (`RepostiumStudio-iOS-v3.0.0.ipa`):** Preview video real-time `AVPlayer` (`UiKitView`) + ekspor Full HD 1080×1920 via **Metal CoreImage + VideoToolbox H.264 + `ScheduledOverlayCI`**.
+  - Seluruh **15 Font Headline Offline** (termasuk `SteadyCapCut`), template resmi `repostium_textbox.png`, dan 5 track BGM identitas Repostium terbundel langsung 100% offline.
+- **Pembersihan Fokus Mobile:**
+  - Menghapus seluruh skrip **Web Server / Termux** (`studio_web.py`, `start_server.sh`, `setup_termux.sh`) dan **Desktop / Windows** (`studio_desktop.py`, `studio.py`, `*.bat`) agar repositori bersih dan fokus 100% pada aplikasi mobile **Android & iOS**.
+
 ## [v2.4.0] - 2026-12-20
 ### Playhead Diam di Tengah ala CapCut Mobile + Track Overlay / PiP (`O1`) + Fix Total Trim Sentuh di HP
 - **Playhead Statis di Tengah (*CapCut Mobile Style*):**

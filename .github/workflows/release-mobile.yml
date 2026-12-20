@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag name (contoh: v1.0.6)'
+        description: 'Release tag name (contoh: v3.0.0)'
         required: false
-        default: 'v1.0.6'
+        default: 'v3.0.0'
 
 permissions:
   contents: write
@@ -27,17 +27,17 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
       - name: Ensure Android SDK 35 & Build Tools
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" >/dev/null
 
-      - name: Set up Gradle 8.8
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.8'
-
-      - name: Build & verify Release APK
-        working-directory: android
+      - name: Build & verify Flutter Release APK (Android Media3 GPU)
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           REPOSTIUM_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -52,13 +52,16 @@ jobs:
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$REPOSTIUM_KEYSTORE_FILE"
           trap 'rm -f "$REPOSTIUM_KEYSTORE_FILE"' EXIT
 
-          gradle assembleRelease
+          flutter pub get
+          flutter build apk --release
+          APK_OUT="build/app/outputs/flutter-apk/app-release.apk"
+          test -f "$APK_OUT"
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          CERT_OUT=$("$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk)
+          CERT_OUT=$("$APKSIGNER" verify --print-certs "$APK_OUT")
           echo "$CERT_OUT"
           echo "$CERT_OUT" | grep -q "CN=Repostium Studio"
-          cp app/build/outputs/apk/release/app-release.apk ../RepostiumStudio-GPU.apk
-          ls -lh ../RepostiumStudio-GPU.apk
+          cp "$APK_OUT" RepostiumStudio-GPU.apk
+          ls -lh RepostiumStudio-GPU.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -73,41 +76,26 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Prepare shared Repostium assets
-        run: bash ios/prepare_assets.sh
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
-
-      - name: Generate Xcode project
-        working-directory: ios
-        run: xcodegen generate
-
-      - name: Build unsigned Release iOS app
-        working-directory: ios
+      - name: Build unsigned Flutter Release iOS app (Metal GPU)
         run: |
-          xcodebuild \
-            -project RepostiumStudio.xcodeproj \
-            -scheme RepostiumStudio \
-            -configuration Release \
-            -sdk iphoneos \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            ONLY_ACTIVE_ARCH=NO \
-            build
+          flutter pub get
+          flutter build ios --release --no-codesign
 
       - name: Package & verify RepostiumStudio-iOS.ipa
-        working-directory: ios
         run: |
-          APP_PATH="build/Build/Products/Release-iphoneos/RepostiumStudio.app"
+          APP_PATH="build/ios/iphoneos/Runner.app"
           test -d "$APP_PATH"
-          test -f "$APP_PATH/repostium_textbox.png"
-          test -f "$APP_PATH/studio.html"
-          test -f "$APP_PATH/fonts/PlusJakartaSans-ExtraBold.ttf"
-          test -f "$APP_PATH/sounds/repostium_berita.m4a"
+          test -f "$APP_PATH/Frameworks/App.framework/flutter_assets/assets/repostium_textbox.png"
+          test -f "$APP_PATH/Frameworks/App.framework/flutter_assets/assets/fonts/SteadyCapCut-Black.ttf"
+          test -f "$APP_PATH/Frameworks/App.framework/flutter_assets/assets/sounds/repostium_berita.m4a"
           test -f "$APP_PATH/Assets.car"
+          rm -rf Payload RepostiumStudio-iOS.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           zip -qry RepostiumStudio-iOS.ipa Payload
@@ -117,7 +105,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: RepostiumStudio-iOS-ipa
-          path: ios/RepostiumStudio-iOS.ipa
+          path: RepostiumStudio-iOS.ipa
           retention-days: 14
 
   publish-release:
@@ -151,7 +139,7 @@ jobs:
           elif [ -n "$TAG_INPUT" ]; then
             TAG="$TAG_INPUT"
           else
-            TAG="v1.4.0"
+            TAG="v3.0.0"
           fi
 
           APK_FILE="RepostiumStudio-GPU-${TAG}.apk"
@@ -202,8 +190,8 @@ jobs:
 
           parts.append(
               "### Unduhan Langsung\n"
-              f"- **Android (`{apk_file}`):** Rendering full GPU (`MediaCodec H.264 + OpenGL ES + Media3 Transformer`).\n"
-              f"- **iPhone / iPad (`{ipa_file}`, unsigned):** Rendering full GPU (`Metal CoreImage + VideoToolbox H.264` + AppIcon resmi Repostium).\n\n"
+              f"- **Android (`{apk_file}`):** Flutter 120fps UI + Native GPU (`MediaCodec H.264 + OpenGL ES + Media3 Transformer`).\n"
+              f"- **iPhone / iPad (`{ipa_file}`, unsigned):** Flutter 120fps UI + Native GPU (`Metal CoreImage + VideoToolbox H.264`).\n\n"
               "### Cara Pemasangan\n"
               f"- **Android:** Unduh dan instal langsung file `{apk_file}`.\n"
               f"- **iOS (.ipa unsigned):** Unduh `{ipa_file}`, pasang lewat **Sideloadly / AltStore / SideStore**, lalu aktifkan **Trust** di *Settings → General → VPN & Device Management*."

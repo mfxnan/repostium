@@ -42,12 +42,16 @@ android/.idea/
 *.jks
 *.keystore
 
-# iOS XcodeGen / build / copied assets
-ios/RepostiumStudio.xcodeproj/
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+ios/Flutter/ephemeral/
+ios/Flutter/Generated.xcconfig
+ios/Runner/GeneratedPluginRegistrant.*
+Payload/
+*.ipa
 ios/build/
 ios/Payload/
-ios/*.ipa
-ios/RepostiumStudio/Resources/repostium_textbox.png
-ios/RepostiumStudio/Resources/fonts/
-ios/RepostiumStudio/Resources/sounds/
 
