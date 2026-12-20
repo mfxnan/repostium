@@ -51,8 +51,7 @@ final class RepostiumNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler
     private var pendingBannerKind: String = "template"
     private var lastRenderedURL: URL?
 
-    static func register(with registry: FlutterPluginRegistry) {
-        guard let registrar = registry.registrar(forPlugin: "RepostiumNativePlugin") else { return }
+    static func register(with registrar: FlutterPluginRegistrar) {
         let instance = RepostiumNativePlugin.shared
         let method = FlutterMethodChannel(name: "id.repostium.studio/native", binaryMessenger: registrar.messenger())
         registrar.addMethodCallDelegate(instance, channel: method)
@@ -192,27 +191,13 @@ final class RepostiumNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler
             bgmPlayer = nil
             result(true)
 
-        case "parseScript":
-            let raw = (args["raw"] as? String) ?? ""
-            let parsed = RepostiumScriptParser.parseScript(raw)
-            let cardsList = parsed.cards.map { ["text": $0.text, "dur": $0.dur] }
-            result(["title": parsed.title, "slug": parsed.slug, "source": parsed.source, "cards": cardsList])
+        case "parseScript", "checkMeta", "softenMeta":
+            // Handled identically across Android & iOS in Dart NativeBridge
+            result(FlutterMethodNotImplemented)
 
         case "detectSource":
             let raw = (args["raw"] as? String) ?? ""
-            result(RepostiumScriptParser.detectSource(raw))
-
-        case "checkMeta":
-            let source = (args["source"] as? String) ?? ""
-            let text = (args["text"] as? String) ?? ""
-            let issues = RepostiumScriptParser.checkMeta("\(source) \(text)").map {
-                ["found": $0.found, "label": $0.label, "suggestion": $0.suggestion]
-            }
-            result(issues)
-
-        case "softenMeta":
-            let text = (args["text"] as? String) ?? ""
-            result(RepostiumScriptParser.softenMeta(text))
+            result(RepostiumScriptParser.detectSourceFromText(raw))
 
         case "startGpuRender":
             let payloadJson = (args["payload"] as? String) ?? "{}"
@@ -220,7 +205,7 @@ final class RepostiumNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler
             result(true)
 
         case "cancelGpuRender":
-            gpuRenderer.cancelActiveRender()
+            gpuRenderer.cancelCurrent()
             emitEvent("renderCanceled", data: true)
             result(true)
 
@@ -474,7 +459,8 @@ final class RepostiumNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler
                     "socialPost": socialPost
                 ])
             },
-            onError: { err in self.emitEvent("renderError", data: err) }
+            onError: { err in self.emitEvent("renderError", data: err) },
+            onCanceled: { self.emitEvent("renderCanceled", data: true) }
         )
     }
 }

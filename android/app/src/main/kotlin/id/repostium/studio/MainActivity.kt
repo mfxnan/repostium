@@ -230,7 +230,7 @@ class MainActivity : FlutterActivity() {
 
             "parseScript" -> {
                 val raw = call.argument<String>("raw") ?: ""
-                val parsed = RepostiumScriptParser.parseScript(raw)
+                val parsed = RepostiumScriptParser.parseTimestampedScript(raw)
                 val cardsList = parsed.cards.map { mapOf("text" to it.text, "dur" to it.dur.toDouble()) }
                 result.success(
                     mapOf(
@@ -244,13 +244,13 @@ class MainActivity : FlutterActivity() {
 
             "detectSource" -> {
                 val raw = call.argument<String>("raw") ?: ""
-                result.success(RepostiumScriptParser.detectSource(raw))
+                result.success(RepostiumScriptParser.detectSourceFromText(raw))
             }
 
             "checkMeta" -> {
                 val source = call.argument<String>("source") ?: ""
                 val text = call.argument<String>("text") ?: ""
-                val issues = RepostiumScriptParser.checkMeta("$source $text").map {
+                val issues = RepostiumScriptParser.checkMetaSafety("$source $text").map {
                     mapOf("found" to it.found, "label" to it.label, "suggestion" to it.suggestion)
                 }
                 result.success(issues)
@@ -258,7 +258,7 @@ class MainActivity : FlutterActivity() {
 
             "softenMeta" -> {
                 val text = call.argument<String>("text") ?: ""
-                result.success(RepostiumScriptParser.softenMeta(text))
+                result.success(RepostiumScriptParser.autoSoftenText(text))
             }
 
             "startGpuRender" -> {
@@ -268,7 +268,7 @@ class MainActivity : FlutterActivity() {
             }
 
             "cancelGpuRender" -> {
-                gpuRenderer.cancelActiveRender()
+                gpuRenderer.cancelCurrent()
                 emitEvent("renderCanceled", true)
                 result.success(true)
             }
