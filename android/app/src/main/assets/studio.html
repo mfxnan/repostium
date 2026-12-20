@@ -150,25 +150,29 @@
   .tl-marker{position:absolute;top:3px;width:10px;height:22px;transform:translateX(-5px);cursor:pointer;z-index:6;display:flex;align-items:flex-start;justify-content:center}
   .tl-marker::after{content:'';width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:7px solid var(--accent-blue)}
 
-  /* Playhead System (2dp #FFFFFF, 14x14 visual handle) */
-  .tl-playhead{position:absolute;top:16px;bottom:0;left:0;width:2px;background:#ffffff;pointer-events:none;z-index:15;box-shadow:0 0 8px rgba(0,0,0,0.75)}
+  /* Playhead System (2dp #FFFFFF, 14x14 visual handle, 44x44 touch area) */
+  .tl-playhead{position:absolute;top:16px;bottom:0;left:0;width:2px;background:#ffffff;pointer-events:none;z-index:18;box-shadow:0 0 8px rgba(0,0,0,0.75)}
   [data-theme="light"] .tl-playhead{background:#09090b}
-  .tl-playhead::before{content:'';position:absolute;top:-7px;left:-6px;width:14px;height:14px;border-radius:3px 3px 7px 7px;background:#ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.55)}
+  .tl-playhead::before{content:'';position:absolute;top:-7px;left:-6px;width:14px;height:14px;border-radius:3px 3px 7px 7px;background:#ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.55);pointer-events:none}
   [data-theme="light"] .tl-playhead::before{background:#09090b}
+  .tl-playhead-hit{position:absolute;top:-20px;left:-21px;width:44px;height:44px;pointer-events:auto;cursor:ew-resize;touch-action:none;z-index:19}
   .tl-snap-line{position:absolute;top:30px;bottom:0;left:0;width:1px;border-left:1.5px dashed var(--accent-blue);pointer-events:none;z-index:13;display:none}
-  .tl-drag-tip{position:absolute;top:34px;left:8px;z-index:20;background:rgba(13,13,15,0.94);color:#ffffff;border:1px solid var(--accent-blue);border-radius:6px;padding:2px 8px;font-size:10px;font-weight:700;pointer-events:none;display:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .tl-drop-line{position:absolute;top:30px;bottom:0;left:0;width:3px;background:var(--accent-blue);border-radius:2px;box-shadow:0 0 10px rgba(66,165,255,0.85);pointer-events:none;z-index:26;display:none}
+  .tl-drop-line::before{content:'';position:absolute;top:-4px;left:-3.5px;width:10px;height:10px;border-radius:50%;background:var(--accent-blue)}
+  .tl-drag-tip{position:absolute;top:34px;left:8px;z-index:28;background:rgba(13,13,15,0.95);color:#ffffff;border:1px solid var(--accent-blue);border-radius:6px;padding:2px 8px;font-size:10px;font-weight:700;pointer-events:none;display:none;white-space:nowrap;font-variant-numeric:tabular-nums}
 
   .tl-lane{position:relative;width:100%;flex-shrink:0;overflow:visible;background:rgba(32,32,35,0.45)}
   [data-theme="light"] .tl-lane{background:rgba(15,23,42,0.03)}
   .tl-lane.v1{height:58px}
   .tl-lane.t1{height:38px}
-  .tl-lane.a1{height:42px;cursor:pointer}
+  .tl-lane.a1{height:42px}
   .tl-lane.locked{opacity:.65}
 
-  .tl-seg{position:absolute;top:4px;bottom:4px;border-radius:4px;background-color:var(--vtrack);background-size:auto 100%;background-repeat:repeat-x;background-position:left center;color:#ffffff;font-size:10px;font-weight:600;display:flex;align-items:flex-end;justify-content:flex-start;padding:4px 7px;white-space:nowrap;overflow:hidden;cursor:pointer;box-sizing:border-box;border:1px solid rgba(255,255,255,0.12)}
-  .tl-seg::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0.06) 35%,rgba(0,0,0,0.72) 100%);pointer-events:none}
-  .tl-seg > span{position:relative;z-index:1;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px rgba(0,0,0,0.9)}
-  .tl-seg.active{border:2px solid #ffffff;box-shadow:0 0 0 1px rgba(0,0,0,0.6);z-index:5;padding:4px 16px}
+  .tl-seg{position:absolute;top:4px;bottom:4px;border-radius:4px;background-color:var(--vtrack);background-size:auto 100%;background-repeat:repeat-x;background-position:left center;color:#ffffff;font-size:10px;font-weight:600;display:flex;align-items:flex-end;justify-content:flex-start;padding:4px 7px;white-space:nowrap;overflow:visible;cursor:grab;box-sizing:border-box;border:1px solid rgba(255,255,255,0.12);transition:box-shadow .12s,opacity .12s}
+  .tl-seg::before{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,rgba(0,0,0,0.06) 35%,rgba(0,0,0,0.72) 100%);pointer-events:none}
+  .tl-seg > span{position:relative;z-index:1;display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px rgba(0,0,0,0.9);pointer-events:none}
+  .tl-seg.active{border:2px solid #ffffff;box-shadow:0 0 0 1px rgba(0,0,0,0.6);z-index:8;padding:4px 16px}
+  .tl-seg.dragging{border:2px solid var(--accent-blue)!important;box-shadow:0 10px 26px rgba(66,165,255,0.48)!important;opacity:0.92;z-index:25!important;cursor:grabbing;touch-action:none}
   .tl-seg.muted{opacity:.48}
   .tl-seg.muted > span{text-decoration:line-through}
 
@@ -180,18 +184,19 @@
   .tl-seg.card-seg{top:2px;bottom:2px;background:var(--ttrack);color:#ffffff;border:1px solid rgba(255,255,255,0.14);font-size:10.5px;font-weight:600;align-items:center;padding:0 9px;border-radius:4px}
   .tl-seg.card-seg::before{display:none}
   .tl-seg.card-seg > span{text-shadow:none}
-  .tl-seg.card-seg.active{background:var(--ttrack-act);color:#ffffff;border:2px solid #ffffff;z-index:5;padding:0 16px 0 9px}
+  .tl-seg.card-seg.active{background:var(--ttrack-act);color:#ffffff;border:2px solid #ffffff;z-index:8;padding:0 16px}
 
-  /* Trim Handles (12dp visual, generous touch hit area) */
-  .tl-handle{position:absolute;top:0;bottom:0;width:12px;background:#ffffff;z-index:7;cursor:ew-resize;touch-action:none;display:flex;align-items:center;justify-content:center}
-  .tl-handle::before{content:'';position:absolute;top:-4px;bottom:-4px;left:-10px;right:-10px}
-  .tl-handle::after{content:'';width:2.5px;height:16px;border-radius:2px;background:#0d0d0f}
-  .tl-handle.left{left:0;border-radius:4px 0 0 4px}
-  .tl-handle.right{right:0;border-radius:0 4px 4px 0}
+  /* Trim Handles (12dp visual, 34x58dp touch hit area — Part 9) */
+  .tl-handle{position:absolute;top:-2px;bottom:-2px;width:12px;background:#ffffff;z-index:12;cursor:ew-resize;touch-action:none;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,0.45)}
+  .tl-handle::before{content:'';position:absolute;top:-8px;bottom:-8px;left:-11px;right:-11px;touch-action:none}
+  .tl-handle::after{content:'';width:2.5px;height:16px;border-radius:2px;background:#0d0d0f;pointer-events:none}
+  .tl-handle.left{left:-2px;border-radius:4px 0 0 4px}
+  .tl-handle.right{right:-2px;border-radius:0 4px 4px 0}
 
   /* Audio Track (38dp visual clip, #194A3D + #55D6A5 waveform) */
-  .tl-aud-pill{position:absolute;top:2px;bottom:2px;left:0;border-radius:4px;background:var(--surface);color:var(--muted);display:flex;align-items:center;gap:6px;padding:0 12px;font-size:10.5px;font-weight:600;white-space:nowrap;overflow:hidden;border:1px solid var(--line)}
-  .tl-aud-wave{position:absolute;top:2px;bottom:2px;left:0;border-radius:4px;background-color:var(--atrack);background-image:repeating-linear-gradient(90deg,rgba(85,214,165,0.72) 0px,rgba(85,214,165,0.72) 2px,transparent 2px,transparent 5px);background-size:5px 60%;background-position:left center;background-repeat:repeat-x;display:flex;align-items:center;gap:6px;padding:0 10px;font-size:10px;font-weight:700;color:#e6fff5;white-space:nowrap;overflow:hidden;border:1px solid rgba(85,214,165,0.35)}
+  .tl-aud-pill{position:absolute;top:2px;bottom:2px;left:0;border-radius:4px;background:var(--surface);color:var(--muted);display:flex;align-items:center;gap:6px;padding:0 12px;font-size:10.5px;font-weight:600;white-space:nowrap;overflow:hidden;border:1px solid var(--line);cursor:pointer}
+  .tl-aud-wave{position:absolute;top:2px;bottom:2px;left:0;border-radius:4px;background-color:var(--atrack);background-image:repeating-linear-gradient(90deg,rgba(85,214,165,0.72) 0px,rgba(85,214,165,0.72) 2px,transparent 2px,transparent 5px);background-size:5px 60%;background-position:left center;background-repeat:repeat-x;display:flex;align-items:center;gap:6px;padding:0 10px;font-size:10px;font-weight:700;color:#e6fff5;white-space:nowrap;overflow:hidden;border:1px solid rgba(85,214,165,0.35);cursor:pointer;box-sizing:border-box}
+  .tl-aud-wave.active{border:2px solid #ffffff;box-shadow:0 0 0 1px rgba(0,0,0,0.6);z-index:8}
 
   .tl-zoom-float{position:absolute;right:10px;bottom:8px;z-index:16;display:flex;align-items:center;gap:2px;background:rgba(23,23,25,0.9);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:99px;padding:2px 4px}
   [data-theme="light"] .tl-zoom-float{background:rgba(255,255,255,0.92)}
@@ -429,9 +434,10 @@
         <div class="tl-ruler-bar" id="tlRulerBar"></div>
         <div class="tl-lane v1" id="tlVideoTrack"></div>
         <div class="tl-lane t1" id="tlTextTrack"></div>
-        <div class="tl-lane a1" id="tlAudioTrack" onclick="switchTab('audio')"></div>
+        <div class="tl-lane a1" id="tlAudioTrack"></div>
         <div class="tl-snap-line" id="tlSnapLine"></div>
-        <div class="tl-playhead" id="tlPlayheadLine"></div>
+        <div class="tl-drop-line" id="tlDropLine"></div>
+        <div class="tl-playhead" id="tlPlayheadLine"><div class="tl-playhead-hit" id="tlPlayheadHit" title="Geser Playhead"></div></div>
         <div class="tl-drag-tip" id="tlDragTip"></div>
       </div>
     </div>
@@ -1818,37 +1824,96 @@ function snapTimelineSec(sec) {
 }
 
 let v1Locked = false;
+let tlGestureState = 'IDLE'; // IDLE | PLAYHEAD_SCRUB | TRIM | CLIP_DRAG | PINCH_ZOOM
+
+function showDropIndicator(xPx) {
+  const dl = document.getElementById('tlDropLine');
+  if (!dl) return;
+  if (xPx === null || xPx === undefined || xPx < 0) {
+    dl.style.display = 'none';
+  } else {
+    dl.style.left = `${Math.max(0, xPx).toFixed(1)}px`;
+    dl.style.display = 'block';
+  }
+}
+
+function selectAudioTrack() {
+  const moodEl = document.getElementById('bgmMoodIn');
+  const mood = moodEl ? moodEl.value : 'none';
+  if (mood === 'none') {
+    switchTab('audio', true);
+    return;
+  }
+  tlSelType = 'audio';
+  selectedClipIdx = -1;
+  renderNleTimeline();
+}
+
+function nudgeBgmVolume(delta) {
+  const volEl = document.getElementById('bgmVolIn');
+  if (!volEl) return;
+  const cur = parseInt(volEl.value, 10) || 22;
+  const nxt = Math.max(0, Math.min(100, cur + delta));
+  volEl.value = String(nxt);
+  const lbl = document.getElementById('bgmVolVal');
+  if (lbl) lbl.textContent = String(nxt);
+  if (typeof onBgmChange === 'function') onBgmChange();
+  else { renderNleTimeline(); saveDraft(); }
+}
+
+function removeBgmTrack() {
+  const moodEl = document.getElementById('bgmMoodIn');
+  if (!moodEl) return;
+  pushTimelineUndo();
+  moodEl.value = 'none';
+  if (tlSelType === 'audio') tlSelType = '';
+  if (typeof onBgmChange === 'function') onBgmChange();
+  else { renderNleTimeline(); saveDraft(); }
+}
 
 function initTimelineInteractions() {
   if (tlInitDone) return;
   tlInitDone = true;
   const ruler = document.getElementById('tlRulerBar');
+  const playheadHit = document.getElementById('tlPlayheadHit');
   const vp = document.getElementById('tlViewport');
-  if (ruler) {
-    const scrubAtEvent = (ev) => {
-      const rect = ruler.getBoundingClientRect();
-      const x = Math.max(0, ev.clientX - rect.left);
-      const tot = getTimelineTotalDur();
-      const rawSec = Math.max(0, Math.min(tot, x / tlZoomPx));
-      playheadSec = snapTimelineSec(rawSec);
-      syncPlayheadUI(true);
+  const canvas = document.getElementById('tlCanvas');
+
+  const scrubAtClientX = (clientX) => {
+    const ref = canvas || ruler;
+    if (!ref) return;
+    const rect = ref.getBoundingClientRect();
+    const x = Math.max(0, clientX - rect.left);
+    const tot = getTimelineTotalDur();
+    const rawSec = Math.max(0, Math.min(tot, x / tlZoomPx));
+    playheadSec = snapTimelineSec(rawSec);
+    syncPlayheadUI(true);
+  };
+
+  const beginPlayheadScrub = (ev) => {
+    if (ev.target.closest('.tl-marker')) return;
+    ev.stopPropagation();
+    ev.preventDefault();
+    if (tlPlaying) stopTimelinePlay();
+    tlGestureState = 'PLAYHEAD_SCRUB';
+    if (vp) vp.style.overflowX = 'hidden';
+    scrubAtClientX(ev.clientX);
+    const onMove = (me) => scrubAtClientX(me.clientX);
+    const onUp = () => {
+      tlGestureState = 'IDLE';
+      if (vp) vp.style.overflowX = '';
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
     };
-    ruler.addEventListener('pointerdown', (ev) => {
-      if (ev.target.closest('.tl-marker')) return;
-      if (tlPlaying) stopTimelinePlay();
-      try { ruler.setPointerCapture(ev.pointerId); } catch (e) {}
-      scrubAtEvent(ev);
-      const onMove = (me) => scrubAtEvent(me);
-      const onUp = () => {
-        ruler.removeEventListener('pointermove', onMove);
-        ruler.removeEventListener('pointerup', onUp);
-        ruler.removeEventListener('pointercancel', onUp);
-      };
-      ruler.addEventListener('pointermove', onMove);
-      ruler.addEventListener('pointerup', onUp);
-      ruler.addEventListener('pointercancel', onUp);
-    });
-  }
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
+
+  if (ruler) ruler.addEventListener('pointerdown', beginPlayheadScrub);
+  if (playheadHit) playheadHit.addEventListener('pointerdown', beginPlayheadScrub);
+
   if (vp) {
     vp.addEventListener('wheel', (ev) => {
       if (ev.ctrlKey || ev.metaKey || ev.altKey) {
@@ -1857,10 +1922,15 @@ function initTimelineInteractions() {
       }
     }, { passive: false });
 
-    // Two-finger pinch-to-zoom preserving focal time (Part 9 & Part 12)
+    // Priority 1: Two-finger pinch-to-zoom preserving focal time (Part 9 & Part 12)
     let pinchDist0 = 0, pinchZoom0 = 28, pinchFocalSec = 0;
+    let activeHoldTimer = null;
+    let lastTapTs = 0, lastTapKey = '';
+
     vp.addEventListener('touchstart', (ev) => {
       if (ev.touches.length === 2) {
+        clearTimeout(activeHoldTimer);
+        tlGestureState = 'PINCH_ZOOM';
         const dx = ev.touches[0].clientX - ev.touches[1].clientX;
         const dy = ev.touches[0].clientY - ev.touches[1].clientY;
         pinchDist0 = Math.hypot(dx, dy) || 1;
@@ -1883,24 +1953,224 @@ function initTimelineInteractions() {
         vp.scrollLeft = Math.max(0, pinchFocalSec * tlZoomPx - (midX - rect.left));
       }
     }, { passive: false });
-    vp.addEventListener('touchend', () => { pinchDist0 = 0; }, { passive: true });
+    vp.addEventListener('touchend', (ev) => {
+      if (ev.touches.length < 2) {
+        pinchDist0 = 0;
+        if (tlGestureState === 'PINCH_ZOOM') tlGestureState = 'IDLE';
+      }
+    }, { passive: true });
 
-    // Long-press context menu on clips (Part 16)
-    let lpTimer = null;
+    // Priority 4: Unified Clip/Card/Audio Selection, Double-Tap, Empty-Tap & Horizontal Drag-to-Reorder (Part 9)
     vp.addEventListener('pointerdown', (ev) => {
-      if (ev.target.closest('.tl-handle')) return;
+      if (ev.button && ev.button !== 0) return;
+      if (tlGestureState !== 'IDLE') return;
+      if (ev.target.closest('.tl-handle, .tl-playhead-hit, .tl-ruler-bar, .tl-marker, .tl-add-btn')) return;
+
+      const startX = ev.clientX;
+      const startY = ev.clientY;
+      const audWave = ev.target.closest('.tl-aud-wave');
+      const audPill = ev.target.closest('.tl-aud-pill');
       const seg = ev.target.closest('.tl-seg');
-      if (!seg) return;
+
+      // Case A: Audio Add Pill
+      if (audPill) {
+        let moved = false;
+        const onMove = (me) => { if (Math.hypot(me.clientX - startX, me.clientY - startY) > 8) moved = true; };
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          if (!moved) switchTab('audio', true);
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+        return;
+      }
+
+      // Case B: Active Audio Clip (A1)
+      if (audWave) {
+        let moved = false;
+        const onMove = (me) => { if (Math.hypot(me.clientX - startX, me.clientY - startY) > 8) moved = true; };
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          if (!moved) {
+            const now = Date.now();
+            if (now - lastTapTs < 320 && lastTapKey === 'audio:0') {
+              lastTapTs = 0;
+              openClipContextMenu('audio', 0);
+            } else {
+              lastTapTs = now;
+              lastTapKey = 'audio:0';
+              selectAudioTrack();
+            }
+          }
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+        return;
+      }
+
+      // Case C: Empty Timeline Area Tap -> Move Playhead & Deselect (Part 8)
+      if (!seg) {
+        let moved = false;
+        const onMove = (me) => { if (Math.hypot(me.clientX - startX, me.clientY - startY) > 8) moved = true; };
+        const onUp = (ue) => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          if (!moved && tlGestureState === 'IDLE') {
+            if (tlPlaying) stopTimelinePlay();
+            if (tlSelType) exitTimelineSelection();
+            scrubAtClientX(ue.clientX);
+          }
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+        return;
+      }
+
+      // Case D: Video Clip (V1) or Text Card (T1)
       const isCard = seg.classList.contains('card-seg');
+      const type = isCard ? 'card' : 'clip';
       const idx = parseInt(seg.dataset.idx, 10);
       if (isNaN(idx)) return;
-      clearTimeout(lpTimer);
-      lpTimer = setTimeout(() => openClipContextMenu(isCard ? 'card' : 'clip', idx), 480);
+      if (!isCard && v1Locked) return;
+
+      const listLen = isCard ? cards.length : clips.length;
+      const isAlreadySel = isCard
+        ? (tlSelType === 'card' && selectedCardIdx === idx)
+        : (tlSelType === 'clip' && selectedClipIdx === idx);
+      const holdDelay = isAlreadySel ? 120 : 260;
+
+      let dragMode = false;
+      let scrollCancelled = false;
+      let targetIdx = idx;
+
+      const computeDropTarget = (clientX) => {
+        const rect = (canvas || vp).getBoundingClientRect();
+        const xInCanvas = Math.max(0, clientX - rect.left);
+        if (!isCard) {
+          let acc = 0;
+          let slot = clips.length - 1;
+          let dropX = 0;
+          for (let i = 0; i < clips.length; i++) {
+            const w = Math.max(0.2, Number(clips[i].dur) || 1) * tlZoomPx;
+            if (xInCanvas < acc + w * 0.5) {
+              slot = i;
+              dropX = acc;
+              return { slot, dropX };
+            }
+            acc += w;
+          }
+          return { slot: clips.length - 1, dropX: acc };
+        } else {
+          const lay = getCardTimelineLayout(getTimelineTotalDur());
+          let dropX = 0;
+          for (let i = 0; i < lay.length; i++) {
+            const st = lay[i].start * tlZoomPx;
+            const w = Math.max(0.2, lay[i].dur) * tlZoomPx;
+            if (xInCanvas < st + w * 0.5) {
+              return { slot: i, dropX: st };
+            }
+            dropX = st + w;
+          }
+          return { slot: Math.max(0, cards.length - 1), dropX };
+        }
+      };
+
+      clearTimeout(activeHoldTimer);
+      activeHoldTimer = setTimeout(() => {
+        if (scrollCancelled || tlGestureState !== 'IDLE') return;
+        dragMode = true;
+        tlGestureState = 'CLIP_DRAG';
+        if (tlPlaying) stopTimelinePlay();
+        seg.classList.add('dragging');
+        vp.style.overflowX = 'hidden';
+        if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) {}
+        const initDrop = computeDropTarget(startX);
+        targetIdx = initDrop.slot;
+        showDropIndicator(initDrop.dropX);
+        showDragTip(listLen > 1 ? `Geser untuk pindah ${isCard ? 'Kartu' : 'Klip'} #${idx + 1}` : `${isCard ? 'Kartu' : 'Klip'} #${idx + 1}`, initDrop.dropX);
+      }, holdDelay);
+
+      const onMove = (me) => {
+        const dx = me.clientX - startX;
+        const dy = me.clientY - startY;
+        if (!dragMode) {
+          if (Math.hypot(dx, dy) > 8) {
+            scrollCancelled = true;
+            clearTimeout(activeHoldTimer);
+          }
+          return;
+        }
+        me.preventDefault();
+        seg.style.transform = `translateX(${dx.toFixed(1)}px)`;
+        const res = computeDropTarget(me.clientX);
+        targetIdx = res.slot;
+        showDropIndicator(res.dropX);
+        showDragTip(`Pindah ${isCard ? 'Kartu' : 'Klip'} #${idx + 1} → #${targetIdx + 1}`, res.dropX);
+      };
+
+      const onUp = () => {
+        clearTimeout(activeHoldTimer);
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        vp.style.overflowX = '';
+
+        if (dragMode) {
+          seg.classList.remove('dragging');
+          seg.style.transform = '';
+          showDropIndicator(null);
+          showDragTip('');
+          tlGestureState = 'IDLE';
+          if (targetIdx !== idx && listLen > 1) {
+            pushTimelineUndo();
+            if (!isCard) {
+              const [moved] = clips.splice(idx, 1);
+              clips.splice(targetIdx, 0, moved);
+              selectedClipIdx = targetIdx;
+              tlSelType = 'clip';
+              clipsAuto = false;
+              renderClipsList();
+              applyStageVideoTransform();
+            } else {
+              const [moved] = cards.splice(idx, 1);
+              cards.splice(targetIdx, 0, moved);
+              selectedCardIdx = targetIdx;
+              tlSelType = 'card';
+              renderCardsEditor();
+              renderNleTimeline();
+            }
+            saveDraft();
+          }
+          return;
+        }
+
+        if (!scrollCancelled && tlGestureState === 'IDLE') {
+          const now = Date.now();
+          const key = `${type}:${idx}`;
+          if (now - lastTapTs < 320 && lastTapKey === key) {
+            lastTapTs = 0;
+            openClipContextMenu(type, idx);
+          } else {
+            lastTapTs = now;
+            lastTapKey = key;
+            if (!isCard) selectClip(idx);
+            else selectTimelineCard(idx);
+          }
+        }
+      };
+
+      window.addEventListener('pointermove', onMove, { passive: false });
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
     });
-    const cancelLp = () => { clearTimeout(lpTimer); };
-    vp.addEventListener('pointerup', cancelLp);
-    vp.addEventListener('pointermove', cancelLp);
-    vp.addEventListener('pointercancel', cancelLp);
   }
 
   // External Keyboard Shortcuts (Part 18 — ignored when typing in inputs)
@@ -1927,11 +2197,12 @@ function startClipTrimDrag(ev, idx, edge) {
   const c = clips[idx];
   if (!c) return;
   if (tlPlaying) stopTimelinePlay();
+  tlGestureState = 'TRIM';
+  const vp = document.getElementById('tlViewport');
+  if (vp) vp.style.overflowX = 'hidden';
   pushTimelineUndo();
   selectedClipIdx = idx;
   tlSelType = 'clip';
-  const handle = ev.currentTarget;
-  try { handle.setPointerCapture(ev.pointerId); } catch (e) {}
   const startX = ev.clientX;
   const origT0 = Number(c.t0) || 0;
   const origT1 = Number(c.t1) || (origT0 + (Number(c.dur) || 1));
@@ -1942,6 +2213,7 @@ function startClipTrimDrag(ev, idx, edge) {
   for (let i = 0; i < idx; i++) startOnTl += (parseFloat(clips[i].dur) || 0);
 
   const onMove = (me) => {
+    me.preventDefault();
     const dx = me.clientX - startX;
     const dSec = dx / tlZoomPx;
     if (c.isImage) {
@@ -1971,51 +2243,58 @@ function startClipTrimDrag(ev, idx, edge) {
   };
 
   const onUp = () => {
-    handle.removeEventListener('pointermove', onMove);
-    handle.removeEventListener('pointerup', onUp);
-    handle.removeEventListener('pointercancel', onUp);
+    tlGestureState = 'IDLE';
+    if (vp) vp.style.overflowX = '';
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
     showDragTip('');
     renderClipsList();
     saveDraft();
   };
-  handle.addEventListener('pointermove', onMove);
-  handle.addEventListener('pointerup', onUp);
-  handle.addEventListener('pointercancel', onUp);
+  window.addEventListener('pointermove', onMove, { passive: false });
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
 }
 
-function startCardResizeDrag(ev, idx) {
+function startCardResizeDrag(ev, idx, edge = 'right') {
   ev.stopPropagation();
   ev.preventDefault();
   const card = cards[idx];
   if (!card) return;
   if (tlPlaying) stopTimelinePlay();
+  tlGestureState = 'TRIM';
+  const vp = document.getElementById('tlViewport');
+  if (vp) vp.style.overflowX = 'hidden';
   pushTimelineUndo();
   selectedCardIdx = idx;
   tlSelType = 'card';
-  const handle = ev.currentTarget;
-  try { handle.setPointerCapture(ev.pointerId); } catch (e) {}
   const startX = ev.clientX;
   const origDur = Math.max(0.5, parseFloat(card.dur) || 5);
 
   const onMove = (me) => {
+    me.preventDefault();
     const dx = me.clientX - startX;
-    const nd = +Math.max(0.5, Math.min(180, origDur + dx / tlZoomPx)).toFixed(1);
+    const dSec = (edge === 'left' ? -dx : dx) / tlZoomPx;
+    const nd = +Math.max(0.5, Math.min(180, origDur + dSec)).toFixed(1);
     card.dur = nd;
     showDragTip(`Kartu #${idx + 1}: ${nd.toFixed(1)}s`, Math.max(8, me.clientX - (document.getElementById('tlCanvas')?.getBoundingClientRect().left || 0)));
     renderNleTimeline();
   };
 
   const onUp = () => {
-    handle.removeEventListener('pointermove', onMove);
-    handle.removeEventListener('pointerup', onUp);
-    handle.removeEventListener('pointercancel', onUp);
+    tlGestureState = 'IDLE';
+    if (vp) vp.style.overflowX = '';
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
     showDragTip('');
     renderCardsEditor();
     saveDraft();
   };
-  handle.addEventListener('pointermove', onMove);
-  handle.addEventListener('pointerup', onUp);
-  handle.addEventListener('pointercancel', onUp);
+  window.addEventListener('pointermove', onMove, { passive: false });
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
 }
 
 function selectTimelineCard(idx) {
@@ -2112,6 +2391,15 @@ function openClipContextMenu(type, idx) {
       <button class="ctx-sheet-item" type="button" onclick="closeClipContextMenu();nudgeSelectedCardDur(-0.5)">Durasi -0.5s</button>
       <button class="ctx-sheet-item" type="button" onclick="closeClipContextMenu();duplicateSelectedCard()">Duplikat</button>
       <button class="ctx-sheet-item danger" type="button" onclick="closeClipContextMenu();deleteSelectedCard()">Hapus Kartu</button>
+    `;
+  } else if (type === 'audio') {
+    selectAudioTrack();
+    if (title) title.textContent = 'Track Audio / BGM';
+    grid.innerHTML = `
+      <button class="ctx-sheet-item" type="button" onclick="closeClipContextMenu();switchTab('audio',true)">Ganti BGM</button>
+      <button class="ctx-sheet-item" type="button" onclick="closeClipContextMenu();nudgeBgmVolume(10)">Volume +10%</button>
+      <button class="ctx-sheet-item" type="button" onclick="closeClipContextMenu();nudgeBgmVolume(-10)">Volume -10%</button>
+      <button class="ctx-sheet-item danger" type="button" onclick="closeClipContextMenu();removeBgmTrack()">Hapus BGM</button>
     `;
   } else {
     return;
@@ -2412,7 +2700,7 @@ function renderNleTimeline() {
       const handles = isAct
         ? `<div class="tl-handle left" onpointerdown="startClipTrimDrag(event,${i},'left')" title="Geser Trim In"></div><div class="tl-handle right" onpointerdown="startClipTrimDrag(event,${i},'right')" title="Geser Trim Out"></div>`
         : '';
-      return `<div class="tl-seg ${isAct ? 'active' : ''} ${c.muteAudio ? 'muted' : ''}" data-idx="${i}" style="left:${left.toFixed(1)}px;width:${width.toFixed(1)}px;${thumbBg}" onclick="if(!v1Locked)selectClip(${i})" ondblclick="openClipContextMenu('clip',${i})" title="${escHtml(c.name)} (${dur.toFixed(1)}s)">${handles}<span>${c.muteAudio ? 'Mute · ' : ''}#${i + 1} · ${dur.toFixed(1)}s</span></div>`;
+      return `<div class="tl-seg ${isAct ? 'active' : ''} ${c.muteAudio ? 'muted' : ''}" data-idx="${i}" style="left:${left.toFixed(1)}px;width:${width.toFixed(1)}px;${thumbBg}" title="${escHtml(c.name)} (${dur.toFixed(1)}s)">${handles}<span>${c.muteAudio ? 'Mute · ' : ''}#${i + 1} · ${dur.toFixed(1)}s</span></div>`;
     }).join('');
     const addLeft = Math.max(6, acc * tlZoomPx + 8);
     const addBtn = `<button class="tl-add-btn" style="left:${addLeft.toFixed(1)}px" type="button" onclick="event.stopPropagation();switchTab('media',true)" title="Tambah Klip"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>`;
@@ -2430,10 +2718,10 @@ function renderNleTimeline() {
         const width = Math.max(36, l.dur * tlZoomPx - 2);
         const isAct = tlSelType === 'card' && selectedCardIdx === i;
         const snip = String(c.text || '').replace(/\s+/g, ' ').trim().slice(0, 32);
-        const handle = isAct
-          ? `<div class="tl-handle right" onpointerdown="startCardResizeDrag(event,${i})" title="Geser Durasi Teks"></div>`
+        const handles = isAct
+          ? `<div class="tl-handle left" onpointerdown="startCardResizeDrag(event,${i},'left')" title="Geser Awal Teks"></div><div class="tl-handle right" onpointerdown="startCardResizeDrag(event,${i},'right')" title="Geser Akhir Teks"></div>`
           : '';
-        return `<div class="tl-seg card-seg ${isAct ? 'active' : ''}" data-idx="${i}" style="left:${left.toFixed(1)}px;width:${width.toFixed(1)}px" onclick="selectTimelineCard(${i})" ondblclick="openClipContextMenu('card',${i})" title="Kartu #${i + 1} (${Number(c.dur || 5).toFixed(1)}s)">${handle}<span>${escHtml(snip || ('Kartu #' + (i + 1)))}</span></div>`;
+        return `<div class="tl-seg card-seg ${isAct ? 'active' : ''}" data-idx="${i}" style="left:${left.toFixed(1)}px;width:${width.toFixed(1)}px" title="Kartu #${i + 1} (${Number(c.dur || 5).toFixed(1)}s)">${handles}<span>${escHtml(snip || ('Kartu #' + (i + 1)))}</span></div>`;
       }).join('');
     }
   }
@@ -2447,14 +2735,25 @@ function renderNleTimeline() {
     if (mood === 'none') {
       at.innerHTML = `<div class="tl-aud-pill" style="width:${audW.toFixed(1)}px"><svg class="ico" style="width:13px;height:13px" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Tambahkan audio / backsound</span></div>`;
     } else {
+      const isAct = tlSelType === 'audio';
       const bgmTxt = `BGM ${mood === 'custom' ? 'Custom' : mood} ${vol}%`;
-      at.innerHTML = `<div class="tl-aud-wave" style="width:${audW.toFixed(1)}px"><svg class="ico" style="width:13px;height:13px" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>${escHtml(bgmTxt)}</span></div>`;
+      at.innerHTML = `<div class="tl-aud-wave ${isAct ? 'active' : ''}" style="width:${audW.toFixed(1)}px"><svg class="ico" style="width:13px;height:13px" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>${escHtml(bgmTxt)}</span></div>`;
     }
   }
 
   if (bar) {
     const backBtn = `<button class="dock-back" type="button" onclick="exitTimelineSelection()" title="Kembali"><svg class="ico" style="width:18px;height:18px" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>`;
-    if (tlSelType === 'card' && selectedCardIdx >= 0 && selectedCardIdx < cards.length) {
+    if (tlSelType === 'audio') {
+      const volEl = document.getElementById('bgmVolIn');
+      const vol = volEl ? volEl.value : '22';
+      bar.classList.add('show');
+      bar.innerHTML = `${backBtn}<div class="dock-ctx-scroll">
+        <button class="ctx-btn accent" type="button" onclick="switchTab('audio',true)"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>Ganti BGM</span></button>
+        <button class="ctx-btn" type="button" onclick="nudgeBgmVolume(-10)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="8" y1="12" x2="16" y2="12"/></svg><span>Vol -10% (${vol}%)</span></button>
+        <button class="ctx-btn" type="button" onclick="nudgeBgmVolume(10)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg><span>Vol +10%</span></button>
+        <button class="ctx-btn danger" type="button" onclick="removeBgmTrack()"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Hapus BGM</span></button>
+      </div>`;
+    } else if (tlSelType === 'card' && selectedCardIdx >= 0 && selectedCardIdx < cards.length) {
       const cd = cards[selectedCardIdx];
       bar.classList.add('show');
       bar.innerHTML = `${backBtn}<div class="dock-ctx-scroll">

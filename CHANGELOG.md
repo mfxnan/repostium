@@ -2,6 +2,19 @@
 
 Semua catatan perubahan resmi untuk rilis **Repostium Studio** (Android GPU APK, iOS Metal GPU IPA, Web/Termux, Desktop, dan CLI).
 
+## [v2.3.0] - 2026-12-20
+### Perbaikan Besar Gestur Timeline (Sesuai Part 8 & Part 9 `timeline.md`)
+- **Fix Handle Trim Tidak Lagi Putus Saat Diseret (`V1` & `T1`):**
+  - Memperbaiki bug kritis di mana event `pointermove` sebelumnya menempel pada elemen handle yang ikut ter-render ulang (`innerHTML`) saat digeser — kini seluruh event drag menempel pada `window` dengan penguncian scroll otomatis sehingga trim kiri & kanan berjalan mulus tanpa putus di HP maupun desktop.
+  - Membuka `overflow: visible` pada segmen klip sehingga **area sentuh handle trim penuh `34×58 dp`** (visual `12 dp`) kini mudah diraih jari tanpa terpotong tepi klip, sekaligus menambahkan **handle kiri & kanan** pada kartu teks `T1`.
+- **Seret Klip Video (`V1`) & Kartu Teks (`T1`) untuk Pindah Urutan (*Drag-to-Reorder*):**
+  - Tahan klip/kartu sejenak (`~120ms` saat sudah terpilih, `~260ms` saat belum terpilih) untuk mengaktifkan **mode drag** dengan efek angkat (*glow* biru `#42A5FF`, getar haptik ringan, dan garis panduan drop biru vertikal `#tlDropLine`) — geser ke kiri/kanan untuk memindah urutan klip video maupun kartu teks tanpa bertabrakan dengan scroll horizontal timeline!
+- **Playhead Handle `44×44 dp` Bisa Langsung Diseret + Tap Area Kosong:**
+  - Kepala playhead putih kini memiliki zona sentuh `44×44 dp` yang bisa langsung ditarik untuk scrubbing lintas semua track (tidak lagi `pointer-events: none`), ditambah fitur tap area kosong di timeline untuk memindahkan playhead secara instan.
+- **Track Audio (`A1`) Bisa Dipilih & Diedit Langsung di Contextual Dock:**
+  - Ketuk bar waveform BGM di `A1` untuk memilihnya (border putih aktif) dan memunculkan toolbar kontekstual audio di dock bawah (**Ganti BGM**, **Vol -10%**, **Vol +10%**, **Hapus BGM**), serta ketuk 2× untuk membuka menu cepat audio.
+- **Sinkron di Semua Platform:** Tersedia di **Android GPU (`RepostiumStudio-GPU-v2.3.0.apk`)**, **iOS Metal GPU (`RepostiumStudio-iOS-v2.3.0.ipa`)**, dan **Web / Termux (`studio_web.py`)**.
+
 ## [v2.2.0] - 2026-12-19
 ### Koleksi 15 Font Headline Bawaan Offline (Google Fonts + CapCut Steady Style)
 - **Pilihan Font Teks Langsung di Tab Teks (`100% Offline`, Langsung Terbundel di APK & IPA):**
