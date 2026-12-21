@@ -142,8 +142,14 @@ class StudioToolPanel extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Text('Bahan Video & Foto', style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 13)),
-                  const Spacer(),
+                  Expanded(
+                    child: Text(
+                      'Bahan Video & Foto',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 13),
+                    ),
+                  ),
                   if (ctrl.bahan.isNotEmpty)
                     TextButton(
                       onPressed: ctrl.clearMedia,
@@ -152,15 +158,32 @@ class StudioToolPanel extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 6),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFFED815),
-                  foregroundColor: const Color(0xFF0B0D11),
-                  padding: const EdgeInsets.symmetric(vertical: 11),
-                ),
-                onPressed: ctrl.pickMedia,
-                icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
-                label: const Text('Pilih Video / Foto dari Galeri', style: TextStyle(fontWeight: FontWeight.w800)),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFFED815),
+                        foregroundColor: const Color(0xFF0B0D11),
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                      ),
+                      onPressed: () => ctrl.pickMedia(useFiles: false),
+                      icon: const Icon(Icons.photo_library_outlined, size: 17),
+                      label: const Text('Galeri Video & Foto', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 2,
+                    child: OutlinedButton.icon(
+                      style: _outlinedStyle(fg),
+                      onPressed: () => ctrl.pickMedia(useFiles: true),
+                      icon: const Icon(Icons.folder_open_outlined, size: 16),
+                      label: const Text('File', style: TextStyle(fontSize: 12.5)),
+                    ),
+                  ),
+                ],
               ),
               if (ctrl.bahan.isNotEmpty) ...[
                 const SizedBox(height: 8),
@@ -373,10 +396,21 @@ class StudioToolPanel extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Text('Naskah Timestamp (00–05 DETIK)', style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 12)),
-                  const Spacer(),
-                  TextButton(
-                    style: TextButton.styleFrom(foregroundColor: fg),
+                  Expanded(
+                    child: Text(
+                      'Naskah Timestamp',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 12),
+                    ),
+                  ),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      foregroundColor: fg,
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
                     onPressed: () async {
                       final clip = await Clipboard.getData(Clipboard.kTextPlain);
                       if (clip?.text != null && clip!.text!.isNotEmpty) {
@@ -386,10 +420,29 @@ class StudioToolPanel extends StatelessWidget {
                         ctrl.saveDraft();
                       }
                     },
-                    child: const Text('Tempel Clipboard', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    icon: const Icon(Icons.content_paste, size: 14),
+                    label: const Text('Tempel', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                  ),
+                  const SizedBox(width: 4),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.redAccent,
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: () {
+                      ctrl.rawScript = '';
+                      ctrl.textRev++;
+                      ctrl.refresh();
+                      ctrl.saveDraft();
+                    },
+                    icon: const Icon(Icons.delete_outline, size: 14),
+                    label: const Text('Bersihkan', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
                   ),
                 ],
               ),
+              const SizedBox(height: 6),
               TextFormField(
                 key: ValueKey('raw_rev_${ctrl.textRev}'),
                 initialValue: ctrl.rawScript,
@@ -497,8 +550,14 @@ class StudioToolPanel extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Text('Daftar Kartu Teks (${ctrl.cards.length})', style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 12.5)),
-                  const Spacer(),
+                  Expanded(
+                    child: Text(
+                      'Daftar Kartu Teks (${ctrl.cards.length})',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 12.5),
+                    ),
+                  ),
                   TextButton.icon(
                     style: TextButton.styleFrom(foregroundColor: fg),
                     onPressed: () {

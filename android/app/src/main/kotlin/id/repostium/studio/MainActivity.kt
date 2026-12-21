@@ -116,6 +116,25 @@ class MainActivity : FlutterActivity() {
         when (call.method) {
             "pickMedia" -> {
                 pendingResult = result
+                val intent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).apply {
+                        putExtra(
+                            android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX,
+                            android.provider.MediaStore.getPickImagesMaxLimit()
+                        )
+                    }
+                } else {
+                    Intent(Intent.ACTION_PICK, android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI).apply {
+                        type = "*/*"
+                        putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("video/*", "image/*"))
+                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                    }
+                }
+                startActivityForResult(intent, REQ_PICK_MEDIA)
+            }
+
+            "pickMediaFiles" -> {
+                pendingResult = result
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = "*/*"
@@ -138,10 +157,12 @@ class MainActivity : FlutterActivity() {
 
             "pickOverlayImage" -> {
                 pendingResult = result
-                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "image/*"
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val intent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).apply {
+                        type = "image/*"
+                    }
+                } else {
+                    Intent(Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
                 }
                 startActivityForResult(intent, REQ_PICK_OVERLAY)
             }
@@ -149,10 +170,12 @@ class MainActivity : FlutterActivity() {
             "pickBannerImage" -> {
                 pendingBannerKind = call.argument<String>("kind") ?: "template"
                 pendingResult = result
-                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "image/*"
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                val intent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).apply {
+                        type = "image/*"
+                    }
+                } else {
+                    Intent(Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
                 }
                 startActivityForResult(intent, REQ_PICK_BANNER)
             }

@@ -15,9 +15,9 @@ class NativeBridge {
     }).handleError((_) {});
   }
 
-  static Future<List<MediaItem>> pickMedia() async {
+  static Future<List<MediaItem>> pickMedia({bool useFiles = false}) async {
     try {
-      final res = await _ch.invokeMethod('pickMedia');
+      final res = await _ch.invokeMethod(useFiles ? 'pickMediaFiles' : 'pickMedia');
       if (res is List) {
         return res.whereType<Map>().map((m) {
           return MediaItem(

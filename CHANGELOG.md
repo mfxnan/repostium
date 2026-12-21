@@ -2,6 +2,16 @@
 
 Semua catatan perubahan resmi untuk rilis **Repostium Studio** (Android GPU APK, iOS Metal GPU IPA, Web/Termux, Desktop, dan CLI).
 
+## [v3.0.2] - 2026-12-21
+### Perbaikan Skala Font HP di Box Teks, Tombol Bersihkan Naskah & Galeri Langsung Android
+- **Fix Teks Tidak Lagi Melebar ke Bawah / Terpotong di HP dengan Skala Font Sistem Besar:**
+  - Mengunci `TextScaler.noScaling` pada perhitungan `TextPainter` maupun widget `Text` di `PreviewStage` serta merapikan padding aman kotak kuning (`y: 1528–1724`, tinggi `196px` pada kanvas `1080×1920`). Hasilnya, pengaturan ukuran font sistem HP tidak lagi mendorong baris terakhir keluar batas bawah kotak kuning.
+- **Tombol Hapus / Bersihkan Naskah (`Bersihkan`):**
+  - Menambahkan tombol **`Bersihkan`** berwarna merah di samping tombol **`Tempel`** pada kotak *Naskah Timestamp* di tab **Teks** untuk mengosongkan naskah dalam 1 ketukan.
+- **Pemilihan Media Langsung ke Galeri / Photo Picker Bawaan Android (Bukan File Manager/ZArchiver):**
+  - Tombol utama **`Galeri Video & Foto`** kini memakai **Android Native Photo Picker (`MediaStore.ACTION_PICK_IMAGES` / `ACTION_PICK`)** di Android (dan `PHPickerViewController` di iOS) sehingga langsung membuka galeri video & foto tanpa dialog File Manager/ZArchiver.
+  - Tetap menyediakan tombol sekunder **`File`** di sebelahnya bila suatu saat ingin mengambil video/foto dari folder *Download* atau File Manager.
+
 ## [v3.0.1] - 2026-12-20
 ### Perbaikan Presisi Teks Box, Panel Menu Sejajar Timeline, Kontras Mode Terang & Audit Bug
 - **Fix Teks & Tab `sc/` Presisi di Dalam Batas Aman Kotak Resmi (`PreviewStage`):**

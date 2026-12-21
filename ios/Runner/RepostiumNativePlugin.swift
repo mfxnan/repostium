@@ -105,6 +105,14 @@ final class RepostiumNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler
             picker.delegate = self
             topViewController()?.present(picker, animated: true)
 
+        case "pickMediaFiles":
+            pendingResult = result
+            pendingPickerMode = "mediaFiles"
+            let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.movie, .image], asCopy: true)
+            picker.delegate = self
+            picker.allowsMultipleSelection = true
+            topViewController()?.present(picker, animated: true)
+
         case "pickOverlayImage":
             pendingResult = result
             pendingPickerMode = "overlay"
@@ -328,8 +336,41 @@ final class RepostiumNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler
     }
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        guard let res = pendingResult, let url = urls.first else { pendingResult?(nil); pendingResult = nil; return }
+        guard let res = pendingResult, !urls.isEmpty else { pendingResult?(nil); pendingResult = nil; return }
+        let mode = pendingPickerMode
         pendingResult = nil
+        if mode == "mediaFiles" {
+            let out: [[String: Any]] = urls.map { url in
+                let ext = url.pathExtension.lowercased()
+                let isImg = ["jpg", "jpeg", "png", "webp", "heic", "gif"].contains(ext)
+                var dur = isImg ? 5.0 : 6.0
+                var thumb = ""
+                if isImg {
+                    thumb = encodeImageToDataUrl(url, maxDim: 320)
+                } else {
+                    let asset = AVURLAsset(url: url)
+                    dur = max(0.5, CMTimeGetSeconds(asset.duration))
+                    let gen = AVAssetImageGenerator(asset: asset)
+                    gen.appliesPreferredTrackTransform = true
+                    gen.maximumSize = CGSize(width: 220, height: 220)
+                    if let cg = try? gen.copyCGImage(at: CMTime(seconds: min(0.5, dur * 0.2), preferredTimescale: 600), actualTime: nil),
+                       let jpg = UIImage(cgImage: cg).jpegData(compressionQuality: 0.72) {
+                        thumb = "data:image/jpeg;base64," + jpg.base64EncodedString()
+                    }
+                }
+                return [
+                    "name": url.lastPathComponent,
+                    "uri": url.path,
+                    "mimeType": isImg ? "image/jpeg" : "video/mp4",
+                    "isImage": isImg,
+                    "dur": dur,
+                    "thumb": thumb
+                ]
+            }
+            res(out)
+            return
+        }
+        let url = urls[0]
         let asset = AVURLAsset(url: url)
         let dur = max(0.0, CMTimeGetSeconds(asset.duration))
         res(["name": url.lastPathComponent, "uri": url.path, "dur": dur])

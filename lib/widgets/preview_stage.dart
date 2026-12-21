@@ -58,6 +58,7 @@ class PreviewStage extends StatelessWidget {
         ),
         textAlign: TextAlign.center,
         textDirection: TextDirection.ltr,
+        textScaler: TextScaler.noScaling,
       )..layout(maxWidth: maxWidth);
       if (tp.height <= maxHeight && tp.width <= maxWidth + 0.5) {
         best = mid;
@@ -263,19 +264,20 @@ class PreviewStage extends StatelessWidget {
 
   /// Matches Android RepostiumCardRenderer.kt & iOS RepostiumCardRenderer.swift pixel-for-pixel:
   /// - Dark source tab: x=142..256 (w=114), y=1469..1502 (h=33) on 1080x1920
-  /// - Safe text box:   x=108..972 (w=864), y=1522..1736 (h=214) on 1080x1920
+  /// - Safe text box:   x=108..972 (w=864), y=1528..1724 (h=196) on 1080x1920
+  /// Uses TextScaler.noScaling so OS accessibility font scaling never breaks video canvas fit!
   Widget _buildOfficialBanner(double stageW, double stageH, String cardText, FontOption fontOpt) {
     final sc = stageW / 1080.0;
-    final safeW = 864.0 * sc;
-    final safeH = 214.0 * sc;
+    final safeW = 860.0 * sc;
+    final safeH = 196.0 * sc;
     final fittedFontSize = _computeAutoFitFontSize(
       text: cardText,
       fontFamily: fontOpt.family,
       fontWeight: fontOpt.weight,
-      maxWidth: safeW - 4 * sc,
-      maxHeight: safeH - 4 * sc,
-      maxFontSize: 58.0 * sc,
-      minFontSize: 14.0 * sc,
+      maxWidth: safeW - 12 * sc,
+      maxHeight: safeH - 12 * sc,
+      maxFontSize: 56.0 * sc,
+      minFontSize: 13.0 * sc,
     );
 
     return IgnorePointer(
@@ -298,6 +300,7 @@ class PreviewStage extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Text(
                   ctrl.sourceLabel.trim().isEmpty ? 'sc/' : ctrl.sourceLabel.trim(),
+                  textScaler: TextScaler.noScaling,
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 17 * sc,
@@ -308,24 +311,28 @@ class PreviewStage extends StatelessWidget {
               ),
             ),
           ),
-          // ALL-CAPS centered headline strictly inside safe yellow box (x: 108..972, y: 1522..1736)
+          // ALL-CAPS centered headline strictly inside safe yellow box (x: 110..970, y: 1528..1724)
           Positioned(
-            left: 108 * sc,
-            top: (1522 + ctrl.banner.textYOffset) * sc,
+            left: 110 * sc,
+            top: (1528 + ctrl.banner.textYOffset) * sc,
             width: safeW,
             height: safeH,
             child: ClipRect(
               child: Center(
-                child: Text(
-                  cardText,
-                  textAlign: TextAlign.center,
-                  softWrap: true,
-                  style: TextStyle(
-                    color: const Color(0xFF0B0D11),
-                    fontFamily: fontOpt.family,
-                    fontWeight: fontOpt.weight,
-                    fontSize: fittedFontSize,
-                    height: 1.14,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 4 * sc, vertical: 2 * sc),
+                  child: Text(
+                    cardText,
+                    textAlign: TextAlign.center,
+                    softWrap: true,
+                    textScaler: TextScaler.noScaling,
+                    style: TextStyle(
+                      color: const Color(0xFF0B0D11),
+                      fontFamily: fontOpt.family,
+                      fontWeight: fontOpt.weight,
+                      fontSize: fittedFontSize,
+                      height: 1.14,
+                    ),
                   ),
                 ),
               ),
@@ -347,13 +354,13 @@ class PreviewStage extends StatelessWidget {
     final cy = stageH * ctrl.boxY.clamp(0.12, 0.88);
     final rad = ctrl.banner.cornerRadius.clamp(0, 48) * (stageW / 1080.0);
     final innerW = (boxW - 24).clamp(40.0, stageW);
-    final innerH = stageH * 0.14;
+    final innerH = stageH * 0.135;
     final fittedSize = _computeAutoFitFontSize(
       text: cardText,
       fontFamily: fontOpt.family,
       fontWeight: fontOpt.weight,
-      maxWidth: innerW,
-      maxHeight: innerH,
+      maxWidth: innerW - 4,
+      maxHeight: innerH - 4,
       maxFontSize: (stageW * 0.055).clamp(11.0, 22.0),
       minFontSize: 7.0,
     );
@@ -383,6 +390,7 @@ class PreviewStage extends StatelessWidget {
                 ),
                 child: Text(
                   ctrl.sourceLabel.trim().isEmpty ? 'sc/' : ctrl.sourceLabel.trim(),
+                  textScaler: TextScaler.noScaling,
                   style: TextStyle(color: tabFg, fontSize: 9, fontWeight: FontWeight.w700),
                 ),
               ),
@@ -403,6 +411,7 @@ class PreviewStage extends StatelessWidget {
                         cardText,
                         textAlign: TextAlign.center,
                         softWrap: true,
+                        textScaler: TextScaler.noScaling,
                         style: TextStyle(
                           color: fg,
                           fontFamily: fontOpt.family,
@@ -417,6 +426,7 @@ class PreviewStage extends StatelessWidget {
                     const SizedBox(height: 5),
                     Text(
                       ctrl.banner.brandText.trim(),
+                      textScaler: TextScaler.noScaling,
                       style: TextStyle(
                         color: fg.withValues(alpha: 0.72),
                         fontSize: 8.5,

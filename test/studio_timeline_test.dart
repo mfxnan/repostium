@@ -85,14 +85,28 @@ void main() {
     expect(previewRectWithPanel.height, closeTo(previewRectBefore.height, 2.0));
     expect(panelHeaderRect.top, greaterThanOrEqualTo(previewRectWithPanel.bottom - 2.0));
 
-    // 7. Verify long Indonesian news text auto-fits cleanly + Light Mode has zero overflow
+    // 7. Verify long Indonesian news text auto-fits cleanly + Light Mode + Bersihkan button + Galeri button
     ctrl.cards[0].text =
-        'SEBAB, KITA TIDAK SELALU MENGETAHUI APA YANG SEDANG DIHADAPI SESEORANG DI BALIK KONDISI YANG TERLIHAT DI LAYAR';
+        'SITUASI BERUBAH KETIKA SALAH SATU PELAKU MELEMPAR TAS HINGGA MENGENAI KABINA PENUMPANG';
+    ctrl.rawScript = '00-05 DETIK CONTOH NASKAH';
     ctrl.toggleTheme(); // switch to Light Mode
     await tester.pumpAndSettle();
     expect(find.text('Gelap'), findsOneWidget);
+
+    await tester.tap(find.text('Teks'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bersihkan'), findsOneWidget);
+    await tester.tap(find.text('Bersihkan'));
+    await tester.pumpAndSettle();
+    expect(ctrl.rawScript, isEmpty);
+
+    await tester.tap(find.text('Media'));
+    await tester.pumpAndSettle();
+    expect(find.text('Galeri Video & Foto'), findsOneWidget);
+    expect(find.text('File'), findsOneWidget);
+
     await tester.tap(find.text('Selesai'));
     await tester.pumpAndSettle();
-    expect(find.text('Crop, Zoom, Geser & Blur'), findsNothing);
+    expect(find.text('Media & Klip'), findsNothing);
   });
 }

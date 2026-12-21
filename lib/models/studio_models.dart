@@ -739,8 +739,8 @@ class StudioController extends ChangeNotifier {
   }
 
   // Media Picking & Auto-Fill
-  Future<void> pickMedia() async {
-    final picked = await NativeBridge.pickMedia();
+  Future<void> pickMedia({bool useFiles = false}) async {
+    final picked = await NativeBridge.pickMedia(useFiles: useFiles);
     if (picked.isEmpty) return;
     pushUndo();
     for (final m in picked) {
