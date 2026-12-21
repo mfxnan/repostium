@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../services/native_bridge.dart';
+import '../services/meta_moderation_service.dart';
 
 class FontOption {
   final String id;
@@ -358,6 +359,13 @@ class StudioController extends ChangeNotifier {
   String hashtags = '#Repostium #RepostiumMedia #BeritaTerkini #Shorts';
   String pinnedComment = '';
   List<MetaIssue> metaIssues = [];
+  String geminiApiKey = '';
+  bool isCheckingAiMeta = false;
+  String aiMetaSummary = '';
+  String aiMetaError = '';
+  List<String> aiSuggestedCards = [];
+  final Set<String> ignoredMetaWords = {};
+  bool get hasGeminiKey => MetaModerationService.resolveApiKey(geminiApiKey).isNotEmpty;
 
   // Banner & Position
   BannerConfig banner = BannerConfig();
@@ -1223,14 +1231,102 @@ class StudioController extends ChangeNotifier {
 
   Future<void> checkMetaLive() async {
     final allText = cards.map((c) => c.text).join(' ');
-    metaIssues = await NativeBridge.checkMeta(sourceLabel, allText);
+    metaIssues = MetaModerationService.checkContextAwareOffline(
+      sourceLabel,
+      allText,
+      ignoredWords: ignoredMetaWords,
+    );
     notifyListeners();
   }
 
-  Future<void> softenAllCards() async {
+  void setGeminiApiKey(String key) {
+    geminiApiKey = key.trim();
+    aiMetaError = '';
+    notifyListeners();
+    saveDraft();
+  }
+
+  void ignoreMetaIssue(String found) {
+    final k = found.trim().toLowerCase();
+    if (k.isEmpty) return;
+    ignoredMetaWords.add(k);
+    metaIssues = metaIssues.where((e) => e.found.trim().toLowerCase() != k).toList();
+    notifyListeners();
+  }
+
+  void replaceSingleMetaIssue(MetaIssue issue) {
+    final pat = RegExp(RegExp.escape(issue.found), caseSensitive: false);
+    final rep = issue.suggestion.trim().toUpperCase();
+    if (rep.isEmpty || rep.startsWith('(')) return;
     pushUndo();
     for (final c in cards) {
-      c.text = (await NativeBridge.softenMeta(c.text)).toUpperCase();
+      c.text = c.text.replaceAll(pat, rep);
+    }
+    textRev++;
+    checkMetaLive();
+    saveDraft();
+  }
+
+  Future<void> checkMetaWithGemini() async {
+    if (isCheckingAiMeta || cards.isEmpty) return;
+    final key = MetaModerationService.resolveApiKey(geminiApiKey);
+    if (key.isEmpty) {
+      aiMetaError = 'API Key Gemini belum diatur. Tempel API Key Gemini gratis di Pengaturan AI di bawah.';
+      notifyListeners();
+      return;
+    }
+    isCheckingAiMeta = true;
+    aiMetaError = '';
+    aiMetaSummary = '';
+    aiSuggestedCards = [];
+    notifyListeners();
+
+    final res = await MetaModerationService.analyzeWithGemini(
+      apiKey: key,
+      source: sourceLabel,
+      cards: cards.map((c) => c.text).toList(),
+    );
+
+    isCheckingAiMeta = false;
+    if (!res.ok) {
+      aiMetaError = res.error;
+      await checkMetaLive();
+      return;
+    }
+    aiMetaSummary = res.summary;
+    metaIssues = res.issues
+        .where((e) => !ignoredMetaWords.contains(e.found.trim().toLowerCase()))
+        .toList();
+    if (res.rewrittenCards.length == cards.length) {
+      aiSuggestedCards = res.rewrittenCards;
+    }
+    notifyListeners();
+  }
+
+  void applyAiRewrite() {
+    if (aiSuggestedCards.length != cards.length) return;
+    pushUndo();
+    for (int i = 0; i < cards.length; i++) {
+      cards[i].text = aiSuggestedCards[i].toUpperCase();
+    }
+    aiSuggestedCards = [];
+    aiMetaSummary = '✓ Saran perbaikan konteks Gemini AI telah diterapkan.';
+    textRev++;
+    checkMetaLive();
+    saveDraft();
+  }
+
+  Future<void> softenAllCards() async {
+    if (aiSuggestedCards.length == cards.length) {
+      applyAiRewrite();
+      return;
+    }
+    pushUndo();
+    for (final c in cards) {
+      c.text = MetaModerationService.softenContextAware(
+        c.text,
+        ignoredWords: ignoredMetaWords,
+      ).toUpperCase();
     }
     textRev++;
     await checkMetaLive();

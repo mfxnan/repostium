@@ -2,6 +2,17 @@
 
 Semua catatan perubahan resmi untuk rilis **Repostium Studio** (Android GPU APK, iOS Metal GPU IPA, Web/Termux, Desktop, dan CLI).
 
+## [v3.0.6] - 2026-12-21
+### Moderasi Kata Meta Kontekstual dengan Gemini AI + Engine Offline Pintar
+- **Integrasi Gemini AI (`gemini-2.5-flash` / `gemini-2.0-flash`) untuk Moderasi Kebijakan Meta & YouTube Shorts:**
+  - Menambahkan tombol **`Cek AI Meta`** di tab **Teks** (`MetaModerationService`) yang membaca **konteks seluruh kalimat & kartu berita** sesuai standar komunitas terbaru Meta (IG/FB Reels/Threads) & YouTube Shorts.
+  - Memberi alasan spesifik per temuan, saran padanan jurnalistik Indonesia yang netral, serta tombol **`Terapkan Hasil AI`** dalam 1 ketukan (tetap mendukung `Undo`).
+  - `GEMINI_API_KEY` ditanam secara aman saat build via GitHub Actions Secrets (`--dart-define=GEMINI_API_KEY`), plus opsi *override* key langsung di Pengaturan Gemini AI pada tab Teks.
+- **Upgrade Engine Offline Menjadi *Context-Aware* (Kondisional):**
+  - Menghilangkan *false positive* untuk frasa aman seperti *donor darah*, *cek tekanan darah*, *pelaku UMKM/usaha/seni*, *rekaman CCTV kabur*, *mati lampu*, dan *membunuh hama*.
+  - Saran pengganti otomatis menyesuaikan topik kalimat (misal `korban` → `pengendara` untuk lalu lintas, `warga terdampak` untuk bencana, `warga yang dirugikan` untuk penipuan/pencurian).
+  - Menambahkan tombol **`Ganti`** dan **`Abaikan`** per kata sensitif agar pengguna punya kendali penuh.
+
 ## [v3.0.5] - 2026-12-21
 ### Audit & Fix Total Kanvas 1080×1920 Banner Resmi (Identik Pra-Flutter, Bebas Menutupi Label `sc/`)
 - **Kanvas Virtual `1080×1920` Asli di Preview Flutter (`PreviewStage`):**

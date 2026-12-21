@@ -88,9 +88,11 @@ jobs:
           cache: true
 
       - name: Build unsigned Flutter Release iOS app (Metal GPU)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           flutter pub get
-          flutter build ios --release --no-codesign
+          flutter build ios --release --no-codesign --dart-define=GEMINI_API_KEY="$GEMINI_API_KEY"
 
       - name: Package & verify RepostiumStudio-iOS.ipa
         run: |

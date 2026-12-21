@@ -191,5 +191,32 @@ void main() {
       expect(textRect.bottom, lessThanOrEqualTo(safeBottom + 1.0));
     }
   });
+
+  test('Context-Aware Meta Moderation avoids false positives & adapts replacements to topic', () {
+    final ctrl = StudioController();
+    addTearDown(ctrl.dispose);
+
+    // Safe phrases must NOT trigger false positives
+    ctrl.cards[0].text = 'AKSI DONOR DARAH PELAKU UMKM DI ALUN-ALUN SAAT MATI LAMPU DAN REKAMAN CCTV KABUR';
+    ctrl.checkMetaLive();
+    expect(ctrl.metaIssues, isEmpty);
+
+    // Disaster context: "korban" -> "warga terdampak" (NOT "pengendara")
+    ctrl.cards[0].text = 'RATUSAN KORBAN BANJIR MENGUNGSI KE POSKO DARURAT';
+    ctrl.checkMetaLive();
+    expect(ctrl.metaIssues.length, 1);
+    expect(ctrl.metaIssues.first.suggestion, 'warga terdampak');
+
+    ctrl.softenAllCards();
+    expect(ctrl.cards[0].text, contains('WARGA TERDAMPAK BANJIR'));
+    expect(ctrl.metaIssues, isEmpty);
+
+    // Ignore per-word works
+    ctrl.cards[0].text = 'WARGA MENGERUMUNI LOKASI KECELAKAAN';
+    ctrl.checkMetaLive();
+    expect(ctrl.metaIssues.length, 1);
+    ctrl.ignoreMetaIssue('KECELAKAAN');
+    expect(ctrl.metaIssues, isEmpty);
+  });
 }
 
