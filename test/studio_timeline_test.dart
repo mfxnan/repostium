@@ -54,12 +54,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(ctrl.cards[0].dur, greaterThan(6.5));
 
-    // 4. O1 Overlay PiP add + Contextual Dock + Native Trim Out
+    // 4. Banner tab removed + O1 Overlay PiP add + Contextual Dock + Native Trim Out
+    expect(find.text('Banner'), findsNothing);
+    expect(find.byKey(const ValueKey('official_banner_text')), findsOneWidget);
     ctrl.setPlayhead(1.0, syncVideo: false);
     ctrl.addOverlayItem('Bukti', _kTinyPng);
     await tester.pumpAndSettle();
     expect(find.text('+ Overlay'), findsOneWidget);
-    expect(find.text('Besar'), findsOneWidget);
+    expect(find.text('Crop'), findsOneWidget);
+    expect(find.text('Reset'), findsOneWidget);
 
     final ovEndBefore = ctrl.overlays[0].end;
     await tester.drag(find.byKey(const ValueKey('o1_trim_right_0')), const Offset(56, 0));
@@ -178,8 +181,7 @@ void main() {
     final safeTop = stageRect.top + 1510.0 * sc;
     final safeBottom = stageRect.top + 1738.0 * sc;
 
-    // Even if user previously saved textYOffset = -80, text MUST NOT overlap sc/ black pill!
-    ctrl.banner.textYOffset = -80;
+    // Official banner stays strictly inside safe box without customization
     for (final sample in samples) {
       ctrl.cards[0].text = sample;
       ctrl.refresh();
@@ -250,6 +252,67 @@ void main() {
     expect(find.text('Update Tersedia (v3.0.8)'), findsOneWidget);
     await tester.tap(find.text('Nanti'));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('Direct-on-preview PiP/Overlay drag, resize, rotate, crop, multi-overlay & 5-state moderation status', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final ctrl = StudioController();
+    addTearDown(ctrl.dispose);
+    ctrl.setPlayhead(1.0, syncVideo: false);
+    ctrl.addOverlayItem('Layer1', _kTinyPng);
+    ctrl.addOverlayItem('Layer2', _kTinyPng);
+    ctrl.setOverlayTransform(1, x: 0.78, y: 0.20, scale: 0.22);
+    ctrl.selectOverlay(0);
+
+    await tester.pumpWidget(RepostiumStudioApp(controller: ctrl));
+    await tester.pumpAndSettle();
+
+    // 1. Move / Drag overlay 0 directly on preview without affecting overlay 1
+    final x0 = ctrl.overlays[0].x;
+    final y0 = ctrl.overlays[0].y;
+    final x1 = ctrl.overlays[1].x;
+    await tester.drag(find.byKey(const ValueKey('ov_drag_0')), const Offset(25, 20));
+    await tester.pumpAndSettle();
+    expect(ctrl.overlays[0].x, greaterThan(x0));
+    expect(ctrl.overlays[0].y, greaterThan(y0));
+    expect(ctrl.overlays[1].x, equals(x1));
+
+    // 2. Resize via corner handle
+    final s0 = ctrl.overlays[0].scale;
+    await tester.drag(find.byKey(const ValueKey('ov_resize_br_0')), const Offset(22, 22));
+    await tester.pumpAndSettle();
+    expect(ctrl.overlays[0].scale, greaterThan(s0));
+
+    // 3. Rotate via top rotation handle
+    await tester.drag(find.byKey(const ValueKey('ov_rotate_0')), const Offset(28, 12));
+    await tester.pumpAndSettle();
+    expect(ctrl.overlays[0].rotation.abs(), greaterThan(5.0));
+
+    // 4. Enter Crop mode directly on preview, drag left crop handle, confirm
+    await tester.tap(find.text('Crop'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ov_crop_l_0')), findsOneWidget);
+    await tester.drag(find.byKey(const ValueKey('ov_crop_l_0')), const Offset(30, 0));
+    await tester.pumpAndSettle();
+    expect(ctrl.overlays[0].cropLeft, greaterThan(0.05));
+    await tester.tap(find.text('Selesai'));
+    await tester.pumpAndSettle();
+    expect(ctrl.isCroppingOverlay, isFalse);
+
+    // 5. Moderation status when API key is unset -> builtinOffline (no false red error!)
+    ctrl.clearSelection();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Teks'));
+    await tester.pumpAndSettle();
+    await ctrl.checkMetaWithGemini();
+    await tester.pumpAndSettle();
+    expect(ctrl.moderationStatus, ModerationStatusKind.builtinOffline);
+    expect(ctrl.aiMetaError, isEmpty);
+    expect(find.byKey(const ValueKey('meta_status_label')), findsOneWidget);
   });
 }
 

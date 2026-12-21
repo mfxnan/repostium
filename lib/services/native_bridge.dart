@@ -50,14 +50,6 @@ class NativeBridge {
     return null;
   }
 
-  static Future<Map<String, dynamic>?> pickBannerImage(String kind) async {
-    try {
-      final res = await _ch.invokeMethod('pickBannerImage', {'kind': kind});
-      if (res is Map) return Map<String, dynamic>.from(res);
-    } catch (_) {}
-    return null;
-  }
-
   static Future<void> videoLoad({
     required String uri,
     required double sec,

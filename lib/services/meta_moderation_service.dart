@@ -2,6 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 import '../models/studio_models.dart';
 
+enum AiModerationErrorKind {
+  none,
+  invalidKey,
+  networkOrService,
+}
+
 class AiMetaResult {
   final bool ok;
   final bool safe;
@@ -9,6 +15,7 @@ class AiMetaResult {
   final List<MetaIssue> issues;
   final List<String> rewrittenCards;
   final String error;
+  final AiModerationErrorKind errorKind;
 
   const AiMetaResult({
     required this.ok,
@@ -17,6 +24,7 @@ class AiMetaResult {
     required this.issues,
     required this.rewrittenCards,
     this.error = '',
+    this.errorKind = AiModerationErrorKind.none,
   });
 }
 
@@ -285,6 +293,7 @@ Balas HANYA dengan JSON valid tanpa markdown fence, format persis:
 
     final models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
     String lastErr = 'Gagal menghubungi Gemini API.';
+    AiModerationErrorKind lastKind = AiModerationErrorKind.networkOrService;
 
     for (final model in models) {
       try {
@@ -317,6 +326,16 @@ Balas HANYA dengan JSON valid tanpa markdown fence, format persis:
               final m = (errJson['error']?['message'] ?? '').toString();
               if (m.isNotEmpty) msg = m;
             } catch (_) {}
+            final low = msg.toLowerCase();
+            if (resp.statusCode == 401 ||
+                resp.statusCode == 403 ||
+                low.contains('api key') ||
+                low.contains('api_key') ||
+                low.contains('permission_denied')) {
+              lastKind = AiModerationErrorKind.invalidKey;
+            } else {
+              lastKind = AiModerationErrorKind.networkOrService;
+            }
             lastErr = '$model: $msg';
             continue;
           }
@@ -324,6 +343,7 @@ Balas HANYA dengan JSON valid tanpa markdown fence, format persis:
           final parsed = jsonDecode(body) as Map<String, dynamic>;
           final candidates = parsed['candidates'] as List? ?? [];
           if (candidates.isEmpty) {
+            lastKind = AiModerationErrorKind.networkOrService;
             lastErr = '$model: respons kosong.';
             continue;
           }
@@ -365,6 +385,7 @@ Balas HANYA dengan JSON valid tanpa markdown fence, format persis:
           client.close(force: true);
         }
       } catch (e) {
+        lastKind = AiModerationErrorKind.networkOrService;
         lastErr = '$model: $e';
       }
     }
@@ -376,6 +397,7 @@ Balas HANYA dengan JSON valid tanpa markdown fence, format persis:
       issues: const [],
       rewrittenCards: const [],
       error: lastErr,
+      errorKind: lastKind,
     );
   }
 }

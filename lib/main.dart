@@ -436,7 +436,6 @@ class StudioHomePage extends StatelessWidget {
           _dockTab(Icons.video_library_outlined, 'Media', 'media', fg),
           _dockTab(Icons.crop_free, 'Frame', 'frame', fg),
           _dockTab(Icons.title, 'Teks', 'teks', fg),
-          _dockTab(Icons.style_outlined, 'Banner', 'banner', fg),
           _dockTab(Icons.music_note_outlined, 'Audio', 'audio', fg),
           _dockTab(
             Icons.upload_rounded,
@@ -497,15 +496,20 @@ class StudioHomePage extends StatelessWidget {
         _ctxBtn(Icons.delete_outline, 'Hapus', () => ctrl.removeClip(ctrl.selectedClipIdx), danger: true),
       ]);
     } else if (ctrl.selType == SelectionType.overlay && ctrl.selectedOverlayIdx >= 0 && ctrl.selectedOverlayIdx < ctrl.overlays.length) {
-      final ov = ctrl.overlays[ctrl.selectedOverlayIdx];
       actions.addAll([
-        _ctxBtn(Icons.add_box_outlined, '+ Overlay', ctrl.pickOverlayImage, accent: true),
-        _ctxBtn(Icons.zoom_out, 'Kecil (${(ov.scale * 100).round()}%)', () => ctrl.nudgeOverlay('scale', -0.06)),
-        _ctxBtn(Icons.zoom_in, 'Besar', () => ctrl.nudgeOverlay('scale', 0.06)),
-        _ctxBtn(Icons.keyboard_arrow_up, 'Naik', () => ctrl.nudgeOverlay('y', -0.05)),
-        _ctxBtn(Icons.keyboard_arrow_down, 'Turun', () => ctrl.nudgeOverlay('y', 0.05)),
-        _ctxBtn(Icons.keyboard_arrow_left, 'Kiri', () => ctrl.nudgeOverlay('x', -0.06)),
-        _ctxBtn(Icons.keyboard_arrow_right, 'Kanan', () => ctrl.nudgeOverlay('x', 0.06)),
+        _ctxBtn(Icons.crop, ctrl.isCroppingOverlay ? 'Selesai Crop' : 'Crop', () {
+          if (ctrl.isCroppingOverlay) {
+            ctrl.confirmOverlayCrop();
+          } else {
+            ctrl.enterOverlayCrop();
+          }
+        }, accent: true),
+        _ctxBtn(Icons.add_box_outlined, '+ Overlay', ctrl.pickOverlayImage),
+        if (ctrl.selectedOverlayIdx < ctrl.overlays.length - 1)
+          _ctxBtn(Icons.flip_to_front, 'Maju', () => ctrl.moveOverlayLayer(1)),
+        if (ctrl.selectedOverlayIdx > 0)
+          _ctxBtn(Icons.flip_to_back, 'Mundur', () => ctrl.moveOverlayLayer(-1)),
+        _ctxBtn(Icons.restart_alt, 'Reset', ctrl.resetOverlayTransform),
         _ctxBtn(Icons.copy, 'Duplikat', ctrl.duplicateSelectedOverlay),
         _ctxBtn(Icons.delete_outline, 'Hapus', ctrl.deleteSelectedOverlay, danger: true),
       ]);

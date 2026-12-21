@@ -69,6 +69,11 @@ struct OverlayItem {
     let y: Double
     let scale: Double
     let opacity: Double
+    let rotation: Double
+    let cropLeft: Double
+    let cropTop: Double
+    let cropRight: Double
+    let cropBottom: Double
 }
 
 struct RenderRequest {

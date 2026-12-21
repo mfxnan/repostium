@@ -2,6 +2,20 @@
 
 Semua catatan perubahan resmi untuk rilis **Repostium Studio** (Android GPU APK, iOS Metal GPU IPA, Web/Termux, Desktop, dan CLI).
 
+## [v3.1.0] - 2026-12-21
+### Banner Permanen, PiP/Overlay Interaktif Langsung di Preview (Drag/Resize/Rotate/Crop) & Indikator Status Moderasi AI 5-Status
+- **1. Penghapusan Kustomisasi Banner (Banner Resmi Permanen):**
+  - Menghapus tab **Banner**, panel custom builder, `BannerConfig`, dan pengaturan posisi/skala kotak sehingga Banner Resmi Repostium (`assets/repostium_textbox.png`) selalu tampil permanen tanpa menu tambahan (pilihan font tetap tersedia di tab **Teks**).
+- **2. Maksimalkan PiP / Overlay Langsung di Layar Preview (Ala CapCut):**
+  - **Move / Drag:** Geser langsung overlay di preview dengan sentuhan/mouse (terkompensasi rotasi).
+  - **Resize 4 Sudut:** Tarik 4 handle sudut pada bounding box untuk memperbesar/memperkecil dengan menjaga rasio aspek.
+  - **Rotate:** Tarik handle putar di atas bounding box untuk memutar dari titik pusat secara konsisten + badge sudut *real-time* (`0°`, `15°`, dll.).
+  - **Crop di Preview:** Masuk ke mode **Crop** langsung di preview (area luar diredupkan, 4 handle tepi crop, tombol **Batal / Selesai** mengambang).
+  - **Multi-Overlay & Sinkron Ekspor GPU:** Mendukung banyak overlay dengan transformasi & urutan layer independen (**Maju / Mundur**), dan seluruh transformasi (`x, y, scale, rotation, cropLeft/Top/Right/Bottom`) langsung diterapkan saat ekspor GPU Android (`Media3`) & iOS (`Metal`).
+- **3. Perbaikan Indikator Status API Key Moderasi AI (5 Status Akurat):**
+  - Tidak lagi menampilkan peringatan merah palsu saat API Key belum diatur — moderasi kontekstual bawaan tetap berjalan otomatis (`Moderasi Bawaan Aktif (API Key Opsional)` berwarna biru netral).
+  - Membedakan 5 kondisi secara akurat: **Gemini AI Terkonfigurasi & Aktif** (hijau), **Moderasi Bawaan Aktif** (biru), **API Key Tidak Valid** (merah), **Koneksi Gemini Terganggu** (oranye), dan **Tidak Tersedia** (abu-abu).
+
 ## [v3.0.8] - 2026-12-21
 ### Update Aplikasi Langsung dari Dalam Aplikasi (In-App Self-Update Android & iOS)
 - **Android: Unduh & Pasang APK Langsung dari Dalam Aplikasi:**

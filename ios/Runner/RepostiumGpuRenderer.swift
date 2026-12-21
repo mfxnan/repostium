@@ -57,6 +57,11 @@ struct ScheduledOverlayCI {
     let y: Double
     let scale: Double
     let opacity: Double
+    let rotation: Double
+    let cropLeft: Double
+    let cropTop: Double
+    let cropRight: Double
+    let cropBottom: Double
 }
 
 struct CompositorConfig {
@@ -160,6 +165,21 @@ final class RepostiumMetalCompositor: NSObject, AVVideoCompositing {
             // Composite timed O1 PiP overlays beneath the news banner
             for ov in cfg.overlays where t >= ov.startSec && t <= ov.endSec {
                 var img = ov.image
+                let fullExt = img.extent
+                let cl = CGFloat(max(0.0, min(0.85, ov.cropLeft)))
+                let ct = CGFloat(max(0.0, min(0.85, ov.cropTop)))
+                let cr = CGFloat(max(cl + 0.15, min(1.0, ov.cropRight)))
+                let cb = CGFloat(max(ct + 0.15, min(1.0, ov.cropBottom)))
+                if cl > 0.005 || ct > 0.005 || cr < 0.995 || cb < 0.995 {
+                    let cropRect = CGRect(
+                        x: fullExt.minX + fullExt.width * cl,
+                        y: fullExt.minY + fullExt.height * (1.0 - cb),
+                        width: fullExt.width * (cr - cl),
+                        height: fullExt.height * (cb - ct)
+                    )
+                    img = img.cropped(to: cropRect)
+                }
+
                 let op = CGFloat(max(0.05, min(1.0, ov.opacity)))
                 if op < 0.999, let faded = CIFilter(name: "CIColorMatrix", parameters: [
                     kCIInputImageKey: img,
@@ -173,10 +193,20 @@ final class RepostiumMetalCompositor: NSObject, AVVideoCompositing {
                 let sc = targetW / ext.width
                 let cx = Self.outW * CGFloat(max(0.05, min(0.95, ov.x)))
                 let cy = Self.outH * CGFloat(1.0 - max(0.05, min(0.95, ov.y)))
+                let angleRad = -CGFloat(ov.rotation) * .pi / 180.0
                 let tx = CGAffineTransform(translationX: -ext.midX, y: -ext.midY)
                     .scaledBy(x: sc, y: sc)
-                    .translatedBy(x: cx / sc, y: cy / sc)
-                frame = img.transformed(by: tx).composited(over: frame).cropped(to: Self.outRect)
+                    .rotated(by: angleRad)
+                    .translatedBy(x: cx, y: cy)
+                // Note: CoreImage applies concat order left-to-right; translate-to-origin -> scale -> rotate -> translate-to-dest
+                // Using explicit concatenation so translation is in final pixel space:
+                let tCenter = CGAffineTransform(translationX: -ext.midX, y: -ext.midY)
+                let tScale = CGAffineTransform(scaleX: sc, y: sc)
+                let tRot = CGAffineTransform(rotationAngle: angleRad)
+                let tDest = CGAffineTransform(translationX: cx, y: cy)
+                let finalTx = tCenter.concatenating(tScale).concatenating(tRot).concatenating(tDest)
+                _ = tx
+                frame = img.transformed(by: finalTx).composited(over: frame).cropped(to: Self.outRect)
             }
         }
 
@@ -490,7 +520,12 @@ final class RepostiumGpuRenderer {
                 x: ov.x,
                 y: ov.y,
                 scale: ov.scale,
-                opacity: ov.opacity
+                opacity: ov.opacity,
+                rotation: ov.rotation,
+                cropLeft: ov.cropLeft,
+                cropTop: ov.cropTop,
+                cropRight: ov.cropRight,
+                cropBottom: ov.cropBottom
             )
         }
         RepostiumCompositorStore.lock.lock()

@@ -50,7 +50,12 @@ data class OverlayItem(
     val x: Float = 0.5f,
     val y: Float = 0.36f,
     val scale: Float = 0.42f,
-    val opacity: Float = 1.0f
+    val opacity: Float = 1.0f,
+    val rotation: Float = 0.0f,
+    val cropLeft: Float = 0.0f,
+    val cropTop: Float = 0.0f,
+    val cropRight: Float = 1.0f,
+    val cropBottom: Float = 1.0f
 )
 
 data class RenderRequest(

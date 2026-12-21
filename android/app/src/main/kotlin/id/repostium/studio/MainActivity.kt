@@ -593,7 +593,12 @@ class MainActivity : FlutterActivity() {
                             x = ov.optDouble("x", 0.5).toFloat(),
                             y = ov.optDouble("y", 0.36).toFloat(),
                             scale = ov.optDouble("scale", 0.42).toFloat(),
-                            opacity = ov.optDouble("opacity", 1.0).toFloat()
+                            opacity = ov.optDouble("opacity", 1.0).toFloat(),
+                            rotation = ov.optDouble("rotation", 0.0).toFloat(),
+                            cropLeft = ov.optDouble("cropLeft", 0.0).toFloat(),
+                            cropTop = ov.optDouble("cropTop", 0.0).toFloat(),
+                            cropRight = ov.optDouble("cropRight", 1.0).toFloat(),
+                            cropBottom = ov.optDouble("cropBottom", 1.0).toFloat()
                         )
                     )
                 }

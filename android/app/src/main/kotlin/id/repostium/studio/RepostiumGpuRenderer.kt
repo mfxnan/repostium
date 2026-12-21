@@ -189,15 +189,42 @@ class RepostiumGpuRenderer(private val context: Context) {
                 val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
                 android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
             }.getOrNull() ?: continue
+
+            val cl = ov.cropLeft.coerceIn(0f, 0.85f)
+            val ct = ov.cropTop.coerceIn(0f, 0.85f)
+            val cr = ov.cropRight.coerceIn(cl + 0.15f, 1.0f)
+            val cb = ov.cropBottom.coerceIn(ct + 0.15f, 1.0f)
+            val srcBmp = if (cl > 0.005f || ct > 0.005f || cr < 0.995f || cb < 0.995f) {
+                val cx = (cl * decoded.width).toInt().coerceIn(0, max(0, decoded.width - 2))
+                val cy = (ct * decoded.height).toInt().coerceIn(0, max(0, decoded.height - 2))
+                val cw = ((cr - cl) * decoded.width).toInt().coerceIn(2, decoded.width - cx)
+                val ch = ((cb - ct) * decoded.height).toInt().coerceIn(2, decoded.height - cy)
+                Bitmap.createBitmap(decoded, cx, cy, cw, ch).also {
+                    if (it !== decoded) decoded.recycle()
+                }
+            } else {
+                decoded
+            }
+
             val targetW = (RepostiumCardRenderer.OUT_W * ov.scale.coerceIn(0.10f, 0.95f)).toInt().coerceAtLeast(32)
-            val aspect = decoded.height.toFloat() / decoded.width.coerceAtLeast(1).toFloat()
+            val aspect = srcBmp.height.toFloat() / srcBmp.width.coerceAtLeast(1).toFloat()
             val targetH = (targetW * aspect).toInt().coerceAtLeast(32)
-            val scaled = Bitmap.createScaledBitmap(decoded, targetW, targetH, true)
-            if (scaled !== decoded) decoded.recycle()
-            activeBitmapsToRecycle.add(scaled)
+            val scaled = Bitmap.createScaledBitmap(srcBmp, targetW, targetH, true)
+            if (scaled !== srcBmp) srcBmp.recycle()
+
+            val finalBmp = if (kotlin.math.abs(ov.rotation) > 0.25f) {
+                val mat = android.graphics.Matrix().apply { postRotate(ov.rotation) }
+                Bitmap.createBitmap(scaled, 0, 0, scaled.width, scaled.height, mat, true).also {
+                    if (it !== scaled) scaled.recycle()
+                }
+            } else {
+                scaled
+            }
+
+            activeBitmapsToRecycle.add(finalBmp)
             overlays.add(
                 RepostiumPipOverlay(
-                    bitmap = scaled,
+                    bitmap = finalBmp,
                     startUs = max(0L, (ov.start * 1_000_000f).toLong()),
                     endUs = max(100_000L, (ov.end * 1_000_000f).toLong()),
                     xFrac = ov.x,

@@ -155,6 +155,13 @@ class OverlayItem {
   double y;
   double scale;
   double opacity;
+  double rotation; // degrees (-180..180)
+  double cropLeft; // 0.0..0.85
+  double cropTop; // 0.0..0.85
+  double cropRight; // 0.15..1.0
+  double cropBottom; // 0.15..1.0
+  double? aspectOverride; // null = preserve natural cropped aspect ratio
+  double naturalAspect; // width / height of decoded source image
   Uint8List? _bytes;
 
   OverlayItem({
@@ -167,7 +174,21 @@ class OverlayItem {
     this.y = 0.36,
     this.scale = 0.42,
     this.opacity = 1.0,
+    this.rotation = 0.0,
+    this.cropLeft = 0.0,
+    this.cropTop = 0.0,
+    this.cropRight = 1.0,
+    this.cropBottom = 1.0,
+    this.aspectOverride,
+    this.naturalAspect = 1.0,
   });
+
+  double get croppedAspect {
+    if (aspectOverride != null && aspectOverride! > 0.1) return aspectOverride!;
+    final cw = (cropRight - cropLeft).clamp(0.1, 1.0);
+    final ch = (cropBottom - cropTop).clamp(0.1, 1.0);
+    return (naturalAspect * (cw / ch)).clamp(0.2, 5.0);
+  }
 
   Uint8List? get bytes {
     if (_bytes != null) return _bytes;
@@ -192,6 +213,13 @@ class OverlayItem {
         y: y,
         scale: scale,
         opacity: opacity,
+        rotation: rotation,
+        cropLeft: cropLeft,
+        cropTop: cropTop,
+        cropRight: cropRight,
+        cropBottom: cropBottom,
+        aspectOverride: aspectOverride,
+        naturalAspect: naturalAspect,
       );
 
   Map<String, dynamic> toJson() => {
@@ -202,6 +230,12 @@ class OverlayItem {
         'y': y,
         'scale': scale,
         'opacity': opacity,
+        'rotation': rotation,
+        'cropLeft': cropLeft,
+        'cropTop': cropTop,
+        'cropRight': cropRight,
+        'cropBottom': cropBottom,
+        if (aspectOverride != null) 'aspectOverride': aspectOverride,
       };
 }
 
@@ -216,80 +250,12 @@ class TextCardItem {
   Map<String, dynamic> toJson() => {'text': text, 'dur': dur};
 }
 
-class BannerConfig {
-  String mode; // official | custom | custom_png
-  String shape; // classic | modern | glass | pill | minimal
-  String bgColor;
-  String textColor;
-  String accentColor;
-  String tabBgColor;
-  String tabTextColor;
-  double opacity;
-  int cornerRadius;
-  String brandText;
-  String fontFamily;
-  bool showBrand;
-  bool showSourceTab;
-  String brandLogoUri;
-  String customTemplateUri;
-  int textYOffset;
-
-  BannerConfig({
-    this.mode = 'official',
-    this.shape = 'classic',
-    this.bgColor = '#FED815',
-    this.textColor = '#0B0D11',
-    this.accentColor = '#11141B',
-    this.tabBgColor = '#0E1117',
-    this.tabTextColor = '#FFFFFF',
-    this.opacity = 1.0,
-    this.cornerRadius = 24,
-    this.brandText = '@repostium.id',
-    this.fontFamily = 'default',
-    this.showBrand = true,
-    this.showSourceTab = true,
-    this.brandLogoUri = '',
-    this.customTemplateUri = '',
-    this.textYOffset = 0,
-  });
-
-  Map<String, dynamic> toJson() => {
-        'mode': mode,
-        'shape': shape,
-        'bgColor': bgColor,
-        'textColor': textColor,
-        'accentColor': accentColor,
-        'tabBgColor': tabBgColor,
-        'tabTextColor': tabTextColor,
-        'opacity': opacity,
-        'cornerRadius': cornerRadius,
-        'brandText': brandText,
-        'fontFamily': fontFamily,
-        'showBrand': showBrand,
-        'showSourceTab': showSourceTab,
-        'brandLogoUri': brandLogoUri,
-        'customTemplateUri': customTemplateUri,
-        'textYOffset': textYOffset,
-      };
-
-  static BannerConfig fromJson(Map<String, dynamic> m) => BannerConfig(
-        mode: (m['mode'] as String?) ?? 'official',
-        shape: (m['shape'] as String?) ?? 'classic',
-        bgColor: (m['bgColor'] as String?) ?? '#FED815',
-        textColor: (m['textColor'] as String?) ?? '#0B0D11',
-        accentColor: (m['accentColor'] as String?) ?? '#11141B',
-        tabBgColor: (m['tabBgColor'] as String?) ?? '#0E1117',
-        tabTextColor: (m['tabTextColor'] as String?) ?? '#FFFFFF',
-        opacity: (m['opacity'] as num?)?.toDouble() ?? 1.0,
-        cornerRadius: (m['cornerRadius'] as num?)?.toInt() ?? 24,
-        brandText: (m['brandText'] as String?) ?? '@repostium.id',
-        fontFamily: (m['fontFamily'] as String?) ?? 'default',
-        showBrand: (m['showBrand'] as bool?) ?? true,
-        showSourceTab: (m['showSourceTab'] as bool?) ?? true,
-        brandLogoUri: (m['brandLogoUri'] as String?) ?? '',
-        customTemplateUri: (m['customTemplateUri'] as String?) ?? '',
-        textYOffset: (m['textYOffset'] as num?)?.toInt() ?? 0,
-      );
+enum ModerationStatusKind {
+  geminiActive,
+  builtinOffline,
+  apiKeyInvalid,
+  connectionFailed,
+  unavailable,
 }
 
 class MetaIssue {
@@ -364,15 +330,17 @@ class StudioController extends ChangeNotifier {
   bool isCheckingAiMeta = false;
   String aiMetaSummary = '';
   String aiMetaError = '';
+  ModerationStatusKind moderationStatus = ModerationStatusKind.builtinOffline;
   List<String> aiSuggestedCards = [];
   final Set<String> ignoredMetaWords = {};
   bool get hasGeminiKey => MetaModerationService.resolveApiKey(geminiApiKey).isNotEmpty;
 
-  // Banner & Position
-  BannerConfig banner = BannerConfig();
-  double boxX = 0.0;
-  double boxY = 0.864583;
-  double boxScale = 1.0;
+  // Permanent Official Banner Font
+  String fontFamily = 'default';
+
+  // Direct-on-preview Overlay Crop State
+  bool isCroppingOverlay = false;
+  ({double l, double t, double r, double b})? _cropBackup;
 
   // Audio BGM
   String bgmMood = 'none'; // none | berita | kriminal | sedih | bahagia | lucu | custom
@@ -764,6 +732,8 @@ class StudioController extends ChangeNotifier {
 
   // Selection helpers
   void clearSelection() {
+    isCroppingOverlay = false;
+    _cropBackup = null;
     selType = SelectionType.none;
     selectedClipIdx = -1;
     selectedOverlayIdx = -1;
@@ -1161,15 +1131,161 @@ class StudioController extends ChangeNotifier {
     final tot = math.max(5.0, totalTimelineDur);
     final st = playheadSec.clamp(0.0, math.max(0.0, tot - 0.5));
     final en = math.min(tot, st + 4.0);
-    overlays.add(OverlayItem(
+    final ov = OverlayItem(
       id: 'ov_${DateTime.now().microsecondsSinceEpoch}',
       name: name,
       dataUrl: dataUrl,
       start: double.parse(st.toStringAsFixed(2)),
       end: double.parse(math.max(st + 0.5, en).toStringAsFixed(2)),
-    ));
+    );
+    overlays.add(ov);
     selectedOverlayIdx = overlays.length - 1;
     selType = SelectionType.overlay;
+    isCroppingOverlay = false;
+    _decodeOverlayAspect(ov);
+    notifyListeners();
+    saveDraft();
+  }
+
+  void _decodeOverlayAspect(OverlayItem ov) {
+    final b = ov.bytes;
+    if (b == null || b.length < 24) return;
+    // PNG header: 89 50 4E 47 0D 0A 1A 0A, IHDR width/height at 16..23
+    if (b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47) {
+      final w = (b[16] << 24) | (b[17] << 16) | (b[18] << 8) | b[19];
+      final h = (b[20] << 24) | (b[21] << 16) | (b[22] << 8) | b[23];
+      if (w > 0 && h > 0) ov.naturalAspect = (w / h).clamp(0.2, 5.0);
+      return;
+    }
+    // GIF header: GIF87a / GIF89a
+    if (b[0] == 0x47 && b[1] == 0x49 && b[2] == 0x46) {
+      final w = b[6] | (b[7] << 8);
+      final h = b[8] | (b[9] << 8);
+      if (w > 0 && h > 0) ov.naturalAspect = (w / h).clamp(0.2, 5.0);
+      return;
+    }
+    // JPEG SOF0..SOF3
+    if (b[0] == 0xFF && b[1] == 0xD8) {
+      int i = 2;
+      while (i + 9 < b.length) {
+        if (b[i] != 0xFF) break;
+        final marker = b[i + 1];
+        final len = (b[i + 2] << 8) | b[i + 3];
+        if (marker >= 0xC0 && marker <= 0xC3) {
+          final h = (b[i + 5] << 8) | b[i + 6];
+          final w = (b[i + 7] << 8) | b[i + 8];
+          if (w > 0 && h > 0) ov.naturalAspect = (w / h).clamp(0.2, 5.0);
+          return;
+        }
+        if (len < 2) break;
+        i += 2 + len;
+      }
+    }
+  }
+
+  void setOverlayTransform(
+    int idx, {
+    double? x,
+    double? y,
+    double? scale,
+    double? rotation,
+    double? opacity,
+    double? aspectOverride,
+    bool clearAspectOverride = false,
+  }) {
+    if (idx < 0 || idx >= overlays.length) return;
+    final ov = overlays[idx];
+    if (x != null) ov.x = x.clamp(0.05, 0.95);
+    if (y != null) ov.y = y.clamp(0.05, 0.95);
+    if (scale != null) ov.scale = scale.clamp(0.10, 0.95);
+    if (rotation != null) {
+      var r = rotation % 360.0;
+      if (r > 180.0) r -= 360.0;
+      if (r < -180.0) r += 360.0;
+      // Snap gently to 0 / +-90 / 180 within 2.5 deg
+      for (final snap in const [-180.0, -90.0, 0.0, 90.0, 180.0]) {
+        if ((r - snap).abs() <= 2.5) {
+          r = snap == -180.0 ? 180.0 : snap;
+          break;
+        }
+      }
+      ov.rotation = r;
+    }
+    if (opacity != null) ov.opacity = opacity.clamp(0.10, 1.0);
+    if (clearAspectOverride) {
+      ov.aspectOverride = null;
+    } else if (aspectOverride != null) {
+      ov.aspectOverride = aspectOverride.clamp(0.25, 4.0);
+    }
+    notifyListeners();
+  }
+
+  void enterOverlayCrop() {
+    if (selectedOverlayIdx < 0 || selectedOverlayIdx >= overlays.length) return;
+    final ov = overlays[selectedOverlayIdx];
+    _cropBackup = (l: ov.cropLeft, t: ov.cropTop, r: ov.cropRight, b: ov.cropBottom);
+    isCroppingOverlay = true;
+    notifyListeners();
+  }
+
+  void updateOverlayCrop({double? left, double? top, double? right, double? bottom}) {
+    if (selectedOverlayIdx < 0 || selectedOverlayIdx >= overlays.length) return;
+    final ov = overlays[selectedOverlayIdx];
+    if (left != null) ov.cropLeft = left.clamp(0.0, ov.cropRight - 0.15);
+    if (top != null) ov.cropTop = top.clamp(0.0, ov.cropBottom - 0.15);
+    if (right != null) ov.cropRight = right.clamp(ov.cropLeft + 0.15, 1.0);
+    if (bottom != null) ov.cropBottom = bottom.clamp(ov.cropTop + 0.15, 1.0);
+    notifyListeners();
+  }
+
+  void confirmOverlayCrop() {
+    if (!isCroppingOverlay) return;
+    pushUndo();
+    isCroppingOverlay = false;
+    _cropBackup = null;
+    notifyListeners();
+    saveDraft();
+  }
+
+  void cancelOverlayCrop() {
+    if (selectedOverlayIdx >= 0 && selectedOverlayIdx < overlays.length && _cropBackup != null) {
+      final ov = overlays[selectedOverlayIdx];
+      ov.cropLeft = _cropBackup!.l;
+      ov.cropTop = _cropBackup!.t;
+      ov.cropRight = _cropBackup!.r;
+      ov.cropBottom = _cropBackup!.b;
+    }
+    isCroppingOverlay = false;
+    _cropBackup = null;
+    notifyListeners();
+  }
+
+  void resetOverlayTransform() {
+    if (selectedOverlayIdx < 0 || selectedOverlayIdx >= overlays.length) return;
+    pushUndo();
+    final ov = overlays[selectedOverlayIdx];
+    ov.x = 0.5;
+    ov.y = 0.36;
+    ov.scale = 0.42;
+    ov.rotation = 0.0;
+    ov.cropLeft = 0.0;
+    ov.cropTop = 0.0;
+    ov.cropRight = 1.0;
+    ov.cropBottom = 1.0;
+    ov.aspectOverride = null;
+    isCroppingOverlay = false;
+    _cropBackup = null;
+    notifyListeners();
+    saveDraft();
+  }
+
+  void moveOverlayLayer(int dir) {
+    final ni = selectedOverlayIdx + dir;
+    if (selectedOverlayIdx < 0 || ni < 0 || ni >= overlays.length) return;
+    pushUndo();
+    final item = overlays.removeAt(selectedOverlayIdx);
+    overlays.insert(ni, item);
+    selectedOverlayIdx = ni;
     notifyListeners();
     saveDraft();
   }
@@ -1195,10 +1311,11 @@ class StudioController extends ChangeNotifier {
     if (selectedOverlayIdx < 0 || selectedOverlayIdx >= overlays.length) return;
     pushUndo();
     final ov = overlays[selectedOverlayIdx];
-    if (prop == 'scale') ov.scale = (ov.scale + delta).clamp(0.12, 0.95);
+    if (prop == 'scale') ov.scale = (ov.scale + delta).clamp(0.10, 0.95);
     if (prop == 'x') ov.x = (ov.x + delta).clamp(0.05, 0.95);
-    if (prop == 'y') ov.y = (ov.y + delta).clamp(0.05, 0.90);
-    if (prop == 'opacity') ov.opacity = (ov.opacity + delta).clamp(0.15, 1.0);
+    if (prop == 'y') ov.y = (ov.y + delta).clamp(0.05, 0.95);
+    if (prop == 'rotation') ov.rotation = (ov.rotation + delta).clamp(-180.0, 180.0);
+    if (prop == 'opacity') ov.opacity = (ov.opacity + delta).clamp(0.10, 1.0);
     notifyListeners();
     saveDraft();
   }
@@ -1217,6 +1334,8 @@ class StudioController extends ChangeNotifier {
     pushUndo();
     overlays.removeAt(selectedOverlayIdx);
     selectedOverlayIdx = -1;
+    isCroppingOverlay = false;
+    _cropBackup = null;
     selType = SelectionType.none;
     notifyListeners();
     saveDraft();
@@ -1295,6 +1414,10 @@ class StudioController extends ChangeNotifier {
   void setGeminiApiKey(String key) {
     geminiApiKey = key.trim();
     aiMetaError = '';
+    if (moderationStatus == ModerationStatusKind.apiKeyInvalid ||
+        moderationStatus == ModerationStatusKind.connectionFailed) {
+      moderationStatus = ModerationStatusKind.builtinOffline;
+    }
     notifyListeners();
     saveDraft();
   }
@@ -1324,8 +1447,11 @@ class StudioController extends ChangeNotifier {
     if (isCheckingAiMeta || cards.isEmpty) return;
     final key = MetaModerationService.resolveApiKey(geminiApiKey);
     if (key.isEmpty) {
-      aiMetaError = 'API Key Gemini belum diatur. Tempel API Key Gemini gratis di Pengaturan AI di bawah.';
-      notifyListeners();
+      // Built-in offline moderation still works without API key — never show a false red error!
+      aiMetaError = '';
+      aiMetaSummary = 'API Key Gemini belum diatur. Moderasi tetap berjalan menggunakan mekanisme kontekstual bawaan.';
+      moderationStatus = ModerationStatusKind.builtinOffline;
+      await checkMetaLive();
       return;
     }
     isCheckingAiMeta = true;
@@ -1343,9 +1469,14 @@ class StudioController extends ChangeNotifier {
     isCheckingAiMeta = false;
     if (!res.ok) {
       aiMetaError = res.error;
+      moderationStatus = res.errorKind == AiModerationErrorKind.invalidKey
+          ? ModerationStatusKind.apiKeyInvalid
+          : ModerationStatusKind.connectionFailed;
       await checkMetaLive();
       return;
     }
+    moderationStatus = ModerationStatusKind.geminiActive;
+    aiMetaError = '';
     aiMetaSummary = res.summary;
     metaIssues = res.issues
         .where((e) => !ignoredMetaWords.contains(e.found.trim().toLowerCase()))
@@ -1442,9 +1573,9 @@ class StudioController extends ChangeNotifier {
       'bgmUri': bgmMood == 'custom' ? customBgmUri : '',
       'bgmStart': bgmStartSec,
       'bgmEnd': bgmEndSec,
-      'boxX': boxX,
-      'boxY': boxY,
-      'boxScale': boxScale,
+      'boxX': 0.0,
+      'boxY': 0.864583,
+      'boxScale': 1.0,
       'cards': cards.map((c) => {'text': c.text.trim().toUpperCase(), 'dur': c.dur}).toList(),
       'clips': clips.map((c) => c.toJson()).toList(),
       'overlays': overlays.map((o) => o.toJson()).toList(),
@@ -1452,7 +1583,11 @@ class StudioController extends ChangeNotifier {
       'hashtags': hashtags.trim(),
       'pinnedComment': pinnedComment.trim(),
       'allowOver60': allowsOver60,
-      'banner': banner.toJson(),
+      'banner': {
+        'mode': 'official',
+        'fontFamily': fontFamily,
+        'textYOffset': 0,
+      },
     };
 
     await NativeBridge.startGpuRender(jsonEncode(payload));
@@ -1473,15 +1608,13 @@ class StudioController extends ChangeNotifier {
       'pinnedComment': pinnedComment,
       'targetDurMode': targetDurMode,
       'customDurSec': customDurSec,
-      'boxX': boxX,
-      'boxY': boxY,
-      'boxScale': boxScale,
+      'fontFamily': fontFamily,
       'bgmMood': bgmMood == 'custom' ? 'none' : bgmMood,
       'bgmVolume': bgmVolume,
       'bgmStartSec': bgmStartSec,
       'bgmEndSec': bgmEndSec,
+      'geminiApiKey': geminiApiKey,
       'cards': cards.map((c) => c.toJson()).toList(),
-      'banner': banner.toJson(),
     };
     await NativeBridge.saveDraft(jsonEncode(data));
   }
@@ -1500,13 +1633,16 @@ class StudioController extends ChangeNotifier {
       if (d['pinnedComment'] is String) pinnedComment = d['pinnedComment'] as String;
       if (d['targetDurMode'] is String) targetDurMode = d['targetDurMode'] as String;
       if (d['customDurSec'] is num) customDurSec = (d['customDurSec'] as num).toDouble();
-      if (d['boxX'] is num) boxX = (d['boxX'] as num).toDouble();
-      if (d['boxY'] is num) boxY = (d['boxY'] as num).toDouble();
-      if (d['boxScale'] is num) boxScale = (d['boxScale'] as num).toDouble();
+      if (d['fontFamily'] is String) {
+        fontFamily = d['fontFamily'] as String;
+      } else if (d['banner'] is Map && d['banner']['fontFamily'] is String) {
+        fontFamily = d['banner']['fontFamily'] as String;
+      }
       if (d['bgmMood'] is String) bgmMood = d['bgmMood'] as String;
       if (d['bgmVolume'] is num) bgmVolume = (d['bgmVolume'] as num).toDouble();
       if (d['bgmStartSec'] is num) bgmStartSec = (d['bgmStartSec'] as num).toDouble();
       if (d['bgmEndSec'] is num) bgmEndSec = (d['bgmEndSec'] as num).toDouble();
+      if (d['geminiApiKey'] is String) geminiApiKey = d['geminiApiKey'] as String;
       if (d['cards'] is List && (d['cards'] as List).isNotEmpty) {
         cards
           ..clear()
@@ -1514,9 +1650,6 @@ class StudioController extends ChangeNotifier {
                 text: (e['text'] ?? '').toString(),
                 dur: (e['dur'] as num?)?.toDouble() ?? 5.0,
               )));
-      }
-      if (d['banner'] is Map<String, dynamic>) {
-        banner = BannerConfig.fromJson(d['banner'] as Map<String, dynamic>);
       }
       notifyListeners();
     } catch (_) {}

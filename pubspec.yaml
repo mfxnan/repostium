@@ -1,7 +1,7 @@
 name: repostium_studio
 description: "Repostium Studio — Editor Video Berita Vertikal 9:16 Lintas Platform (Flutter + Android Media3 GPU & iOS Metal GPU)."
 publish_to: 'none'
-version: 3.0.8+33
+version: 3.1.0+34
 
 environment:
   sdk: '>=3.5.0 <4.0.0'

@@ -21,7 +21,6 @@ class StudioToolPanel extends StatelessWidget {
         'media' => 'Media & Klip',
         'frame' => 'Crop, Zoom, Geser & Blur',
         'teks' => 'Naskah, Font & Kartu Teks',
-        'banner' => 'Gaya & Posisi Banner',
         'audio' => 'Audio & Backsound',
         'export' => 'Ekspor GPU 1080×1920',
         _ => 'Pengaturan',
@@ -100,7 +99,6 @@ class StudioToolPanel extends StatelessWidget {
                 if (tab == 'media') _buildMediaTab(fg, sub),
                 if (tab == 'frame') _buildFrameTab(fg, sub),
                 if (tab == 'teks') _buildTeksTab(fg, sub),
-                if (tab == 'banner') _buildBannerTab(fg, sub),
                 if (tab == 'audio') _buildAudioTab(fg, sub),
                 if (tab == 'export') _buildExportTab(context, fg, sub),
               ],
@@ -549,8 +547,8 @@ class StudioToolPanel extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
-                initialValue: kBundledFonts.any((f) => f.id == ctrl.banner.fontFamily)
-                    ? ctrl.banner.fontFamily
+                initialValue: kBundledFonts.any((f) => f.id == ctrl.fontFamily)
+                    ? ctrl.fontFamily
                     : 'default',
                 isExpanded: true,
                 decoration: const InputDecoration(
@@ -570,102 +568,162 @@ class StudioToolPanel extends StatelessWidget {
                     .toList(),
                 onChanged: (v) {
                   if (v == null) return;
-                  ctrl.banner.fontFamily = v;
+                  ctrl.fontFamily = v;
                   ctrl.refresh();
                   ctrl.saveDraft();
                 },
               ),
               const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: ctrl.aiMetaError.isNotEmpty
-                      ? Colors.redAccent.withValues(alpha: 0.14)
-                      : (ctrl.metaIssues.isEmpty
-                          ? Colors.green.withValues(alpha: 0.14)
-                          : Colors.orange.withValues(alpha: 0.16)),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      ctrl.aiMetaError.isNotEmpty
-                          ? 'Gemini AI: ${ctrl.aiMetaError}'
-                          : (ctrl.aiMetaSummary.isNotEmpty
-                              ? ctrl.aiMetaSummary
-                              : (ctrl.metaIssues.isEmpty
-                                  ? '✓ Konteks teks aman dari kata pemicu moderasi Meta.'
-                                  : 'Terdeteksi ${ctrl.metaIssues.length} frasa berisiko Meta (pilih Ganti atau Abaikan):')),
-                      style: TextStyle(
-                        color: ctrl.aiMetaError.isNotEmpty
-                            ? Colors.redAccent
-                            : (ctrl.metaIssues.isEmpty
-                                ? (ctrl.isDark ? Colors.greenAccent : Colors.green.shade800)
-                                : (ctrl.isDark ? Colors.orangeAccent : Colors.orange.shade900)),
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                      ),
+              Builder(builder: (_) {
+                final (Color badgeColor, Color badgeBg, IconData badgeIcon, String statusLabel, String statusDesc) =
+                    switch (ctrl.moderationStatus) {
+                  ModerationStatusKind.geminiActive => (
+                      ctrl.isDark ? Colors.greenAccent : Colors.green.shade800,
+                      Colors.green.withValues(alpha: 0.14),
+                      Icons.verified_outlined,
+                      'Gemini AI Terkonfigurasi & Aktif',
+                      'Pemeriksaan kontekstual Gemini AI berhasil dijalankan.',
                     ),
-                    if (ctrl.metaIssues.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      ...ctrl.metaIssues.map((issue) => Padding(
-                            padding: const EdgeInsets.only(bottom: 4),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    '"${issue.found}" (${issue.label}) → ${issue.suggestion}',
-                                    style: TextStyle(color: fg, fontSize: 11),
+                  ModerationStatusKind.builtinOffline => (
+                      ctrl.isDark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8),
+                      Colors.blue.withValues(alpha: 0.12),
+                      Icons.shield_outlined,
+                      ctrl.hasGeminiKey
+                          ? 'Moderasi Bawaan Aktif (Gemini Siap)'
+                          : 'Moderasi Bawaan Aktif (API Key Opsional)',
+                      ctrl.hasGeminiKey
+                          ? 'Pemeriksaan kontekstual bawaan aktif. Ketuk "Cek AI Meta" untuk analisis Gemini AI.'
+                          : 'API Key Gemini belum diatur. Moderasi tetap berjalan otomatis memakai mesin kontekstual bawaan.',
+                    ),
+                  ModerationStatusKind.apiKeyInvalid => (
+                      Colors.redAccent,
+                      Colors.redAccent.withValues(alpha: 0.14),
+                      Icons.error_outline,
+                      'API Key Gemini Tidak Valid',
+                      'Key ditolak layanan (${ctrl.aiMetaError}). Periksa key di bawah — moderasi bawaan tetap aktif.',
+                    ),
+                  ModerationStatusKind.connectionFailed => (
+                      ctrl.isDark ? Colors.amberAccent : Colors.orange.shade900,
+                      Colors.orange.withValues(alpha: 0.15),
+                      Icons.wifi_off_outlined,
+                      'Koneksi Gemini AI Terganggu',
+                      'Gagal menghubungi Gemini (${ctrl.aiMetaError}). Moderasi bawaan tetap berjalan.',
+                    ),
+                  ModerationStatusKind.unavailable => (
+                      sub,
+                      Colors.grey.withValues(alpha: 0.14),
+                      Icons.block_outlined,
+                      'Moderasi AI Tidak Tersedia',
+                      'Layanan moderasi sedang tidak tersedia.',
+                    ),
+                };
+
+                final hasIssues = ctrl.metaIssues.isNotEmpty;
+                return Container(
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    color: hasIssues ? Colors.orange.withValues(alpha: 0.14) : badgeBg,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: (hasIssues ? Colors.orange : badgeColor).withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(badgeIcon, size: 14, color: badgeColor),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              statusLabel,
+                              key: const ValueKey('meta_status_label'),
+                              style: TextStyle(color: badgeColor, fontSize: 11.5, fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        ctrl.aiMetaSummary.isNotEmpty && ctrl.moderationStatus == ModerationStatusKind.geminiActive
+                            ? ctrl.aiMetaSummary
+                            : statusDesc,
+                        style: TextStyle(color: sub, fontSize: 11),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        hasIssues
+                            ? 'Terdeteksi ${ctrl.metaIssues.length} frasa berisiko Meta (pilih Ganti atau Abaikan):'
+                            : '✓ Konteks teks aman dari kata pemicu moderasi Meta.',
+                        style: TextStyle(
+                          color: hasIssues
+                              ? (ctrl.isDark ? Colors.orangeAccent : Colors.orange.shade900)
+                              : (ctrl.isDark ? Colors.greenAccent : Colors.green.shade800),
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (hasIssues) ...[
+                        const SizedBox(height: 6),
+                        ...ctrl.metaIssues.map((issue) => Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '"${issue.found}" (${issue.label}) → ${issue.suggestion}',
+                                      style: TextStyle(color: fg, fontSize: 11),
+                                    ),
                                   ),
-                                ),
-                                if (issue.suggestion.isNotEmpty && !issue.suggestion.startsWith('('))
+                                  if (issue.suggestion.isNotEmpty && !issue.suggestion.startsWith('('))
+                                    TextButton(
+                                      onPressed: () => ctrl.replaceSingleMetaIssue(issue),
+                                      style: TextButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      child: const Text('Ganti', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                                    ),
                                   TextButton(
-                                    onPressed: () => ctrl.replaceSingleMetaIssue(issue),
+                                    onPressed: () => ctrl.ignoreMetaIssue(issue.found),
                                     style: TextButton.styleFrom(
                                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                       minimumSize: Size.zero,
                                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                     ),
-                                    child: const Text('Ganti', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                                    child: Text('Abaikan', style: TextStyle(fontSize: 11, color: sub)),
                                   ),
-                                TextButton(
-                                  onPressed: () => ctrl.ignoreMetaIssue(issue.found),
-                                  style: TextButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    minimumSize: Size.zero,
-                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                  ),
-                                  child: Text('Abaikan', style: TextStyle(fontSize: 11, color: sub)),
-                                ),
-                              ],
-                            ),
-                          )),
-                    ],
-                    if (ctrl.aiSuggestedCards.length == ctrl.cards.length) ...[
-                      const SizedBox(height: 6),
-                      ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFFED815),
-                          foregroundColor: const Color(0xFF0B0D11),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                ],
+                              ),
+                            )),
+                      ],
+                      if (ctrl.aiSuggestedCards.length == ctrl.cards.length) ...[
+                        const SizedBox(height: 6),
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFFED815),
+                            foregroundColor: const Color(0xFF0B0D11),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          onPressed: ctrl.applyAiRewrite,
+                          icon: const Icon(Icons.auto_awesome, size: 14),
+                          label: Text(
+                            'Terapkan Hasil AI (${ctrl.aiSuggestedCards.length} Kartu)',
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+                          ),
                         ),
-                        onPressed: ctrl.applyAiRewrite,
-                        icon: const Icon(Icons.auto_awesome, size: 14),
-                        label: Text(
-                          'Terapkan Hasil AI (${ctrl.aiSuggestedCards.length} Kartu)',
-                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
-                        ),
-                      ),
+                      ],
                     ],
-                  ],
-                ),
-              ),
+                  ),
+                );
+              }),
               const SizedBox(height: 8),
               StatefulBuilder(
-                builder: (context, setLocalState) {
+                builder: (context, _) {
                   bool showKey = false;
                   return StatefulBuilder(
                     builder: (context, setOpen) => Column(
@@ -683,8 +741,8 @@ class StudioToolPanel extends StatelessWidget {
                                 Expanded(
                                   child: Text(
                                     ctrl.hasGeminiKey
-                                        ? 'Gemini AI Moderasi: Aktif (Key Tertanam/Tersimpan)'
-                                        : 'Pengaturan Gemini AI Key (Opsional / Gratis)',
+                                        ? 'API Key Gemini: Terkonfigurasi (Klik untuk ubah)'
+                                        : 'API Key Gemini Tambahan (Opsional)',
                                     style: TextStyle(color: sub, fontSize: 11.5, fontWeight: FontWeight.w600),
                                   ),
                                 ),
@@ -702,10 +760,10 @@ class StudioToolPanel extends StatelessWidget {
                               obscureText: true,
                               style: TextStyle(color: fg, fontSize: 12),
                               decoration: InputDecoration(
-                                labelText: 'Override Gemini API Key (kosongkan jika pakai key bawaan)',
+                                labelText: 'Override Gemini API Key (opsional)',
                                 border: const OutlineInputBorder(),
                                 isDense: true,
-                                hintText: ctrl.hasGeminiKey ? 'Key bawaan aktif' : 'Tempel AIza... / key Gemini',
+                                hintText: ctrl.hasGeminiKey ? 'Key bawaan tersedia' : 'Tempel AIza... / key Gemini',
                               ),
                               onChanged: ctrl.setGeminiApiKey,
                             ),
@@ -792,111 +850,7 @@ class StudioToolPanel extends StatelessWidget {
     );
   }
 
-  // 4. BANNER TAB
-  Widget _buildBannerTab(Color fg, Color sub) {
-    final inactiveBg = ctrl.isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.08);
-    return _sectionCard(
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: ctrl.banner.mode == 'official' ? const Color(0xFFFED815) : inactiveBg,
-                    foregroundColor: ctrl.banner.mode == 'official' ? const Color(0xFF0B0D11) : fg,
-                    elevation: 0,
-                  ),
-                  onPressed: () {
-                    ctrl.banner.mode = 'official';
-                    ctrl.refresh();
-                    ctrl.saveDraft();
-                  },
-                  child: const Text('Banner Resmi', style: TextStyle(fontWeight: FontWeight.w700)),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: ctrl.banner.mode == 'custom' ? const Color(0xFFFED815) : inactiveBg,
-                    foregroundColor: ctrl.banner.mode == 'custom' ? const Color(0xFF0B0D11) : fg,
-                    elevation: 0,
-                  ),
-                  onPressed: () {
-                    ctrl.banner.mode = 'custom';
-                    ctrl.refresh();
-                    ctrl.saveDraft();
-                  },
-                  child: const Text('Custom Builder', style: TextStyle(fontWeight: FontWeight.w700)),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          _sliderRow(
-            'Offset Vertikal Teks',
-            '${ctrl.banner.textYOffset}px',
-            ctrl.banner.mode == 'official'
-                ? ctrl.banner.textYOffset.toDouble().clamp(-8, 60)
-                : ctrl.banner.textYOffset.toDouble().clamp(-60, 60),
-            ctrl.banner.mode == 'official' ? -8 : -60,
-            60,
-            fg,
-            (v) {
-              ctrl.banner.textYOffset = v.round();
-              ctrl.refresh();
-            },
-          ),
-          if (ctrl.banner.mode == 'custom') ...[
-            _sliderRow(
-              'Skala Kotak',
-              '${(ctrl.boxScale * 100).round()}%',
-              ctrl.boxScale.clamp(0.6, 1.15),
-              0.6,
-              1.15,
-              fg,
-              (v) {
-                ctrl.boxScale = v;
-                ctrl.refresh();
-              },
-            ),
-            _sliderRow(
-              'Radius Sudut',
-              '${ctrl.banner.cornerRadius}px',
-              ctrl.banner.cornerRadius.toDouble().clamp(0, 48),
-              0,
-              48,
-              fg,
-              (v) {
-                ctrl.banner.cornerRadius = v.round();
-                ctrl.refresh();
-              },
-            ),
-            const SizedBox(height: 6),
-            TextFormField(
-              key: ValueKey('brand_rev_${ctrl.textRev}'),
-              initialValue: ctrl.banner.brandText,
-              style: TextStyle(color: fg, fontSize: 13),
-              decoration: const InputDecoration(
-                labelText: 'Footer Brand Handle',
-                border: OutlineInputBorder(),
-                isDense: true,
-              ),
-              onChanged: (v) {
-                ctrl.banner.brandText = v;
-                ctrl.refresh();
-                ctrl.saveDraft();
-              },
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  // 5. AUDIO TAB
+  // 4. AUDIO TAB
   Widget _buildAudioTab(Color fg, Color sub) {
     return _sectionCard(
       Column(

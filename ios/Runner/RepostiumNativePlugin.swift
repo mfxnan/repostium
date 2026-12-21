@@ -452,7 +452,12 @@ final class RepostiumNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler
                 x: (ov["x"] as? NSNumber)?.doubleValue ?? 0.5,
                 y: (ov["y"] as? NSNumber)?.doubleValue ?? 0.36,
                 scale: (ov["scale"] as? NSNumber)?.doubleValue ?? 0.42,
-                opacity: (ov["opacity"] as? NSNumber)?.doubleValue ?? 1.0
+                opacity: (ov["opacity"] as? NSNumber)?.doubleValue ?? 1.0,
+                rotation: (ov["rotation"] as? NSNumber)?.doubleValue ?? 0.0,
+                cropLeft: (ov["cropLeft"] as? NSNumber)?.doubleValue ?? 0.0,
+                cropTop: (ov["cropTop"] as? NSNumber)?.doubleValue ?? 0.0,
+                cropRight: (ov["cropRight"] as? NSNumber)?.doubleValue ?? 1.0,
+                cropBottom: (ov["cropBottom"] as? NSNumber)?.doubleValue ?? 1.0
             )
         }
 
