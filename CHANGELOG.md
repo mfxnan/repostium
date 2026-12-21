@@ -2,6 +2,15 @@
 
 Semua catatan perubahan resmi untuk rilis **Repostium Studio** (Android GPU APK, iOS Metal GPU IPA, Web/Termux, Desktop, dan CLI).
 
+## [v3.0.8] - 2026-12-21
+### Update Aplikasi Langsung dari Dalam Aplikasi (In-App Self-Update Android & iOS)
+- **Android: Unduh & Pasang APK Langsung dari Dalam Aplikasi:**
+  - Setiap kali membuka aplikasi, Repostium Studio otomatis mengecek rilis terbaru di GitHub (`AppUpdater`).
+  - Jika ada versi lebih baru, muncul tombol kuning **`Update`** di pojok kanan atas lengkap dengan catatan pembaruan (*changelog*).
+  - Mengetuk **`Unduh & Pasang`** akan mengunduh APK langsung di latar belakang dengan *progress bar* `0–100%` lalu langsung memanggil installer Android via `FileProvider` (`REQUEST_INSTALL_PACKAGES`) — **menimpa versi lama tanpa menghapus draf/pengaturan**.
+- **iOS:**
+  - Menampilkan notifikasi **`Update`** yang langsung membuka halaman rilis GitHub di Safari untuk mengunduh file `.ipa` terbaru.
+
 ## [v3.0.7] - 2026-12-21
 ### Pembaruan API Key Gemini AI Tertanam
 - Memperbarui `GEMINI_API_KEY` yang ditanam saat kompilasi APK Android & IPA iOS melalui GitHub Actions Secrets (`--dart-define=GEMINI_API_KEY`) untuk fitur **Cek AI Meta**.

@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../services/native_bridge.dart';
 import '../services/meta_moderation_service.dart';
+import '../services/app_updater.dart';
 
 class FontOption {
   final String id;
@@ -389,6 +390,13 @@ class StudioController extends ChangeNotifier {
   double? renderedDuration;
   String renderedSocialPost = '';
 
+  // In-app updater (Android direct APK install / iOS release link)
+  String currentAppVersion = '3.0.8';
+  AppUpdateInfo? availableUpdate;
+  bool isUpdatingApp = false;
+  int updateProgress = 0;
+  String updateError = '';
+
   // Undo / Redo stacks
   final List<_TimelineSnapshot> _undoStack = [];
   final List<_TimelineSnapshot> _redoStack = [];
@@ -403,6 +411,7 @@ class StudioController extends ChangeNotifier {
   StudioController() {
     _eventSub = NativeBridge.events.listen(_handleNativeEvent);
     _loadDraft();
+    checkForAppUpdate();
   }
 
   void refresh() => notifyListeners();
@@ -447,6 +456,50 @@ class StudioController extends ChangeNotifier {
         renderLog = '$renderLog\nRender dibatalkan.';
         notifyListeners();
         break;
+      case 'updateProgress':
+        isUpdatingApp = true;
+        updateProgress = (data as num?)?.toInt() ?? updateProgress;
+        updateError = '';
+        notifyListeners();
+        break;
+      case 'updateReady':
+        isUpdatingApp = false;
+        updateProgress = 100;
+        updateError = '';
+        notifyListeners();
+        break;
+      case 'updateError':
+        isUpdatingApp = false;
+        updateError = '$data';
+        notifyListeners();
+        break;
+    }
+  }
+
+  Future<void> checkForAppUpdate() async {
+    currentAppVersion = await NativeBridge.getAppVersion();
+    final info = await AppUpdater.checkLatest(currentAppVersion);
+    if (info != null) {
+      availableUpdate = info;
+      notifyListeners();
+    }
+  }
+
+  Future<void> startAppUpdate() async {
+    final upd = availableUpdate;
+    if (upd == null) return;
+    updateError = '';
+    if (defaultTargetPlatform == TargetPlatform.android && upd.apkUrl.isNotEmpty) {
+      isUpdatingApp = true;
+      updateProgress = 0;
+      notifyListeners();
+      final ok = await NativeBridge.downloadAndInstallApk(upd.apkUrl);
+      if (!ok) {
+        isUpdatingApp = false;
+        notifyListeners();
+      }
+    } else {
+      await NativeBridge.openUrl(upd.releaseUrl);
     }
   }
 

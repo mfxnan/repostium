@@ -224,4 +224,27 @@ class NativeBridge {
       return '';
     }
   }
+
+  static Future<String> getAppVersion() async {
+    try {
+      final res = await _ch.invokeMethod('getAppVersion');
+      if (res is String && res.trim().isNotEmpty) return res.trim();
+    } catch (_) {}
+    return '3.0.8';
+  }
+
+  static Future<void> openUrl(String url) async {
+    try {
+      await _ch.invokeMethod('openUrl', {'url': url});
+    } catch (_) {}
+  }
+
+  static Future<bool> downloadAndInstallApk(String url) async {
+    try {
+      final res = await _ch.invokeMethod('downloadAndInstallApk', {'url': url});
+      return res == true;
+    } catch (_) {
+      return false;
+    }
+  }
 }

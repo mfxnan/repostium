@@ -236,6 +236,18 @@ final class RepostiumNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler
         case "loadDraft":
             result(UserDefaults.standard.string(forKey: "repostium_flutter_draft_v3") ?? "")
 
+        case "getAppVersion":
+            let ver = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "3.0.8"
+            result(ver)
+
+        case "openUrl":
+            if let s = args["url"] as? String, let u = URL(string: s) {
+                DispatchQueue.main.async {
+                    UIApplication.shared.open(u)
+                }
+            }
+            result(true)
+
         default:
             result(FlutterMethodNotImplemented)
         }

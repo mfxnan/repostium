@@ -77,6 +77,63 @@ class StudioHomePage extends StatelessWidget {
 
   const StudioHomePage({super.key, required this.ctrl});
 
+  void _showUpdateDialog(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AnimatedBuilder(
+        animation: ctrl,
+        builder: (_, __) {
+          final upd = ctrl.availableUpdate;
+          if (upd == null) return const SizedBox.shrink();
+          final isAndroid = Theme.of(ctx).platform == TargetPlatform.android;
+          return AlertDialog(
+            title: Text('Update Tersedia (${upd.version})', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Versi terpasang: v${ctrl.currentAppVersion}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  if (upd.notes.isNotEmpty)
+                    Text(
+                      upd.notes.length > 600 ? '${upd.notes.substring(0, 600)}…' : upd.notes,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  if (ctrl.isUpdatingApp) ...[
+                    const SizedBox(height: 12),
+                    LinearProgressIndicator(value: ctrl.updateProgress / 100.0),
+                    const SizedBox(height: 6),
+                    Text('Mengunduh APK... ${ctrl.updateProgress}%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                  ],
+                  if (ctrl.updateError.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(ctrl.updateError, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Nanti')),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFFED815),
+                  foregroundColor: const Color(0xFF0B0D11),
+                ),
+                onPressed: ctrl.isUpdatingApp ? null : ctrl.startAppUpdate,
+                icon: Icon(isAndroid ? Icons.download_rounded : Icons.open_in_new, size: 16),
+                label: Text(
+                  isAndroid ? 'Unduh & Pasang' : 'Unduh IPA',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   String _fmtTime(double sec) {
     final s = sec.isFinite && sec > 0 ? sec : 0.0;
     final mm = (s ~/ 60).toString().padLeft(2, '0');
@@ -123,34 +180,72 @@ class StudioHomePage extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    'Repostium',
-                    style: TextStyle(
-                      color: fg,
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.2,
+                  Flexible(
+                    child: Text(
+                      'Repostium',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: fg,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.2,
+                      ),
                     ),
                   ),
                   const Spacer(),
+                  if (ctrl.availableUpdate != null) ...[
+                    InkWell(
+                      key: const ValueKey('update_badge_btn'),
+                      onTap: () => _showUpdateDialog(context),
+                      borderRadius: BorderRadius.circular(18),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFED815),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.system_update_alt, size: 13, color: Color(0xFF0B0D11)),
+                            const SizedBox(width: 4),
+                            Text(
+                              ctrl.isUpdatingApp ? '${ctrl.updateProgress}%' : 'Update',
+                              style: const TextStyle(
+                                color: Color(0xFF0B0D11),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
                   IconButton(
                     style: IconButton.styleFrom(
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       padding: EdgeInsets.zero,
-                      minimumSize: const Size(32, 32),
+                      minimumSize: const Size(30, 30),
+                      fixedSize: const Size(30, 30),
                     ),
+                    constraints: const BoxConstraints.tightFor(width: 30, height: 30),
                     onPressed: ctrl.canUndo ? ctrl.undo : null,
-                    icon: Icon(Icons.undo, size: 19, color: ctrl.canUndo ? fg : fg.withValues(alpha: 0.25)),
+                    icon: Icon(Icons.undo, size: 18, color: ctrl.canUndo ? fg : fg.withValues(alpha: 0.25)),
                     tooltip: 'Undo',
                   ),
                   IconButton(
                     style: IconButton.styleFrom(
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       padding: EdgeInsets.zero,
-                      minimumSize: const Size(32, 32),
+                      minimumSize: const Size(30, 30),
+                      fixedSize: const Size(30, 30),
                     ),
+                    constraints: const BoxConstraints.tightFor(width: 30, height: 30),
                     onPressed: ctrl.canRedo ? ctrl.redo : null,
-                    icon: Icon(Icons.redo, size: 19, color: ctrl.canRedo ? fg : fg.withValues(alpha: 0.25)),
+                    icon: Icon(Icons.redo, size: 18, color: ctrl.canRedo ? fg : fg.withValues(alpha: 0.25)),
                     tooltip: 'Redo',
                   ),
                   const SizedBox(width: 4),

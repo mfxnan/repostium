@@ -341,6 +341,49 @@ class MainActivity : FlutterActivity() {
                 result.success(json)
             }
 
+            "getAppVersion" -> {
+                val ver = runCatching {
+                    @Suppress("DEPRECATION")
+                    packageManager.getPackageInfo(packageName, 0).versionName ?: "3.0.8"
+                }.getOrDefault("3.0.8")
+                result.success(ver)
+            }
+
+            "openUrl" -> {
+                val url = call.argument<String>("url") ?: ""
+                if (url.isNotEmpty()) {
+                    runCatching {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        })
+                    }
+                }
+                result.success(true)
+            }
+
+            "downloadAndInstallApk" -> {
+                val url = call.argument<String>("url") ?: ""
+                if (url.isEmpty()) {
+                    result.success(false)
+                    return
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+                    emitEvent("updateError", "Izinkan 'Pasang aplikasi dari sumber ini' di Pengaturan, lalu ketuk Update lagi.")
+                    runCatching {
+                        startActivity(
+                            Intent(
+                                android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:$packageName")
+                            ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                        )
+                    }
+                    result.success(false)
+                    return
+                }
+                downloadAndInstallApkAsync(url)
+                result.success(true)
+            }
+
             else -> result.notImplemented()
         }
     }
@@ -620,6 +663,79 @@ class MainActivity : FlutterActivity() {
         }.onFailure {
             emitEvent("renderError", it.message ?: "Gagal memproses payload render.")
         }
+    }
+
+    private fun downloadAndInstallApkAsync(apkUrl: String) {
+        Thread {
+            try {
+                emitEvent("updateProgress", 1)
+                val outDir = File(cacheDir, "updates").apply { mkdirs() }
+                val outFile = File(outDir, "repostium-update.apk")
+                if (outFile.exists()) outFile.delete()
+
+                var currentUrl = apkUrl
+                var conn: java.net.HttpURLConnection? = null
+                for (hop in 0..5) {
+                    val u = java.net.URL(currentUrl)
+                    val c = (u.openConnection() as java.net.HttpURLConnection).apply {
+                        instanceFollowRedirects = false
+                        connectTimeout = 15000
+                        readTimeout = 30000
+                        setRequestProperty("User-Agent", "RepostiumStudio-Android")
+                    }
+                    val code = c.responseCode
+                    if (code in 300..399) {
+                        val loc = c.getHeaderField("Location")
+                        c.disconnect()
+                        if (loc.isNullOrBlank()) break
+                        currentUrl = loc
+                    } else {
+                        conn = c
+                        break
+                    }
+                }
+                val activeConn = conn ?: error("Koneksi unduhan gagal")
+                val code = activeConn.responseCode
+                if (code !in 200..299) {
+                    activeConn.disconnect()
+                    error("HTTP $code saat mengunduh APK")
+                }
+                val total = activeConn.contentLengthLong.coerceAtLeast(1L)
+                var downloaded = 0L
+                var lastPct = 1
+                activeConn.inputStream.use { input ->
+                    outFile.outputStream().use { output ->
+                        val buf = ByteArray(16 * 1024)
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            output.write(buf, 0, n)
+                            downloaded += n
+                            val pct = ((downloaded * 99) / total).toInt().coerceIn(1, 99)
+                            if (pct != lastPct) {
+                                lastPct = pct
+                                emitEvent("updateProgress", pct)
+                            }
+                        }
+                    }
+                }
+                activeConn.disconnect()
+                emitEvent("updateProgress", 100)
+
+                val apkUri = FileProvider.getUriForFile(this, "$packageName.fileprovider", outFile)
+                val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(apkUri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                runOnUiThread {
+                    startActivity(installIntent)
+                    emitEvent("updateReady", true)
+                }
+            } catch (e: Exception) {
+                emitEvent("updateError", e.message ?: "Gagal mengunduh update APK")
+            }
+        }.start()
     }
 
     override fun onDestroy() {

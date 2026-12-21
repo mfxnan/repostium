@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:repostium_studio/main.dart';
 import 'package:repostium_studio/models/studio_models.dart';
+import 'package:repostium_studio/services/app_updater.dart';
 
 const String _kTinyPng =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAF0lEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC';
@@ -217,6 +218,38 @@ void main() {
     expect(ctrl.metaIssues.length, 1);
     ctrl.ignoreMetaIssue('KECELAKAAN');
     expect(ctrl.metaIssues, isEmpty);
+  });
+
+  testWidgets('In-app updater compares semver and renders Update badge + dialog when newer release exists', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    expect(AppUpdater.isNewerVersion('v3.0.8', '3.0.7'), isTrue);
+    expect(AppUpdater.isNewerVersion('v3.1.0', '3.0.9'), isTrue);
+    expect(AppUpdater.isNewerVersion('v3.0.7', '3.0.7'), isFalse);
+    expect(AppUpdater.isNewerVersion('v3.0.6', '3.0.7'), isFalse);
+
+    final ctrl = StudioController();
+    addTearDown(ctrl.dispose);
+    ctrl.currentAppVersion = '3.0.7';
+    ctrl.availableUpdate = const AppUpdateInfo(
+      version: 'v3.0.8',
+      notes: 'Update langsung dari dalam aplikasi Android',
+      releaseUrl: 'https://github.com/mfxnan/repostium/releases/tag/v3.0.8',
+      apkUrl: 'https://github.com/mfxnan/repostium/releases/download/v3.0.8/RepostiumStudio-GPU-v3.0.8.apk',
+    );
+
+    await tester.pumpWidget(RepostiumStudioApp(controller: ctrl));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('update_badge_btn')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('update_badge_btn')));
+    await tester.pumpAndSettle();
+    expect(find.text('Update Tersedia (v3.0.8)'), findsOneWidget);
+    await tester.tap(find.text('Nanti'));
+    await tester.pumpAndSettle();
   });
 }
 
