@@ -2,6 +2,10 @@
 
 Semua catatan perubahan resmi untuk rilis **Repostium Studio** (Android GPU APK, iOS Metal GPU IPA, Web/Termux, Desktop, dan CLI).
 
+## [v3.0.7] - 2026-12-21
+### Pembaruan API Key Gemini AI Tertanam
+- Memperbarui `GEMINI_API_KEY` yang ditanam saat kompilasi APK Android & IPA iOS melalui GitHub Actions Secrets (`--dart-define=GEMINI_API_KEY`) untuk fitur **Cek AI Meta**.
+
 ## [v3.0.6] - 2026-12-21
 ### Moderasi Kata Meta Kontekstual dengan Gemini AI + Engine Offline Pintar
 - **Integrasi Gemini AI (`gemini-2.5-flash` / `gemini-2.0-flash`) untuk Moderasi Kebijakan Meta & YouTube Shorts:**
