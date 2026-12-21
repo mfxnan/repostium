@@ -203,8 +203,8 @@ class OverlayItem {
     }
   }
 
-  OverlayItem copy() => OverlayItem(
-        id: 'ov_${DateTime.now().microsecondsSinceEpoch}',
+  OverlayItem copy({bool newId = false}) => OverlayItem(
+        id: newId ? 'ov_${DateTime.now().microsecondsSinceEpoch}' : id,
         name: name,
         dataUrl: dataUrl,
         start: start,
@@ -359,11 +359,13 @@ class StudioController extends ChangeNotifier {
   String renderedSocialPost = '';
 
   // In-app updater (Android direct APK install / iOS release link)
-  String currentAppVersion = '3.0.8';
+  String currentAppVersion = '3.1.2';
   AppUpdateInfo? availableUpdate;
+  bool isCheckingUpdate = false;
   bool isUpdatingApp = false;
   int updateProgress = 0;
   String updateError = '';
+  String updateCheckMessage = '';
 
   // Undo / Redo stacks
   final List<_TimelineSnapshot> _undoStack = [];
@@ -371,6 +373,7 @@ class StudioController extends ChangeNotifier {
   bool get canUndo => _undoStack.isNotEmpty;
   bool get canRedo => _redoStack.isNotEmpty;
 
+  bool _disposed = false;
   Timer? _playTimer;
   DateTime? _lastTick;
   StreamSubscription<Map<String, dynamic>>? _eventSub;
@@ -385,9 +388,19 @@ class StudioController extends ChangeNotifier {
   void refresh() => notifyListeners();
 
   @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
+  }
+
+  @override
   void dispose() {
+    _disposed = true;
     _playTimer?.cancel();
     _eventSub?.cancel();
+    if (isAudioPreviewing) {
+      NativeBridge.stopAudio();
+    }
     super.dispose();
   }
 
@@ -444,12 +457,38 @@ class StudioController extends ChangeNotifier {
     }
   }
 
-  Future<void> checkForAppUpdate() async {
-    currentAppVersion = await NativeBridge.getAppVersion();
-    final info = await AppUpdater.checkLatest(currentAppVersion);
-    if (info != null) {
-      availableUpdate = info;
+  Future<void> checkForAppUpdate({bool manual = false}) async {
+    if (isCheckingUpdate) return;
+    isCheckingUpdate = true;
+    if (manual) {
+      updateError = '';
+      updateCheckMessage = 'Memeriksa pembaruan dari GitHub...';
       notifyListeners();
+    }
+    try {
+      currentAppVersion = await NativeBridge.getAppVersion();
+      if (_disposed) return;
+      final res = await AppUpdater.checkLatestDetailed(currentAppVersion);
+      if (_disposed) return;
+      if (res.hasUpdate) {
+        availableUpdate = res.update;
+        updateError = '';
+        updateCheckMessage = 'Versi baru ${res.update!.version} tersedia!';
+      } else if (res.hasError) {
+        if (manual) {
+          updateError = res.error;
+          updateCheckMessage = '';
+        }
+      } else {
+        if (manual) availableUpdate = null;
+        updateError = '';
+        updateCheckMessage = 'Aplikasi sudah versi terbaru (v$currentAppVersion).';
+      }
+    } finally {
+      isCheckingUpdate = false;
+      if (manual || availableUpdate != null) {
+        notifyListeners();
+      }
     }
   }
 
@@ -464,6 +503,9 @@ class StudioController extends ChangeNotifier {
       final ok = await NativeBridge.downloadAndInstallApk(upd.apkUrl);
       if (!ok) {
         isUpdatingApp = false;
+        if (updateError.isEmpty) {
+          updateError = 'Gagal memulai unduhan APK. Periksa izin pemasangan aplikasi.';
+        }
         notifyListeners();
       }
     } else {
@@ -670,6 +712,7 @@ class StudioController extends ChangeNotifier {
     final tot = totalTimelineDur;
     if (tot <= 0.1) return;
     if (playheadSec >= tot - 0.15) playheadSec = 0.0;
+    if (isAudioPreviewing) stopAudioPreview();
     isPlaying = true;
     _lastTick = DateTime.now();
     _syncNativeVideo(play: true);
@@ -1047,6 +1090,7 @@ class StudioController extends ChangeNotifier {
     if (selectedClipIdx < 0 || selectedClipIdx >= clips.length) return;
     pushUndo();
     clips[selectedClipIdx].muteAudio = !clips[selectedClipIdx].muteAudio;
+    _syncNativeVideo(play: isPlaying);
     notifyListeners();
     saveDraft();
   }
@@ -1056,6 +1100,7 @@ class StudioController extends ChangeNotifier {
     pushUndo();
     final allM = clips.every((c) => c.muteAudio);
     for (final c in clips) c.muteAudio = !allM;
+    _syncNativeVideo(play: isPlaying);
     notifyListeners();
     saveDraft();
   }
@@ -1243,7 +1288,23 @@ class StudioController extends ChangeNotifier {
 
   void confirmOverlayCrop() {
     if (!isCroppingOverlay) return;
-    pushUndo();
+    if (selectedOverlayIdx >= 0 && selectedOverlayIdx < overlays.length && _cropBackup != null) {
+      final ov = overlays[selectedOverlayIdx];
+      final newL = ov.cropLeft;
+      final newT = ov.cropTop;
+      final newR = ov.cropRight;
+      final newB = ov.cropBottom;
+      // Temporarily restore pre-crop bounds to capture accurate Undo snapshot
+      ov.cropLeft = _cropBackup!.l;
+      ov.cropTop = _cropBackup!.t;
+      ov.cropRight = _cropBackup!.r;
+      ov.cropBottom = _cropBackup!.b;
+      pushUndo();
+      ov.cropLeft = newL;
+      ov.cropTop = newT;
+      ov.cropRight = newR;
+      ov.cropBottom = newB;
+    }
     isCroppingOverlay = false;
     _cropBackup = null;
     notifyListeners();
@@ -1326,7 +1387,7 @@ class StudioController extends ChangeNotifier {
   void duplicateSelectedOverlay() {
     if (selectedOverlayIdx < 0 || selectedOverlayIdx >= overlays.length) return;
     pushUndo();
-    overlays.insert(selectedOverlayIdx + 1, overlays[selectedOverlayIdx].copy());
+    overlays.insert(selectedOverlayIdx + 1, overlays[selectedOverlayIdx].copy(newId: true));
     selectedOverlayIdx += 1;
     notifyListeners();
     saveDraft();
@@ -1548,6 +1609,24 @@ class StudioController extends ChangeNotifier {
     saveDraft();
   }
 
+  Future<void> stopAudioPreview() async {
+    if (!isAudioPreviewing) return;
+    await NativeBridge.stopAudio();
+    isAudioPreviewing = false;
+    notifyListeners();
+  }
+
+  Future<void> setBgmMood(String mood) async {
+    if (bgmMood == mood) return;
+    if (isAudioPreviewing) {
+      await NativeBridge.stopAudio();
+      isAudioPreviewing = false;
+    }
+    bgmMood = mood;
+    notifyListeners();
+    saveDraft();
+  }
+
   Future<void> toggleAudioPreview() async {
     if (isAudioPreviewing) {
       await NativeBridge.stopAudio();
@@ -1560,6 +1639,11 @@ class StudioController extends ChangeNotifier {
 
   // GPU Render
   Future<void> startGpuRender() async {
+    if (isAudioPreviewing) {
+      await NativeBridge.stopAudio();
+      isAudioPreviewing = false;
+    }
+    if (isPlaying) stopPlay();
     syncClipsIfAuto();
     if (clips.isEmpty || cards.isEmpty) return;
     isRendering = true;

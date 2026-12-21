@@ -313,6 +313,59 @@ void main() {
     expect(ctrl.moderationStatus, ModerationStatusKind.builtinOffline);
     expect(ctrl.aiMetaError, isEmpty);
     expect(find.byKey(const ValueKey('meta_status_label')), findsOneWidget);
+
+    // 6. Gemini API Key expander stays open while typing (no collapse on notifyListeners)
+    await tester.dragUntilVisible(
+      find.byKey(const ValueKey('gemini_key_toggle')),
+      find.byType(ListView).first,
+      const Offset(0, -150),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('gemini_key_toggle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('gemini_key_input')), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('gemini_key_input')), 'AIzaTestKey123');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('gemini_key_input')), findsOneWidget);
+    expect(ctrl.geminiApiKey, 'AIzaTestKey123');
+  });
+
+  testWidgets('Always-visible In-App Update button & overlay crop Undo restores pre-crop bounds with stable ID', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final ctrl = StudioController();
+    addTearDown(ctrl.dispose);
+    ctrl.isCheckingUpdate = true; // prevent network call in widget test
+    ctrl.currentAppVersion = '3.1.2';
+    ctrl.availableUpdate = null;
+
+    await tester.pumpWidget(RepostiumStudioApp(controller: ctrl));
+    await tester.pump();
+
+    // Update icon button is always visible even when no update is available yet
+    expect(find.byKey(const ValueKey('check_update_btn')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('check_update_btn')));
+    await tester.pump();
+    expect(find.text('Pembaruan Aplikasi'), findsOneWidget);
+    expect(find.text('Versi terpasang: v3.1.2'), findsOneWidget);
+    await tester.tap(find.text('Tutup'));
+    await tester.pumpAndSettle();
+
+    // Crop + Confirm + Undo must restore cropLeft to 0.0 and keep same overlay ID
+    ctrl.addOverlayItem('CropTest', _kTinyPng);
+    final origId = ctrl.overlays[0].id;
+    ctrl.selectOverlay(0);
+    ctrl.enterOverlayCrop();
+    ctrl.updateOverlayCrop(left: 0.25);
+    ctrl.confirmOverlayCrop();
+    expect(ctrl.overlays[0].cropLeft, closeTo(0.25, 0.001));
+
+    ctrl.undo();
+    expect(ctrl.overlays[0].cropLeft, closeTo(0.0, 0.001));
+    expect(ctrl.overlays[0].id, equals(origId));
   });
 }
 

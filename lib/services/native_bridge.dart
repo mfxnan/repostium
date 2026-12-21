@@ -154,30 +154,6 @@ class NativeBridge {
     return 'sc/';
   }
 
-  static Future<List<MetaIssue>> checkMeta(String source, String text) async {
-    try {
-      final res = await _ch.invokeMethod('checkMeta', {'source': source, 'text': text});
-      if (res is List) {
-        return res.whereType<Map>().map((m) {
-          return MetaIssue(
-            (m['found'] ?? '').toString(),
-            (m['label'] ?? '').toString(),
-            (m['suggestion'] ?? '').toString(),
-          );
-        }).toList();
-      }
-    } catch (_) {}
-    return [];
-  }
-
-  static Future<String> softenMeta(String text) async {
-    try {
-      final res = await _ch.invokeMethod('softenMeta', {'text': text});
-      if (res is String) return res;
-    } catch (_) {}
-    return text;
-  }
-
   static Future<void> startGpuRender(String payloadJson) async {
     try {
       await _ch.invokeMethod('startGpuRender', {'payload': payloadJson});
@@ -222,7 +198,7 @@ class NativeBridge {
       final res = await _ch.invokeMethod('getAppVersion');
       if (res is String && res.trim().isNotEmpty) return res.trim();
     } catch (_) {}
-    return '3.0.8';
+    return '3.1.2';
   }
 
   static Future<void> openUrl(String url) async {

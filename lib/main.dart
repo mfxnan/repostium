@@ -78,16 +78,21 @@ class StudioHomePage extends StatelessWidget {
   const StudioHomePage({super.key, required this.ctrl});
 
   void _showUpdateDialog(BuildContext context) {
+    if (ctrl.availableUpdate == null && !ctrl.isCheckingUpdate) {
+      ctrl.checkForAppUpdate(manual: true);
+    }
     showDialog<void>(
       context: context,
       builder: (ctx) => AnimatedBuilder(
         animation: ctrl,
         builder: (_, __) {
           final upd = ctrl.availableUpdate;
-          if (upd == null) return const SizedBox.shrink();
           final isAndroid = Theme.of(ctx).platform == TargetPlatform.android;
           return AlertDialog(
-            title: Text('Update Tersedia (${upd.version})', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            title: Text(
+              upd != null ? 'Update Tersedia (${upd.version})' : 'Pembaruan Aplikasi',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -95,11 +100,28 @@ class StudioHomePage extends StatelessWidget {
                 children: [
                   Text('Versi terpasang: v${ctrl.currentAppVersion}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),
-                  if (upd.notes.isNotEmpty)
-                    Text(
-                      upd.notes.length > 600 ? '${upd.notes.substring(0, 600)}…' : upd.notes,
-                      style: const TextStyle(fontSize: 12),
+                  if (ctrl.isCheckingUpdate && upd == null)
+                    const Row(
+                      children: [
+                        SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                        SizedBox(width: 10),
+                        Expanded(child: Text('Memeriksa pembaruan terbaru...', style: TextStyle(fontSize: 12))),
+                      ],
+                    )
+                  else if (upd != null) ...[
+                    if (upd.notes.isNotEmpty)
+                      Text(
+                        upd.notes.length > 600 ? '${upd.notes.substring(0, 600)}…' : upd.notes,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                  ] else if (ctrl.updateCheckMessage.isNotEmpty) ...[
+                    Text(ctrl.updateCheckMessage, style: const TextStyle(fontSize: 12)),
+                  ] else ...[
+                    const Text(
+                      'Ketuk "Cek Update" untuk memeriksa versi terbaru dari GitHub Releases.',
+                      style: TextStyle(fontSize: 12),
                     ),
+                  ],
                   if (ctrl.isUpdatingApp) ...[
                     const SizedBox(height: 12),
                     LinearProgressIndicator(value: ctrl.updateProgress / 100.0),
@@ -114,19 +136,33 @@ class StudioHomePage extends StatelessWidget {
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Nanti')),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFFED815),
-                  foregroundColor: const Color(0xFF0B0D11),
-                ),
-                onPressed: ctrl.isUpdatingApp ? null : ctrl.startAppUpdate,
-                icon: Icon(isAndroid ? Icons.download_rounded : Icons.open_in_new, size: 16),
-                label: Text(
-                  isAndroid ? 'Unduh & Pasang' : 'Unduh IPA',
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: Text(upd != null ? 'Nanti' : 'Tutup'),
               ),
+              if (upd != null)
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFFED815),
+                    foregroundColor: const Color(0xFF0B0D11),
+                  ),
+                  onPressed: ctrl.isUpdatingApp ? null : ctrl.startAppUpdate,
+                  icon: Icon(isAndroid ? Icons.download_rounded : Icons.open_in_new, size: 16),
+                  label: Text(
+                    isAndroid ? 'Unduh & Pasang' : 'Unduh IPA',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                )
+              else
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFFED815),
+                    foregroundColor: const Color(0xFF0B0D11),
+                  ),
+                  onPressed: ctrl.isCheckingUpdate ? null : () => ctrl.checkForAppUpdate(manual: true),
+                  icon: const Icon(Icons.refresh, size: 16),
+                  label: const Text('Cek Update', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
             ],
           );
         },
@@ -155,7 +191,7 @@ class StudioHomePage extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: [
-            // 1. CLEAN TOPBAR: Logo + Repostium | Undo / Redo / Theme Toggle (NO GPU/1080p/Ekspor!)
+            // 1. CLEAN TOPBAR: Logo + Repostium | Update / Undo / Redo / Theme Toggle (NO GPU/1080p/Ekspor!)
             Container(
               height: 48,
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -223,6 +259,20 @@ class StudioHomePage extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 4),
+                  ] else ...[
+                    IconButton(
+                      key: const ValueKey('check_update_btn'),
+                      style: IconButton.styleFrom(
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(30, 30),
+                        fixedSize: const Size(30, 30),
+                      ),
+                      constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+                      onPressed: () => _showUpdateDialog(context),
+                      icon: Icon(Icons.system_update_alt, size: 17, color: fg.withValues(alpha: 0.72)),
+                      tooltip: 'Cek Update Aplikasi (v${ctrl.currentAppVersion})',
+                    ),
                   ],
                   IconButton(
                     style: IconButton.styleFrom(

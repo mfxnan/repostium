@@ -722,57 +722,7 @@ class StudioToolPanel extends StatelessWidget {
                 );
               }),
               const SizedBox(height: 8),
-              StatefulBuilder(
-                builder: (context, _) {
-                  bool showKey = false;
-                  return StatefulBuilder(
-                    builder: (context, setOpen) => Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        InkWell(
-                          onTap: () => setOpen(() => showKey = !showKey),
-                          borderRadius: BorderRadius.circular(6),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 4),
-                            child: Row(
-                              children: [
-                                Icon(Icons.key_outlined, size: 14, color: sub),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Text(
-                                    ctrl.hasGeminiKey
-                                        ? 'API Key Gemini: Terkonfigurasi (Klik untuk ubah)'
-                                        : 'API Key Gemini Tambahan (Opsional)',
-                                    style: TextStyle(color: sub, fontSize: 11.5, fontWeight: FontWeight.w600),
-                                  ),
-                                ),
-                                Icon(showKey ? Icons.expand_less : Icons.expand_more, size: 16, color: sub),
-                              ],
-                            ),
-                          ),
-                        ),
-                        if (showKey)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: TextFormField(
-                              key: ValueKey('gemini_key_${ctrl.textRev}'),
-                              initialValue: ctrl.geminiApiKey,
-                              obscureText: true,
-                              style: TextStyle(color: fg, fontSize: 12),
-                              decoration: InputDecoration(
-                                labelText: 'Override Gemini API Key (opsional)',
-                                border: const OutlineInputBorder(),
-                                isDense: true,
-                                hintText: ctrl.hasGeminiKey ? 'Key bawaan tersedia' : 'Tempel AIza... / key Gemini',
-                              ),
-                              onChanged: ctrl.setGeminiApiKey,
-                            ),
-                          ),
-                      ],
-                    ),
-                  );
-                },
-              ),
+              _GeminiKeyExpander(ctrl: ctrl, fg: fg, sub: sub),
             ],
           ),
         ),
@@ -797,6 +747,7 @@ class StudioToolPanel extends StatelessWidget {
                       ctrl.cards.add(TextCardItem(text: 'TEKS KARTU BARU', dur: 5.0));
                       ctrl.selectedCardIdx = ctrl.cards.length - 1;
                       ctrl.textRev++;
+                      if (ctrl.targetDurMode == 'cards') ctrl.syncClipsIfAuto();
                       ctrl.refresh();
                       ctrl.saveDraft();
                     },
@@ -875,9 +826,7 @@ class StudioToolPanel extends StatelessWidget {
             ],
             onChanged: (v) {
               if (v == null) return;
-              ctrl.bgmMood = v;
-              ctrl.refresh();
-              ctrl.saveDraft();
+              ctrl.setBgmMood(v);
             },
           ),
           if (ctrl.bgmMood == 'custom') ...[
@@ -1045,6 +994,75 @@ class StudioToolPanel extends StatelessWidget {
                   ],
                 ),
               ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _GeminiKeyExpander extends StatefulWidget {
+  final StudioController ctrl;
+  final Color fg;
+  final Color sub;
+
+  const _GeminiKeyExpander({
+    required this.ctrl,
+    required this.fg,
+    required this.sub,
+  });
+
+  @override
+  State<_GeminiKeyExpander> createState() => _GeminiKeyExpanderState();
+}
+
+class _GeminiKeyExpanderState extends State<_GeminiKeyExpander> {
+  bool _showKey = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final ctrl = widget.ctrl;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          key: const ValueKey('gemini_key_toggle'),
+          onTap: () => setState(() => _showKey = !_showKey),
+          borderRadius: BorderRadius.circular(6),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: [
+                Icon(Icons.key_outlined, size: 14, color: widget.sub),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    ctrl.hasGeminiKey
+                        ? 'API Key Gemini: Terkonfigurasi (Klik untuk ubah)'
+                        : 'API Key Gemini Tambahan (Opsional)',
+                    style: TextStyle(color: widget.sub, fontSize: 11.5, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Icon(_showKey ? Icons.expand_less : Icons.expand_more, size: 16, color: widget.sub),
+              ],
+            ),
+          ),
+        ),
+        if (_showKey)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: TextFormField(
+              key: const ValueKey('gemini_key_input'),
+              initialValue: ctrl.geminiApiKey,
+              obscureText: true,
+              style: TextStyle(color: widget.fg, fontSize: 12),
+              decoration: InputDecoration(
+                labelText: 'Override Gemini API Key (opsional)',
+                border: const OutlineInputBorder(),
+                isDense: true,
+                hintText: ctrl.hasGeminiKey ? 'Key bawaan tersedia' : 'Tempel AIza... / key Gemini',
+              ),
+              onChanged: ctrl.setGeminiApiKey,
             ),
           ),
       ],

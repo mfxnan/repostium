@@ -15,6 +15,21 @@ class AppUpdateInfo {
   });
 }
 
+class AppUpdateCheckResult {
+  final AppUpdateInfo? update;
+  final String latestTag;
+  final String error;
+
+  const AppUpdateCheckResult({
+    this.update,
+    this.latestTag = '',
+    this.error = '',
+  });
+
+  bool get hasUpdate => update != null;
+  bool get hasError => error.isNotEmpty;
+}
+
 class AppUpdater {
   static const String latestReleaseApi =
       'https://api.github.com/repos/mfxnan/repostium/releases/latest';
@@ -36,17 +51,29 @@ class AppUpdater {
   }
 
   static Future<AppUpdateInfo?> checkLatest(String currentVersion) async {
+    final res = await checkLatestDetailed(currentVersion);
+    return res.update;
+  }
+
+  static Future<AppUpdateCheckResult> checkLatestDetailed(String currentVersion) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
     try {
       final req = await client.getUrl(Uri.parse(latestReleaseApi));
       req.headers.set('Accept', 'application/vnd.github+json');
       req.headers.set('User-Agent', 'RepostiumStudio/$currentVersion');
       final resp = await req.close().timeout(const Duration(seconds: 10));
-      if (resp.statusCode != 200) return null;
+      if (resp.statusCode != 200) {
+        return AppUpdateCheckResult(error: 'Gagal cek rilis GitHub (HTTP ${resp.statusCode}).');
+      }
       final body = await resp.transform(utf8.decoder).join();
       final data = jsonDecode(body) as Map<String, dynamic>;
       final tag = (data['tag_name'] ?? '').toString().trim();
-      if (tag.isEmpty || !isNewerVersion(tag, currentVersion)) return null;
+      if (tag.isEmpty) {
+        return const AppUpdateCheckResult(error: 'Data versi rilis tidak ditemukan.');
+      }
+      if (!isNewerVersion(tag, currentVersion)) {
+        return AppUpdateCheckResult(latestTag: tag);
+      }
 
       final releaseUrl = (data['html_url'] ?? 'https://github.com/mfxnan/repostium/releases/latest').toString();
       final notes = (data['body'] ?? '').toString().trim();
@@ -62,14 +89,17 @@ class AppUpdater {
           }
         }
       }
-      return AppUpdateInfo(
-        version: tag,
-        notes: notes,
-        releaseUrl: releaseUrl,
-        apkUrl: apkUrl,
+      return AppUpdateCheckResult(
+        latestTag: tag,
+        update: AppUpdateInfo(
+          version: tag,
+          notes: notes,
+          releaseUrl: releaseUrl,
+          apkUrl: apkUrl,
+        ),
       );
-    } catch (_) {
-      return null;
+    } catch (e) {
+      return AppUpdateCheckResult(error: 'Tidak dapat terhubung ke server rilis ($e).');
     } finally {
       client.close(force: true);
     }

@@ -2,6 +2,21 @@
 
 Semua catatan perubahan resmi untuk rilis **Repostium Studio** (Android GPU APK, iOS Metal GPU IPA, Web/Termux, Desktop, dan CLI).
 
+## [v3.1.2] - 2026-12-21
+### Tombol In-App Update Permanen di Topbar & Perbaikan Bug Hasil Audit Mendalam
+- **In-App Update Selalu Mudah Diakses di Topbar:**
+  - Kini selalu ada tombol ikon **Cek Update** (`system_update_alt`) di pojok kanan atas Topbar (dan otomatis berubah menjadi badge kuning **`Update`** saat versi baru tersedia).
+  - Mengetuknya akan membuka dialog **Pembaruan Aplikasi** yang menampilkan versi terpasang, pengecekan manual langsung ke GitHub Releases (`Cek Update`), pesan error jaringan yang jelas, serta tombol **`Unduh & Pasang`** (Android) / **`Unduh IPA`** (iOS).
+- **Fix Bug Kritis Input API Key Gemini Menutup Sendiri:**
+  - Mengganti `StatefulBuilder` bersarang dengan widget stateful `_GeminiKeyExpander` agar kolom input API Key di tab **Teks** tidak lagi menutup sendiri setelah mengetik 1 huruf.
+- **Fix Undo Crop Overlay & Stabilitas ID Layer:**
+  - `confirmOverlayCrop()` kini menyimpan kondisi *sebelum crop* ke Undo stack sehingga menekan **Undo** benar-benar mengembalikan batas crop semula.
+  - `OverlayItem.copy()` mempertahankan `id` pada snapshot Undo/Redo dan hanya membuat `id` baru saat duplikasi.
+- **Fix Lifecycle Audio Preview, Sync Mute & Post-Dispose Safety:**
+  - Preview BGM otomatis berhenti saat mengganti mood, memulai pemutaran video, memulai render GPU, atau menutup aplikasi.
+  - Toggle **Bisukan** klip langsung menyinkronkan volume `ExoPlayer`/`AVPlayer` secara instan.
+  - Menambah proteksi `_disposed` di `StudioController.notifyListeners()` agar callback async tidak melempar error pasca-`dispose`, menyinkronkan klip saat tambah kartu pada mode durasi naskah, serta membersihkan dead code di Dart & iOS Metal compositor.
+
 ## [v3.1.1] - 2026-12-21
 ### Audit & Debugging 5 Versi Terakhir (`v3.0.4`–`v3.1.0`)
 - **Fix Kritis Endpoint Model Gemini AI (`gemini-3.5-flash-lite` & `gemini-3.8-flash`):**

@@ -194,18 +194,11 @@ final class RepostiumMetalCompositor: NSObject, AVVideoCompositing {
                 let cx = Self.outW * CGFloat(max(0.05, min(0.95, ov.x)))
                 let cy = Self.outH * CGFloat(1.0 - max(0.05, min(0.95, ov.y)))
                 let angleRad = -CGFloat(ov.rotation) * .pi / 180.0
-                let tx = CGAffineTransform(translationX: -ext.midX, y: -ext.midY)
-                    .scaledBy(x: sc, y: sc)
-                    .rotated(by: angleRad)
-                    .translatedBy(x: cx, y: cy)
-                // Note: CoreImage applies concat order left-to-right; translate-to-origin -> scale -> rotate -> translate-to-dest
-                // Using explicit concatenation so translation is in final pixel space:
                 let tCenter = CGAffineTransform(translationX: -ext.midX, y: -ext.midY)
                 let tScale = CGAffineTransform(scaleX: sc, y: sc)
                 let tRot = CGAffineTransform(rotationAngle: angleRad)
                 let tDest = CGAffineTransform(translationX: cx, y: cy)
                 let finalTx = tCenter.concatenating(tScale).concatenating(tRot).concatenating(tDest)
-                _ = tx
                 frame = img.transformed(by: finalTx).composited(over: frame).cropped(to: Self.outRect)
             }
         }
