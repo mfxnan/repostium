@@ -77,7 +77,7 @@ class StudioHomePage extends StatelessWidget {
 
   const StudioHomePage({super.key, required this.ctrl});
 
-  void _showUpdateDialog(BuildContext context) {
+  void _showAboutDialog(BuildContext context) {
     if (ctrl.availableUpdate == null && !ctrl.isCheckingUpdate) {
       ctrl.checkForAppUpdate(manual: true);
     }
@@ -87,82 +87,208 @@ class StudioHomePage extends StatelessWidget {
         animation: ctrl,
         builder: (_, __) {
           final upd = ctrl.availableUpdate;
+          final isDark = ctrl.isDark;
           final isAndroid = Theme.of(ctx).platform == TargetPlatform.android;
+          final subColor = isDark ? Colors.white60 : Colors.black54;
+          final cardBg = isDark ? const Color(0xFF1B1B21) : const Color(0xFFF3F4F6);
+          final cardBorder = upd != null
+              ? const Color(0xFFFED815).withValues(alpha: 0.7)
+              : (isDark ? Colors.white12 : Colors.black12);
+
           return AlertDialog(
-            title: Text(
-              upd != null ? 'Update Tersedia (${upd.version})' : 'Pembaruan Aplikasi',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            titlePadding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
+            contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+            title: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(9),
+                  child: Image.asset(
+                    'assets/logo.png',
+                    width: 36,
+                    height: 36,
+                    errorBuilder: (_, __, ___) => Container(
+                      width: 36,
+                      height: 36,
+                      color: const Color(0xFFFED815),
+                      child: const Icon(Icons.play_arrow, size: 20, color: Colors.black),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'Repostium Studio',
+                        style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Versi saat ini: v${ctrl.currentAppVersion}',
+                        key: const ValueKey('about_current_version'),
+                        style: TextStyle(fontSize: 11.5, color: subColor, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Versi terpasang: v${ctrl.currentAppVersion}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 8),
-                  if (ctrl.isCheckingUpdate && upd == null)
-                    const Row(
-                      children: [
-                        SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                        SizedBox(width: 10),
-                        Expanded(child: Text('Memeriksa pembaruan terbaru...', style: TextStyle(fontSize: 12))),
-                      ],
-                    )
-                  else if (upd != null) ...[
-                    if (upd.notes.isNotEmpty)
-                      Text(
-                        upd.notes.length > 600 ? '${upd.notes.substring(0, 600)}…' : upd.notes,
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                  ] else if (ctrl.updateCheckMessage.isNotEmpty) ...[
-                    Text(ctrl.updateCheckMessage, style: const TextStyle(fontSize: 12)),
-                  ] else ...[
-                    const Text(
-                      'Ketuk "Cek Update" untuk memeriksa versi terbaru dari GitHub Releases.',
-                      style: TextStyle(fontSize: 12),
+                  Text(
+                    'Editor video berita vertikal 9:16 untuk @repostium.id dengan GPU Render & Moderasi Meta AI.',
+                    style: TextStyle(fontSize: 12, color: subColor),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: upd != null
+                          ? const Color(0xFFFED815).withValues(alpha: isDark ? 0.12 : 0.18)
+                          : cardBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: cardBorder),
                     ),
-                  ],
-                  if (ctrl.isUpdatingApp) ...[
-                    const SizedBox(height: 12),
-                    LinearProgressIndicator(value: ctrl.updateProgress / 100.0),
-                    const SizedBox(height: 6),
-                    Text('Mengunduh APK... ${ctrl.updateProgress}%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                  ],
-                  if (ctrl.updateError.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(ctrl.updateError, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
-                  ],
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              upd != null ? Icons.new_releases_rounded : Icons.system_update_alt,
+                              size: 18,
+                              color: upd != null
+                                  ? (isDark ? const Color(0xFFFED815) : const Color(0xFFB45309))
+                                  : subColor,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                upd != null
+                                    ? 'Update Tersedia (${upd.version})'
+                                    : 'Pembaruan Aplikasi',
+                                key: const ValueKey('about_update_status_title'),
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                            if (upd != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.redAccent,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: const Text(
+                                  'BARU',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        if (ctrl.isCheckingUpdate && upd == null)
+                          const Row(
+                            children: [
+                              SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2)),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Memeriksa rilis terbaru di GitHub...',
+                                  style: TextStyle(fontSize: 11.5),
+                                ),
+                              ),
+                            ],
+                          )
+                        else if (upd != null) ...[
+                          if (upd.notes.isNotEmpty)
+                            Text(
+                              upd.notes.length > 500 ? '${upd.notes.substring(0, 500)}…' : upd.notes,
+                              style: const TextStyle(fontSize: 11.5, height: 1.35),
+                            ),
+                        ] else if (ctrl.updateCheckMessage.isNotEmpty) ...[
+                          Text(
+                            ctrl.updateCheckMessage,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: isDark ? Colors.greenAccent : Colors.green.shade800,
+                            ),
+                          ),
+                        ] else ...[
+                          Text(
+                            'Ketuk "Cek Update" untuk memeriksa versi terbaru dari GitHub Releases.',
+                            style: TextStyle(fontSize: 11.5, color: subColor),
+                          ),
+                        ],
+                        if (ctrl.isUpdatingApp) ...[
+                          const SizedBox(height: 10),
+                          LinearProgressIndicator(
+                            value: ctrl.updateProgress / 100.0,
+                            color: const Color(0xFFFED815),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            'Mengunduh APK... ${ctrl.updateProgress}%',
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                        if (ctrl.updateError.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            ctrl.updateError,
+                            style: const TextStyle(color: Colors.redAccent, fontSize: 11.5),
+                          ),
+                        ],
+                        const SizedBox(height: 10),
+                        if (upd != null)
+                          ElevatedButton.icon(
+                            key: const ValueKey('about_install_update_btn'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFFED815),
+                              foregroundColor: const Color(0xFF0B0D11),
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                            ),
+                            onPressed: ctrl.isUpdatingApp ? null : ctrl.startAppUpdate,
+                            icon: Icon(isAndroid ? Icons.download_rounded : Icons.open_in_new, size: 16),
+                            label: Text(
+                              ctrl.isUpdatingApp
+                                  ? 'Mengunduh ${ctrl.updateProgress}%...'
+                                  : (isAndroid ? 'Unduh & Pasang ${upd.version}' : 'Unduh IPA ${upd.version}'),
+                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+                            ),
+                          )
+                        else
+                          OutlinedButton.icon(
+                            key: const ValueKey('about_check_update_btn'),
+                            onPressed: ctrl.isCheckingUpdate
+                                ? null
+                                : () => ctrl.checkForAppUpdate(manual: true),
+                            icon: const Icon(Icons.refresh, size: 15),
+                            label: const Text(
+                              'Cek Update Sekarang',
+                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(),
-                child: Text(upd != null ? 'Nanti' : 'Tutup'),
+                child: const Text('Tutup'),
               ),
-              if (upd != null)
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFFED815),
-                    foregroundColor: const Color(0xFF0B0D11),
-                  ),
-                  onPressed: ctrl.isUpdatingApp ? null : ctrl.startAppUpdate,
-                  icon: Icon(isAndroid ? Icons.download_rounded : Icons.open_in_new, size: 16),
-                  label: Text(
-                    isAndroid ? 'Unduh & Pasang' : 'Unduh IPA',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                )
-              else
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFFED815),
-                    foregroundColor: const Color(0xFF0B0D11),
-                  ),
-                  onPressed: ctrl.isCheckingUpdate ? null : () => ctrl.checkForAppUpdate(manual: true),
-                  icon: const Icon(Icons.refresh, size: 16),
-                  label: const Text('Cek Update', style: TextStyle(fontWeight: FontWeight.w800)),
-                ),
             ],
           );
         },
@@ -191,7 +317,7 @@ class StudioHomePage extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: [
-            // 1. CLEAN TOPBAR: Logo + Repostium | Update / Undo / Redo / Theme Toggle (NO GPU/1080p/Ekspor!)
+            // 1. CLEAN TOPBAR: Logo + Repostium | Undo / Redo / Theme Toggle / About (with Update dot)
             Container(
               height: 48,
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -230,50 +356,6 @@ class StudioHomePage extends StatelessWidget {
                     ),
                   ),
                   const Spacer(),
-                  if (ctrl.availableUpdate != null) ...[
-                    InkWell(
-                      key: const ValueKey('update_badge_btn'),
-                      onTap: () => _showUpdateDialog(context),
-                      borderRadius: BorderRadius.circular(18),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFED815),
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.system_update_alt, size: 13, color: Color(0xFF0B0D11)),
-                            const SizedBox(width: 4),
-                            Text(
-                              ctrl.isUpdatingApp ? '${ctrl.updateProgress}%' : 'Update',
-                              style: const TextStyle(
-                                color: Color(0xFF0B0D11),
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                  ] else ...[
-                    IconButton(
-                      key: const ValueKey('check_update_btn'),
-                      style: IconButton.styleFrom(
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        padding: EdgeInsets.zero,
-                        minimumSize: const Size(30, 30),
-                        fixedSize: const Size(30, 30),
-                      ),
-                      constraints: const BoxConstraints.tightFor(width: 30, height: 30),
-                      onPressed: () => _showUpdateDialog(context),
-                      icon: Icon(Icons.system_update_alt, size: 17, color: fg.withValues(alpha: 0.72)),
-                      tooltip: 'Cek Update Aplikasi (v${ctrl.currentAppVersion})',
-                    ),
-                  ],
                   IconButton(
                     style: IconButton.styleFrom(
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -323,6 +405,49 @@ class StudioHomePage extends StatelessWidget {
                             style: TextStyle(color: fg, fontSize: 11, fontWeight: FontWeight.w700),
                           ),
                         ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  // Far top-right About button with live update notification dot
+                  Tooltip(
+                    message: ctrl.availableUpdate != null
+                        ? 'Tentang & Update (${ctrl.availableUpdate!.version} tersedia)'
+                        : 'Tentang Aplikasi (v${ctrl.currentAppVersion})',
+                    child: InkWell(
+                      key: const ValueKey('about_topbar_btn'),
+                      onTap: () => _showAboutDialog(context),
+                      borderRadius: BorderRadius.circular(16),
+                      child: SizedBox(
+                        width: 32,
+                        height: 32,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Icon(
+                              Icons.info_outline_rounded,
+                              size: 20,
+                              color: ctrl.availableUpdate != null
+                                  ? (isDark ? const Color(0xFFFED815) : const Color(0xFFB45309))
+                                  : fg.withValues(alpha: 0.8),
+                            ),
+                            if (ctrl.availableUpdate != null)
+                              Positioned(
+                                top: 4,
+                                right: 4,
+                                child: Container(
+                                  key: const ValueKey('about_update_dot'),
+                                  width: 9,
+                                  height: 9,
+                                  decoration: BoxDecoration(
+                                    color: Colors.redAccent,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: barBg, width: 1.5),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),

@@ -2,6 +2,15 @@
 
 Semua catatan perubahan resmi untuk rilis **Repostium Studio** (Android GPU APK, iOS Metal GPU IPA, Web/Termux, Desktop, dan CLI).
 
+## [v3.1.3] - 2026-12-21
+### Tombol About (`ⓘ`) di Pojok Kanan Atas dengan Notifikasi Update & Info Versi
+- **Tombol About (`ⓘ`) di Pojok Kanan Atas Topbar:**
+  - Memindahkan akses pembaruan ke tombol **About (`ⓘ`)** di pojok paling kanan atas (sebelah tombol tema Terang/Gelap).
+  - Otomatis menampilkan **titik merah notifikasi** dan sorotan kuning pada ikon `ⓘ` apabila tersedia rilis baru di GitHub Releases.
+- **Dialog Tentang Repostium Studio (`About`):**
+  - Menampilkan logo, nama aplikasi, dan **Versi saat ini** (mis. `v3.1.3`) secara jelas.
+  - Menyediakan **Kartu Pembaruan Aplikasi** terintegrasi di dalam dialog: status versi terbaru / badge **`BARU`** saat ada update, catatan rilis (*changelog*), tombol **Cek Update Sekarang**, serta tombol **Unduh & Pasang** langsung (Android dengan progress `0–100%`) atau **Unduh IPA** (iOS).
+
 ## [v3.1.2] - 2026-12-21
 ### Tombol In-App Update Permanen di Topbar & Perbaikan Bug Hasil Audit Mendalam
 - **In-App Update Selalu Mudah Diakses di Topbar:**

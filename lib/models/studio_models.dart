@@ -359,7 +359,7 @@ class StudioController extends ChangeNotifier {
   String renderedSocialPost = '';
 
   // In-app updater (Android direct APK install / iOS release link)
-  String currentAppVersion = '3.1.2';
+  String currentAppVersion = '3.1.3';
   AppUpdateInfo? availableUpdate;
   bool isCheckingUpdate = false;
   bool isUpdatingApp = false;

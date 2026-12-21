@@ -222,7 +222,7 @@ void main() {
     expect(ctrl.metaIssues, isEmpty);
   });
 
-  testWidgets('In-app updater compares semver and renders Update badge + dialog when newer release exists', (tester) async {
+  testWidgets('In-app updater compares semver and renders About button + update notif dot & dialog when newer release exists', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -235,22 +235,27 @@ void main() {
 
     final ctrl = StudioController();
     addTearDown(ctrl.dispose);
-    ctrl.currentAppVersion = '3.0.7';
+    ctrl.isCheckingUpdate = true; // prevent network call in widget test
+    ctrl.currentAppVersion = '3.1.2';
     ctrl.availableUpdate = const AppUpdateInfo(
-      version: 'v3.0.8',
-      notes: 'Update langsung dari dalam aplikasi Android',
-      releaseUrl: 'https://github.com/mfxnan/repostium/releases/tag/v3.0.8',
-      apkUrl: 'https://github.com/mfxnan/repostium/releases/download/v3.0.8/RepostiumStudio-GPU-v3.0.8.apk',
+      version: 'v3.1.3',
+      notes: 'Tombol About dengan notifikasi update di pojok kanan atas',
+      releaseUrl: 'https://github.com/mfxnan/repostium/releases/tag/v3.1.3',
+      apkUrl: 'https://github.com/mfxnan/repostium/releases/download/v3.1.3/RepostiumStudio-GPU-v3.1.3.apk',
     );
 
     await tester.pumpWidget(RepostiumStudioApp(controller: ctrl));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('update_badge_btn')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('update_badge_btn')));
+    expect(find.byKey(const ValueKey('about_topbar_btn')), findsOneWidget);
+    expect(find.byKey(const ValueKey('about_update_dot')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('about_topbar_btn')));
     await tester.pumpAndSettle();
-    expect(find.text('Update Tersedia (v3.0.8)'), findsOneWidget);
-    await tester.tap(find.text('Nanti'));
+    expect(find.text('Repostium Studio'), findsOneWidget);
+    expect(find.text('Versi saat ini: v3.1.2'), findsOneWidget);
+    expect(find.text('Update Tersedia (v3.1.3)'), findsOneWidget);
+    expect(find.byKey(const ValueKey('about_install_update_btn')), findsOneWidget);
+    await tester.tap(find.text('Tutup'));
     await tester.pumpAndSettle();
   });
 
@@ -330,7 +335,7 @@ void main() {
     expect(ctrl.geminiApiKey, 'AIzaTestKey123');
   });
 
-  testWidgets('Always-visible In-App Update button & overlay crop Undo restores pre-crop bounds with stable ID', (tester) async {
+  testWidgets('Always-visible About button (no notif dot when up-to-date) & overlay crop Undo restores pre-crop bounds with stable ID', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -339,18 +344,20 @@ void main() {
     final ctrl = StudioController();
     addTearDown(ctrl.dispose);
     ctrl.isCheckingUpdate = true; // prevent network call in widget test
-    ctrl.currentAppVersion = '3.1.2';
+    ctrl.currentAppVersion = '3.1.3';
     ctrl.availableUpdate = null;
 
     await tester.pumpWidget(RepostiumStudioApp(controller: ctrl));
     await tester.pump();
 
-    // Update icon button is always visible even when no update is available yet
-    expect(find.byKey(const ValueKey('check_update_btn')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('check_update_btn')));
+    // About button is always visible without red dot when up-to-date
+    expect(find.byKey(const ValueKey('about_topbar_btn')), findsOneWidget);
+    expect(find.byKey(const ValueKey('about_update_dot')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('about_topbar_btn')));
     await tester.pump();
-    expect(find.text('Pembaruan Aplikasi'), findsOneWidget);
-    expect(find.text('Versi terpasang: v3.1.2'), findsOneWidget);
+    expect(find.text('Repostium Studio'), findsOneWidget);
+    expect(find.text('Versi saat ini: v3.1.3'), findsOneWidget);
+    expect(find.byKey(const ValueKey('about_check_update_btn')), findsOneWidget);
     await tester.tap(find.text('Tutup'));
     await tester.pumpAndSettle();
 

@@ -198,7 +198,7 @@ class NativeBridge {
       final res = await _ch.invokeMethod('getAppVersion');
       if (res is String && res.trim().isNotEmpty) return res.trim();
     } catch (_) {}
-    return '3.1.2';
+    return '3.1.3';
   }
 
   static Future<void> openUrl(String url) async {
