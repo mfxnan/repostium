@@ -154,5 +154,38 @@ void main() {
     expect(ctrl.clips.length, 2);
     expect(ctrl.allowsOver60, isFalse);
   });
+
+  testWidgets('Official banner text never clips on 4-line news cards (IMG_4368 & IMG_4369 regression)', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final ctrl = StudioController();
+    addTearDown(ctrl.dispose);
+
+    final samples = [
+      'BERDASARKAN PERCAKAPAN DI KOLOM KOMENTAR, PRIA TERSEBUT DIDUGA TERLIBAT AKSI PENCURIAN UANG',
+      'NAMUN, HUBUNGAN KEDUA WILAYAH TERSEBUT DENGAN LOKASI KEJADIAN MASIH BELUM DAPAT DIPASTIKAN',
+    ];
+
+    await tester.pumpWidget(RepostiumStudioApp(controller: ctrl));
+    await tester.pumpAndSettle();
+
+    final stageRect = tester.getRect(find.byType(AspectRatio).first);
+    final sc = stageRect.width / 1080.0;
+    final safeTop = stageRect.top + 1528.0 * sc;
+    final safeBottom = stageRect.top + 1724.0 * sc;
+
+    for (final sample in samples) {
+      ctrl.cards[0].text = sample;
+      ctrl.refresh();
+      await tester.pumpAndSettle();
+
+      final textRect = tester.getRect(find.byKey(const ValueKey('official_banner_text')));
+      expect(textRect.top, greaterThanOrEqualTo(safeTop - 1.0));
+      expect(textRect.bottom, lessThanOrEqualTo(safeBottom + 1.0));
+    }
+  });
 }
 

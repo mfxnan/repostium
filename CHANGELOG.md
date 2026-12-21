@@ -2,6 +2,15 @@
 
 Semua catatan perubahan resmi untuk rilis **Repostium Studio** (Android GPU APK, iOS Metal GPU IPA, Web/Termux, Desktop, dan CLI).
 
+## [v3.0.4] - 2026-12-21
+### Fix Teks Baris Terakhir Terpotong di Preview Banner (iOS & Android)
+- **Fix `letterSpacing` Material 3 yang Menyebabkan Baris Ke-4 Terpotong:**
+  - Mengunci `TextStyle(inherit: false, letterSpacing: 0.0, wordSpacing: 0.0)` secara identik pada `TextPainter` dan widget `Text` di `PreviewStage` (baik banner resmi maupun banner custom), sehingga `DefaultTextStyle` Material 3 tidak lagi melebarkan huruf secara diam-diam dan mendorong 1–2 kata terakhir keluar batas kotak kuning.
+- **Lapisan Pengaman Ganda `FittedBox(fit: BoxFit.scaleDown)`:**
+  - Menghapus pemotongan paksa `ClipRect` dan membungkus blok teks dengan `FittedBox(fit: BoxFit.scaleDown)` di dalam batas aman kotak kuning (`x: 110–970`, `y: 1528–1724`), sehingga bahkan perbedaan pembulatan sub-piksel CoreText iOS maupun Android tidak akan pernah memotong separuh huruf baris terakhir.
+- **Tes Regresi Otomatis:**
+  - Menambahkan widget test khusus yang menguji kalimat berita 4 baris panjang agar batas atas & bawah teks selalu 100% berada di dalam area aman kotak kuning.
+
 ## [v3.0.3] - 2026-12-21
 ### Perbaikan Mesin Sinkronisasi Durasi Video Mengikuti Teks Naskah (Otomatis Loop / Potong Presisi)
 - **Fix Mode "Ikuti Durasi Teks Naskah" (dan ~1 Menit / Custom) yang Sebelumnya Terjebak di Durasi Video Asli:**

@@ -28,6 +28,8 @@ class PreviewStage extends StatelessWidget {
 
   /// Computes the largest font size (scaled to stage) where the wrapped text fits
   /// completely inside [maxWidth] x [maxHeight] without overflowing or truncating.
+  /// Uses `inherit: false` and explicit `letterSpacing: 0` so Material 3's
+  /// DefaultTextStyle can never cause width/line-wrap drift between TextPainter and Text.
   double _computeAutoFitFontSize({
     required String text,
     required String fontFamily,
@@ -44,16 +46,20 @@ class PreviewStage extends StatelessWidget {
     double lo = minFontSize;
     double hi = maxFontSize;
     double best = minFontSize;
-    for (int iter = 0; iter < 12; iter++) {
+    for (int iter = 0; iter < 14; iter++) {
       final mid = (lo + hi) * 0.5;
       final tp = TextPainter(
         text: TextSpan(
           text: text,
           style: TextStyle(
+            inherit: false,
             fontFamily: fontFamily,
             fontWeight: fontWeight,
             fontSize: mid,
             height: lineHeight,
+            letterSpacing: 0.0,
+            wordSpacing: 0.0,
+            decoration: TextDecoration.none,
           ),
         ),
         textAlign: TextAlign.center,
@@ -264,20 +270,23 @@ class PreviewStage extends StatelessWidget {
 
   /// Matches Android RepostiumCardRenderer.kt & iOS RepostiumCardRenderer.swift pixel-for-pixel:
   /// - Dark source tab: x=142..256 (w=114), y=1469..1502 (h=33) on 1080x1920
-  /// - Safe text box:   x=108..972 (w=864), y=1528..1724 (h=196) on 1080x1920
-  /// Uses TextScaler.noScaling so OS accessibility font scaling never breaks video canvas fit!
+  /// - Safe text box:   x=110..970 (w=860), y=1528..1724 (h=196) on 1080x1920
+  /// Uses `inherit: false`, `TextScaler.noScaling`, AND `FittedBox(fit: BoxFit.scaleDown)`
+  /// so Material 3 letterSpacing / iOS CoreText rounding can NEVER clip the last line.
   Widget _buildOfficialBanner(double stageW, double stageH, String cardText, FontOption fontOpt) {
     final sc = stageW / 1080.0;
     final safeW = 860.0 * sc;
     final safeH = 196.0 * sc;
+    final innerW = (safeW - 16 * sc).clamp(20.0, safeW);
+    final innerH = (safeH - 16 * sc).clamp(12.0, safeH);
     final fittedFontSize = _computeAutoFitFontSize(
       text: cardText,
       fontFamily: fontOpt.family,
       fontWeight: fontOpt.weight,
-      maxWidth: safeW - 12 * sc,
-      maxHeight: safeH - 12 * sc,
-      maxFontSize: 56.0 * sc,
-      minFontSize: 13.0 * sc,
+      maxWidth: innerW,
+      maxHeight: innerH,
+      maxFontSize: 54.0 * sc,
+      minFontSize: 10.0 * sc,
     );
 
     return IgnorePointer(
@@ -302,10 +311,12 @@ class PreviewStage extends StatelessWidget {
                   ctrl.sourceLabel.trim().isEmpty ? 'sc/' : ctrl.sourceLabel.trim(),
                   textScaler: TextScaler.noScaling,
                   style: TextStyle(
+                    inherit: false,
                     color: Colors.white,
                     fontSize: 17 * sc,
                     fontWeight: FontWeight.w700,
                     fontFamily: 'Inter',
+                    letterSpacing: 0.0,
                   ),
                 ),
               ),
@@ -317,21 +328,31 @@ class PreviewStage extends StatelessWidget {
             top: (1528 + ctrl.banner.textYOffset) * sc,
             width: safeW,
             height: safeH,
-            child: ClipRect(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8 * sc, vertical: 6 * sc),
               child: Center(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4 * sc, vertical: 2 * sc),
-                  child: Text(
-                    cardText,
-                    textAlign: TextAlign.center,
-                    softWrap: true,
-                    textScaler: TextScaler.noScaling,
-                    style: TextStyle(
-                      color: const Color(0xFF0B0D11),
-                      fontFamily: fontOpt.family,
-                      fontWeight: fontOpt.weight,
-                      fontSize: fittedFontSize,
-                      height: 1.14,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.center,
+                  child: SizedBox(
+                    width: innerW,
+                    child: Text(
+                      cardText,
+                      key: const ValueKey('official_banner_text'),
+                      textAlign: TextAlign.center,
+                      softWrap: true,
+                      textScaler: TextScaler.noScaling,
+                      style: TextStyle(
+                        inherit: false,
+                        color: const Color(0xFF0B0D11),
+                        fontFamily: fontOpt.family,
+                        fontWeight: fontOpt.weight,
+                        fontSize: fittedFontSize,
+                        height: 1.14,
+                        letterSpacing: 0.0,
+                        wordSpacing: 0.0,
+                        decoration: TextDecoration.none,
+                      ),
                     ),
                   ),
                 ),
@@ -362,7 +383,7 @@ class PreviewStage extends StatelessWidget {
       maxWidth: innerW - 4,
       maxHeight: innerH - 4,
       maxFontSize: (stageW * 0.055).clamp(11.0, 22.0),
-      minFontSize: 7.0,
+      minFontSize: 6.0,
     );
 
     return Positioned(
@@ -391,7 +412,13 @@ class PreviewStage extends StatelessWidget {
                 child: Text(
                   ctrl.sourceLabel.trim().isEmpty ? 'sc/' : ctrl.sourceLabel.trim(),
                   textScaler: TextScaler.noScaling,
-                  style: TextStyle(color: tabFg, fontSize: 9, fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    inherit: false,
+                    color: tabFg,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.0,
+                  ),
                 ),
               ),
             Container(
@@ -407,17 +434,28 @@ class PreviewStage extends StatelessWidget {
                   ConstrainedBox(
                     constraints: BoxConstraints(maxHeight: innerH),
                     child: Center(
-                      child: Text(
-                        cardText,
-                        textAlign: TextAlign.center,
-                        softWrap: true,
-                        textScaler: TextScaler.noScaling,
-                        style: TextStyle(
-                          color: fg,
-                          fontFamily: fontOpt.family,
-                          fontWeight: fontOpt.weight,
-                          fontSize: fittedSize,
-                          height: 1.14,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.center,
+                        child: SizedBox(
+                          width: innerW,
+                          child: Text(
+                            cardText,
+                            textAlign: TextAlign.center,
+                            softWrap: true,
+                            textScaler: TextScaler.noScaling,
+                            style: TextStyle(
+                              inherit: false,
+                              color: fg,
+                              fontFamily: fontOpt.family,
+                              fontWeight: fontOpt.weight,
+                              fontSize: fittedSize,
+                              height: 1.14,
+                              letterSpacing: 0.0,
+                              wordSpacing: 0.0,
+                              decoration: TextDecoration.none,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -428,9 +466,11 @@ class PreviewStage extends StatelessWidget {
                       ctrl.banner.brandText.trim(),
                       textScaler: TextScaler.noScaling,
                       style: TextStyle(
+                        inherit: false,
                         color: fg.withValues(alpha: 0.72),
                         fontSize: 8.5,
                         fontWeight: FontWeight.w700,
+                        letterSpacing: 0.0,
                       ),
                     ),
                   ],
