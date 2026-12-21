@@ -413,7 +413,7 @@ class _InteractiveOverlayWidgetState extends State<_InteractiveOverlayWidget> {
       height: totalH,
       child: Transform.rotate(
         angle: widget.isCropping ? 0.0 : ov.rotation * math.pi / 180.0,
-        alignment: Alignment(0.0, (24.0 / totalH) * 0.5),
+        alignment: Alignment(0.0, 24.0 / totalH),
         child: Stack(
           clipBehavior: Clip.none,
           children: [

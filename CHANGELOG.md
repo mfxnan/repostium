@@ -2,6 +2,15 @@
 
 Semua catatan perubahan resmi untuk rilis **Repostium Studio** (Android GPU APK, iOS Metal GPU IPA, Web/Termux, Desktop, dan CLI).
 
+## [v3.1.1] - 2026-12-21
+### Audit & Debugging 5 Versi Terakhir (`v3.0.4`–`v3.1.0`)
+- **Fix Kritis Endpoint Model Gemini AI (`gemini-3.5-flash-lite` & `gemini-3.8-flash`):**
+  - Hasil debugging API langsung menemukan bahwa model `gemini-2.5-flash` & `gemini-2.0-flash` mengembalikan `HTTP 404 NOT_FOUND` pada API Key baru. Kini otomatis memakai **`gemini-3.5-flash-lite`** (lalu `gemini-3.8-flash`) serta menyaring token *thinking* (`thought != true`) sebelum parsing JSON sehingga fitur **Cek AI Meta** berjalan 100% normal.
+- **Fix Titik Pusat Rotasi Overlay di Preview (`PreviewStage`):**
+  - Memperbaiki *alignment* sumbu putar `Transform.rotate` (`24.0 / totalH`) agar rotasi overlay berputar tepat di pusat gambar, identik dengan hasil ekspor GPU Android & iOS.
+- **Keamanan Mode Crop saat Membatalkan Seleksi:**
+  - Mengetuk area kosong preview saat berada di mode **Crop** kini otomatis memanggil `cancelOverlayCrop()` agar perubahan crop yang belum diselesaikan tidak tertinggal secara tidak sengaja.
+
 ## [v3.1.0] - 2026-12-21
 ### Banner Permanen, PiP/Overlay Interaktif Langsung di Preview (Drag/Resize/Rotate/Crop) & Indikator Status Moderasi AI 5-Status
 - **1. Penghapusan Kustomisasi Banner (Banner Resmi Permanen):**

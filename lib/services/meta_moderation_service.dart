@@ -291,7 +291,7 @@ Balas HANYA dengan JSON valid tanpa markdown fence, format persis:
 }
 ''';
 
-    final models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+    final models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash'];
     String lastErr = 'Gagal menghubungi Gemini API.';
     AiModerationErrorKind lastKind = AiModerationErrorKind.networkOrService;
 
@@ -348,7 +348,12 @@ Balas HANYA dengan JSON valid tanpa markdown fence, format persis:
             continue;
           }
           final parts = candidates[0]['content']?['parts'] as List? ?? [];
-          final rawText = parts.map((p) => p['text']?.toString() ?? '').join('').trim();
+          final rawText = parts
+              .whereType<Map>()
+              .where((p) => p['thought'] != true && (p['text']?.toString().trim().isNotEmpty ?? false))
+              .map((p) => p['text'].toString())
+              .join('')
+              .trim();
           final cleaned = rawText
               .replaceAll(RegExp(r'^```json\s*', caseSensitive: false), '')
               .replaceAll(RegExp(r'^```\s*'), '')

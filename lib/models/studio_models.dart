@@ -732,6 +732,9 @@ class StudioController extends ChangeNotifier {
 
   // Selection helpers
   void clearSelection() {
+    if (isCroppingOverlay) {
+      cancelOverlayCrop();
+    }
     isCroppingOverlay = false;
     _cropBackup = null;
     selType = SelectionType.none;
