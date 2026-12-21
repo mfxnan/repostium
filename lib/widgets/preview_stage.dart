@@ -268,98 +268,118 @@ class PreviewStage extends StatelessWidget {
     );
   }
 
-  /// Matches Android RepostiumCardRenderer.kt & iOS RepostiumCardRenderer.swift pixel-for-pixel:
-  /// - Dark source tab: x=142..256 (w=114), y=1469..1502 (h=33) on 1080x1920
-  /// - Safe text box:   x=110..970 (w=860), y=1528..1724 (h=196) on 1080x1920
-  /// Uses `inherit: false`, `TextScaler.noScaling`, AND `FittedBox(fit: BoxFit.scaleDown)`
-  /// so Material 3 letterSpacing / iOS CoreText rounding can NEVER clip the last line.
+  /// Matches pre-Flutter studio.html, assets/render_judul.py, Android RepostiumCardRenderer.kt,
+  /// and iOS RepostiumCardRenderer.swift pixel-for-pixel using a true 1080x1920 virtual canvas:
+  /// - Dark source tab: x=142..256 (w=114), y=1469..1502 (h=33)
+  /// - Safe text box:   x=104..976 (w=872), y=1518..1738 (h=220)
+  /// Measuring & laying out in native 1080x1920 space avoids non-linear sub-pixel hinting
+  /// at tiny logical sizes and guarantees text NEVER overlaps the black sc/ label (y<=1502).
   Widget _buildOfficialBanner(double stageW, double stageH, String cardText, FontOption fontOpt) {
-    final sc = stageW / 1080.0;
-    final safeW = 860.0 * sc;
-    final safeH = 196.0 * sc;
-    final innerW = (safeW - 16 * sc).clamp(20.0, safeW);
-    final innerH = (safeH - 16 * sc).clamp(12.0, safeH);
+    const double canvasW = 1080.0;
+    const double canvasH = 1920.0;
+    const double tabBottom = 1502.0;
+    const double boxX1 = 104.0;
+    const double boxW = 872.0; // 104..976
+    const double boxY1Base = 1518.0;
+    const double boxH = 220.0; // 1518..1738
+    const double padH = 12.0;
+    const double padV = 6.0;
+    const double innerW = boxW - padH * 2;
+    const double innerH = boxH - padV * 2;
+
+    // Never allow textYOffset to push text up into the black sc/ pill (y=1469..1502)
+    final safeTop = (boxY1Base + ctrl.banner.textYOffset.clamp(-8, 60)).clamp(tabBottom + 8.0, 1580.0);
+
     final fittedFontSize = _computeAutoFitFontSize(
       text: cardText,
       fontFamily: fontOpt.family,
       fontWeight: fontOpt.weight,
       maxWidth: innerW,
       maxHeight: innerH,
-      maxFontSize: 54.0 * sc,
-      minFontSize: 10.0 * sc,
+      maxFontSize: 58.0,
+      minFontSize: 12.0,
+      lineHeight: 1.12,
     );
 
     return IgnorePointer(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Image.asset(
-            'assets/repostium_textbox.png',
-            fit: BoxFit.fill,
-            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-          ),
-          // SC/<akun> dark tab (exact native coordinates: x: 142..256, y: 1469..1502)
-          Positioned(
-            left: 142 * sc,
-            top: 1469 * sc,
-            width: 114 * sc,
-            height: 33 * sc,
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  ctrl.sourceLabel.trim().isEmpty ? 'sc/' : ctrl.sourceLabel.trim(),
-                  textScaler: TextScaler.noScaling,
-                  style: TextStyle(
-                    inherit: false,
-                    color: Colors.white,
-                    fontSize: 17 * sc,
-                    fontWeight: FontWeight.w700,
-                    fontFamily: 'Inter',
-                    letterSpacing: 0.0,
-                  ),
-                ),
+      child: FittedBox(
+        fit: BoxFit.contain,
+        child: SizedBox(
+          width: canvasW,
+          height: canvasH,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.asset(
+                'assets/repostium_textbox.png',
+                fit: BoxFit.fill,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
               ),
-            ),
-          ),
-          // ALL-CAPS centered headline strictly inside safe yellow box (x: 110..970, y: 1528..1724)
-          Positioned(
-            left: 110 * sc,
-            top: (1528 + ctrl.banner.textYOffset) * sc,
-            width: safeW,
-            height: safeH,
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8 * sc, vertical: 6 * sc),
-              child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.center,
-                  child: SizedBox(
-                    width: innerW,
+              // SC/<akun> dark tab (exact native coordinates: x: 142..256, y: 1469..1502)
+              Positioned(
+                left: 142.0,
+                top: 1469.0,
+                width: 114.0,
+                height: 33.0,
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
                     child: Text(
-                      cardText,
-                      key: const ValueKey('official_banner_text'),
-                      textAlign: TextAlign.center,
-                      softWrap: true,
+                      ctrl.sourceLabel.trim().isEmpty ? 'sc/' : ctrl.sourceLabel.trim(),
+                      key: const ValueKey('official_banner_source'),
                       textScaler: TextScaler.noScaling,
-                      style: TextStyle(
+                      style: const TextStyle(
                         inherit: false,
-                        color: const Color(0xFF0B0D11),
-                        fontFamily: fontOpt.family,
-                        fontWeight: fontOpt.weight,
-                        fontSize: fittedFontSize,
-                        height: 1.14,
+                        color: Colors.white,
+                        fontSize: 17.0,
+                        fontWeight: FontWeight.w700,
+                        fontFamily: 'Inter',
                         letterSpacing: 0.0,
-                        wordSpacing: 0.0,
-                        decoration: TextDecoration.none,
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
+              // ALL-CAPS centered headline strictly inside safe yellow box (x: 104..976, y: 1518..1738)
+              Positioned(
+                left: boxX1,
+                top: safeTop,
+                width: boxW,
+                height: boxH,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: padH, vertical: padV),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.center,
+                      child: SizedBox(
+                        width: innerW,
+                        child: Text(
+                          cardText,
+                          key: const ValueKey('official_banner_text'),
+                          textAlign: TextAlign.center,
+                          softWrap: true,
+                          textScaler: TextScaler.noScaling,
+                          style: TextStyle(
+                            inherit: false,
+                            color: const Color(0xFF0B0D11),
+                            fontFamily: fontOpt.family,
+                            fontWeight: fontOpt.weight,
+                            fontSize: fittedFontSize,
+                            height: 1.12,
+                            letterSpacing: 0.0,
+                            wordSpacing: 0.0,
+                            decoration: TextDecoration.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

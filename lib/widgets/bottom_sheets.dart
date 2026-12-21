@@ -698,9 +698,11 @@ class StudioToolPanel extends StatelessWidget {
           _sliderRow(
             'Offset Vertikal Teks',
             '${ctrl.banner.textYOffset}px',
-            ctrl.banner.textYOffset.toDouble().clamp(-80, 80),
-            -80,
-            80,
+            ctrl.banner.mode == 'official'
+                ? ctrl.banner.textYOffset.toDouble().clamp(-8, 60)
+                : ctrl.banner.textYOffset.toDouble().clamp(-60, 60),
+            ctrl.banner.mode == 'official' ? -8 : -60,
+            60,
             fg,
             (v) {
               ctrl.banner.textYOffset = v.round();

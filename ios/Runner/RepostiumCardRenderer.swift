@@ -392,12 +392,16 @@ final class RepostiumCardRenderer {
             // Centered ALL-CAPS text inside box
             let titleUp = text.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
             if !titleUp.isEmpty {
-                let offsetY = CGFloat(max(-60, min(60, banner.textYOffset)))
+                let clampedOffset = (mode == "official") ? max(-8, min(60, banner.textYOffset)) : max(-60, min(60, banner.textYOffset))
+                let offsetY = CGFloat(clampedOffset)
                 let shape = banner.shape.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                 var tx1 = Self.textX1
                 var tx2 = Self.textX2
                 var ty1 = Self.textY1 + offsetY
                 var ty2 = Self.textY2 + offsetY
+                if mode == "official" {
+                    ty1 = max(Self.tabY2 + 8, ty1)
+                }
                 if mode == "builder" {
                     switch shape {
                     case "minimal":
@@ -428,7 +432,7 @@ final class RepostiumCardRenderer {
                 var chosenAttrs: [NSAttributedString.Key: Any] = [:]
                 var chosenHeight: CGFloat = innerH
 
-                for sizePt in stride(from: 60, through: 16, by: -1) {
+                for sizePt in stride(from: 60, through: 12, by: -1) {
                     let f = makeFont(cgFont: activeTitleFont, size: CGFloat(sizePt), fallbackWeight: .heavy)
                     let attrs: [NSAttributedString.Key: Any] = [
                         .font: f,
@@ -442,7 +446,7 @@ final class RepostiumCardRenderer {
                         context: nil
                     )
                     let estLines = Int(ceil(bounding.height / max(1, f.lineHeight * 1.08)))
-                    let maxL = (sizePt >= 24) ? Self.maxLines : 7
+                    let maxL = (sizePt >= 24) ? Self.maxLines : 8
                     if estLines <= maxL && bounding.height <= innerH {
                         chosenAttrs = attrs
                         chosenHeight = bounding.height
@@ -454,7 +458,7 @@ final class RepostiumCardRenderer {
                     let fallbackPara = NSMutableParagraphStyle()
                     fallbackPara.alignment = .center
                     fallbackPara.lineHeightMultiple = 1.04
-                    let f = makeFont(cgFont: activeTitleFont, size: 16, fallbackWeight: .heavy)
+                    let f = makeFont(cgFont: activeTitleFont, size: 12, fallbackWeight: .heavy)
                     chosenAttrs = [
                         .font: f,
                         .foregroundColor: txtColor,

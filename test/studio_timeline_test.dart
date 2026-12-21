@@ -174,15 +174,19 @@ void main() {
 
     final stageRect = tester.getRect(find.byType(AspectRatio).first);
     final sc = stageRect.width / 1080.0;
-    final safeTop = stageRect.top + 1528.0 * sc;
-    final safeBottom = stageRect.top + 1724.0 * sc;
+    final safeTop = stageRect.top + 1510.0 * sc;
+    final safeBottom = stageRect.top + 1738.0 * sc;
 
+    // Even if user previously saved textYOffset = -80, text MUST NOT overlap sc/ black pill!
+    ctrl.banner.textYOffset = -80;
     for (final sample in samples) {
       ctrl.cards[0].text = sample;
       ctrl.refresh();
       await tester.pumpAndSettle();
 
+      final srcRect = tester.getRect(find.byKey(const ValueKey('official_banner_source')));
       final textRect = tester.getRect(find.byKey(const ValueKey('official_banner_text')));
+      expect(textRect.top, greaterThan(srcRect.bottom));
       expect(textRect.top, greaterThanOrEqualTo(safeTop - 1.0));
       expect(textRect.bottom, lessThanOrEqualTo(safeBottom + 1.0));
     }

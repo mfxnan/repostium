@@ -399,12 +399,19 @@ class RepostiumCardRenderer(private val context: Context) {
         // Centered ALL-CAPS text inside box
         val titleUp = text.trim().uppercase()
         if (titleUp.isNotEmpty()) {
-            val offsetY = banner.textYOffset.coerceIn(-60, 60).toFloat()
+            val offsetY = if (mode == "official") {
+                banner.textYOffset.coerceIn(-8, 60).toFloat()
+            } else {
+                banner.textYOffset.coerceIn(-60, 60).toFloat()
+            }
             val shape = banner.shape.trim().lowercase()
             var tx1 = TEXT_X1
             var tx2 = TEXT_X2
             var ty1 = TEXT_Y1 + offsetY
             var ty2 = TEXT_Y2 + offsetY
+            if (mode == "official") {
+                ty1 = max(TAB_Y2 + 8f, ty1)
+            }
             if (mode == "builder") {
                 when (shape) {
                     "minimal" -> {
@@ -435,7 +442,7 @@ class RepostiumCardRenderer(private val context: Context) {
             }
 
             var chosenLayout: StaticLayout? = null
-            for (sizePt in 60 downTo 16) {
+            for (sizePt in 60 downTo 12) {
                 tp.textSize = sizePt.toFloat()
                 val layout = StaticLayout.Builder
                     .obtain(titleUp, 0, titleUp.length, tp, innerW)
@@ -443,14 +450,14 @@ class RepostiumCardRenderer(private val context: Context) {
                     .setLineSpacing(0f, 1.08f)
                     .setIncludePad(false)
                     .build()
-                val maxL = if (sizePt >= 24) MAX_LINES else 7
+                val maxL = if (sizePt >= 24) MAX_LINES else 8
                 if (layout.lineCount <= maxL && layout.height <= innerH) {
                     chosenLayout = layout
                     break
                 }
             }
             val finalLayout = chosenLayout ?: run {
-                tp.textSize = 16f
+                tp.textSize = 12f
                 StaticLayout.Builder
                     .obtain(titleUp, 0, titleUp.length, tp, innerW)
                     .setAlignment(Layout.Alignment.ALIGN_CENTER)

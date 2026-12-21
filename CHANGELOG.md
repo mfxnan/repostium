@@ -2,6 +2,15 @@
 
 Semua catatan perubahan resmi untuk rilis **Repostium Studio** (Android GPU APK, iOS Metal GPU IPA, Web/Termux, Desktop, dan CLI).
 
+## [v3.0.5] - 2026-12-21
+### Audit & Fix Total Kanvas 1080×1920 Banner Resmi (Identik Pra-Flutter, Bebas Menutupi Label `sc/`)
+- **Kanvas Virtual `1080×1920` Asli di Preview Flutter (`PreviewStage`):**
+  - Menyamakan arsitektur preview Banner Resmi dengan versi pra-Flutter (`studio.html` & `render_judul.py`): seluruh template `repostium_textbox.png`, pil `sc/` (`x: 142–256, y: 1469–1502`), dan kotak teks (`x: 104–976, y: 1518–1738`) kini dihitung dan dirender pada kanvas `1080×1920` asli (skala font `12–58px`) lalu diperkecil seragam via `FittedBox(fit: BoxFit.contain)` — bebas distorsi pembulatan sub-piksel pada layar HP kecil.
+- **Kunci Batas Aman Agar Teks Tidak Pernah Menutupi Label Hitam `sc/`:**
+  - Mengunci batas minimum `textYOffset` di mode Banner Resmi (`>= -8px`) pada Preview Flutter, slider **Offset Vertikal Teks**, serta renderer GPU Android (`RepostiumCardRenderer.kt`) dan iOS (`RepostiumCardRenderer.swift`), sehingga meskipun pengguna sempat menggeser offset ke atas, teks tidak akan pernah naik menutupi pil hitam `sc/`.
+- **Auto-Shrink GPU Android & iOS Lebih Fleksibel (`60pt → 12pt`):**
+  - Memperluas batas pengecilan otomatis font pada hasil ekspor video Android & iOS dari minimal `16pt` menjadi `12pt` (hingga 8 baris) agar kalimat berita yang sangat panjang tetap muat rapi di dalam kotak kuning.
+
 ## [v3.0.4] - 2026-12-21
 ### Fix Teks Baris Terakhir Terpotong di Preview Banner (iOS & Android)
 - **Fix `letterSpacing` Material 3 yang Menyebabkan Baris Ke-4 Terpotong:**
