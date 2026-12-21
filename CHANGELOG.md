@@ -2,6 +2,18 @@
 
 Semua catatan perubahan resmi untuk rilis **Repostium Studio** (Android GPU APK, iOS Metal GPU IPA, Web/Termux, Desktop, dan CLI).
 
+## [v3.0.3] - 2026-12-21
+### Perbaikan Mesin Sinkronisasi Durasi Video Mengikuti Teks Naskah (Otomatis Loop / Potong Presisi)
+- **Fix Mode "Ikuti Durasi Teks Naskah" (dan ~1 Menit / Custom) yang Sebelumnya Terjebak di Durasi Video Asli:**
+  - Memperbaiki 3 akar masalah sekaligus pada `StudioController`:
+    1. Mengubah dropdown **Target Durasi Output** (misalnya memilih *Ikuti Durasi Teks Naskah*, *~1 Menit*, *45s*, *30s*, atau *Custom*) kini **langsung menyinkronkan klip timeline** secara otomatis — tidak lagi membiarkan durasi klip tetap 30 detik.
+    2. Menghapus batas paksa `20 detik` pada `autoFillClips()` dan menambahkan **auto-loop halus** bila total durasi video mentah lebih pendek dari target naskah (contoh: video 30 detik + naskah 1 menit → otomatis menjadi `30s + 30s = 60.0s`; naskah 90 detik → `30s + 30s + 30s = 90.0s` tanpa gagal ekspor).
+    3. Saat menempel/mem-parse naskah baru (`Proses Teks`), menambah/menghapus kartu teks, atau menekan **Ekspor**, timeline klip otomatis diselaraskan dengan durasi target apabila belum diubah manual.
+- **Indikator Status Sinkronisasi di Tab Media:**
+  - Menambahkan indikator langsung **`Sinkron: Video 60.0s sesuai target 60.0s`** (atau tombol cepat **`Samakan`** bila klip sempat di-trim manual).
+- **Verifikasi Unit Test Otomatis:**
+  - Menambahkan unit test baru untuk 5 skenario durasi (`30s → 60s naskah`, `30s → 90s naskah >1 menit`, `30s → 75s custom`, `30s → orig`, dan `90s → 59.5s sorotan`).
+
 ## [v3.0.2] - 2026-12-21
 ### Perbaikan Skala Font HP di Box Teks, Tombol Bersihkan Naskah & Galeri Langsung Android
 - **Fix Teks Tidak Lagi Melebar ke Bawah / Terpotong di HP dengan Skala Font Sistem Besar:**

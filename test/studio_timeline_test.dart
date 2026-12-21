@@ -109,4 +109,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Media & Klip'), findsNothing);
   });
+
+  test('Target duration engine matches 60s/90s script (looping short 30s video), 59.5s highlights, orig, and custom', () {
+    final ctrl = StudioController();
+    addTearDown(ctrl.dispose);
+
+    // 1 video mentah 30 detik + naskah 1 menit (12 kartu x 5 detik = 60 detik)
+    ctrl.bahan.add(MediaItem(name: 'clip30.mp4', uri: 'clip30.mp4', mimeType: 'video/mp4', isImage: false, dur: 30.0));
+    ctrl.cards
+      ..clear()
+      ..addAll(List.generate(12, (i) => TextCardItem(text: 'KARTU ${i + 1}', dur: 5.0)));
+
+    // Case A: Ikuti Durasi Teks Naskah (60s) dengan video 30s -> harus otomatis loop jadi 60.0s!
+    ctrl.setTargetDurMode('cards');
+    expect(ctrl.totalCardsDur, closeTo(60.0, 0.05));
+    expect(ctrl.totalClipsDur, closeTo(60.0, 0.1));
+    expect(ctrl.clips.length, 2); // 30s + 30s = 60s
+    expect(ctrl.allowsOver60, isTrue);
+
+    // Case B: Naskah 90 detik (>1 menit) dengan video 30s -> otomatis loop jadi 90.0s!
+    ctrl.cards.addAll(List.generate(6, (i) => TextCardItem(text: 'EXTRA ${i + 1}', dur: 5.0)));
+    ctrl.syncClipsIfAuto();
+    expect(ctrl.totalCardsDur, closeTo(90.0, 0.05));
+    expect(ctrl.totalClipsDur, closeTo(90.0, 0.1));
+    expect(ctrl.clips.length, 3); // 30s + 30s + 30s = 90s
+
+    // Case C: Custom 75s dengan video 30s -> 30s + 30s + 15s = 75.0s!
+    ctrl.setTargetDurMode('custom');
+    ctrl.setCustomDurSec(75.0, commit: true);
+    expect(ctrl.totalClipsDur, closeTo(75.0, 0.1));
+    expect(ctrl.allowsOver60, isTrue);
+
+    // Case D: Ikuti Durasi Klip Video Asli -> kembali tepat 30.0s!
+    ctrl.setTargetDurMode('orig');
+    expect(ctrl.totalClipsDur, closeTo(30.0, 0.1));
+    expect(ctrl.clips.length, 1);
+
+    // Case E: Video panjang 90s dengan target ~1 Menit (59.5s) -> tepat 59.5s (2 segmen sorotan)
+    ctrl.bahan
+      ..clear()
+      ..add(MediaItem(name: 'long90.mp4', uri: 'long90.mp4', mimeType: 'video/mp4', isImage: false, dur: 90.0));
+    ctrl.setTargetDurMode('59.5');
+    expect(ctrl.totalClipsDur, closeTo(59.5, 0.1));
+    expect(ctrl.clips.length, 2);
+    expect(ctrl.allowsOver60, isFalse);
+  });
 }
+

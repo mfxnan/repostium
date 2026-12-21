@@ -347,6 +347,8 @@ class StudioController extends ChangeNotifier {
   // Target Duration
   String targetDurMode = '59.5'; // 59.5 | 45 | 30 | cards | orig | custom
   double customDurSec = 90.0;
+  bool clipsAuto = true;
+  String lastAutoMode = 'highlights';
 
   // Script & Metadata
   String rawScript = '';
@@ -745,45 +747,216 @@ class StudioController extends ChangeNotifier {
     pushUndo();
     for (final m in picked) {
       bahan.add(m);
-      clips.add(ClipItem(
-        name: m.name,
-        uri: m.uri,
-        mimeType: m.mimeType,
-        isImage: m.isImage,
-        t0: 0.0,
-        t1: m.dur,
-        dur: m.dur,
-      ));
     }
-    _syncNativeVideo(play: false);
-    notifyListeners();
-    saveDraft();
+    if (clipsAuto) {
+      autoFillClips(lastAutoMode, recordUndo: false);
+    } else {
+      for (final m in picked) {
+        clips.add(ClipItem(
+          name: m.name,
+          uri: m.uri,
+          mimeType: m.mimeType,
+          isImage: m.isImage,
+          t0: 0.0,
+          t1: m.dur,
+          dur: m.dur,
+        ));
+      }
+      _syncNativeVideo(play: false);
+      notifyListeners();
+      saveDraft();
+    }
   }
 
   void clearMedia() {
     pushUndo();
     bahan.clear();
     clips.clear();
+    clipsAuto = true;
     clearSelection();
     saveDraft();
   }
 
-  void autoFillClips(String mode) {
-    if (bahan.isEmpty) return;
-    pushUndo();
-    clips.clear();
-    final target = targetDurSec;
-    if (mode == 'sequential') {
-      for (final m in bahan) {
-        clips.add(ClipItem(name: m.name, uri: m.uri, mimeType: m.mimeType, isImage: m.isImage, t0: 0, t1: m.dur, dur: m.dur));
-      }
+  void setTargetDurMode(String mode) {
+    targetDurMode = mode;
+    clipsAuto = true;
+    if (bahan.isNotEmpty) {
+      autoFillClips(lastAutoMode, recordUndo: true);
     } else {
-      final per = (target / bahan.length).clamp(2.0, 20.0);
-      for (final m in bahan) {
-        final d = m.isImage ? per : math.min(m.dur, per);
-        clips.add(ClipItem(name: m.name, uri: m.uri, mimeType: m.mimeType, isImage: m.isImage, t0: 0, t1: d, dur: d));
-      }
+      notifyListeners();
+      saveDraft();
     }
+  }
+
+  void setCustomDurSec(double sec, {bool commit = false}) {
+    customDurSec = sec.clamp(5.0, 1800.0);
+    if (commit) {
+      clipsAuto = true;
+      if (targetDurMode == 'custom' && bahan.isNotEmpty) {
+        autoFillClips(lastAutoMode, recordUndo: false);
+        return;
+      }
+      saveDraft();
+    }
+    notifyListeners();
+  }
+
+  void syncClipsIfAuto() {
+    if (!clipsAuto || bahan.isEmpty) return;
+    if (targetDurMode == 'orig') return;
+    if ((totalClipsDur - targetDurSec).abs() <= 0.15) return;
+    autoFillClips(lastAutoMode, recordUndo: false);
+  }
+
+  double _round2(double v) => double.parse(v.toStringAsFixed(2));
+
+  void autoFillClips(String mode, {bool recordUndo = true}) {
+    if (bahan.isEmpty) return;
+    if (recordUndo) pushUndo();
+    lastAutoMode = mode == 'sequential' ? 'sequential' : 'highlights';
+    clipsAuto = true;
+    clips.clear();
+
+    // Mode 'orig': pakai semua media secara utuh tanpa pemotongan/pengulangan
+    if (targetDurMode == 'orig') {
+      for (final m in bahan) {
+        final d = _round2(math.max(0.5, m.dur));
+        clips.add(ClipItem(
+          name: m.name,
+          uri: m.uri,
+          mimeType: m.mimeType,
+          isImage: m.isImage,
+          t0: 0.0,
+          t1: d,
+          dur: d,
+        ));
+      }
+      _afterAutoFill();
+      return;
+    }
+
+    final target = math.max(1.0, targetDurSec);
+
+    // Kasus 1: Semua media adalah gambar -> bagi rata persis ke target
+    if (bahan.every((m) => m.isImage)) {
+      final n = bahan.length;
+      final base = _round2(target / n);
+      double acc = 0.0;
+      for (int i = 0; i < n; i++) {
+        final m = bahan[i];
+        final d = i == n - 1 ? _round2(math.max(0.5, target - acc)) : math.max(0.5, base);
+        acc += d;
+        clips.add(ClipItem(
+          name: m.name,
+          uri: m.uri,
+          mimeType: m.mimeType,
+          isImage: true,
+          t0: 0.0,
+          t1: d,
+          dur: d,
+        ));
+      }
+      _afterAutoFill();
+      return;
+    }
+
+    final totalRaw = bahan.fold(0.0, (s, m) => s + math.max(0.5, m.dur));
+
+    // Kasus 2: Mode 'sequential' ATAU total bahan <= target (misal video 30s untuk naskah 60s/90s)
+    // -> putar berurutan & ulang (loop) secara halus hingga total durasi tepat = target
+    if (lastAutoMode == 'sequential' || totalRaw <= target + 0.1) {
+      double rem = target;
+      int idx = 0;
+      int guard = 0;
+      while (rem > 0.05 && guard < 200) {
+        final m = bahan[idx % bahan.length];
+        final nat = math.max(0.5, m.isImage ? math.min(5.0, rem) : m.dur);
+        final take = _round2(math.min(nat, rem));
+        if (take < 0.2 && clips.isNotEmpty) {
+          // Gabungkan sisa mikro <0.2s ke klip terakhir jika memungkinkan
+          final last = clips.last;
+          final lastM = mediaForClip(last);
+          final maxLast = last.isImage ? 600.0 : (lastM?.dur ?? last.t1);
+          if (last.t1 + take <= maxLast + 0.01) {
+            last.t1 = _round2(last.t1 + take);
+            last.dur = _round2(last.t1 - last.t0);
+          }
+          break;
+        }
+        clips.add(ClipItem(
+          name: m.name,
+          uri: m.uri,
+          mimeType: m.mimeType,
+          isImage: m.isImage,
+          t0: 0.0,
+          t1: take,
+          dur: take,
+        ));
+        rem -= take;
+        idx++;
+        guard++;
+      }
+      _afterAutoFill();
+      return;
+    }
+
+    // Kasus 3: Mode 'highlights' dan total bahan > target (misal video 90s untuk target 59.5s)
+    // -> ambil proporsi sorotan terbaik dari tiap media hingga total tepat = target
+    double acc = 0.0;
+    for (int i = 0; i < bahan.length; i++) {
+      final m = bahan[i];
+      final nat = math.max(0.5, m.dur);
+      final remainingTarget = math.max(0.5, target - acc);
+      double share = i == bahan.length - 1
+          ? remainingTarget
+          : (target * (nat / totalRaw));
+      share = _round2(math.min(nat, math.max(0.5, share)));
+
+      if (!m.isImage && bahan.length == 1 && nat > share + 4.0 && share >= 12.0) {
+        // 1 video panjang: ambil 2 segmen sorotan (awal + tengah) agar dinamis & total tepat = target
+        final seg1 = _round2(share * 0.5);
+        final seg2 = _round2(math.max(0.5, share - seg1));
+        final midStart = _round2(((nat - seg2) * 0.55).clamp(seg1, math.max(seg1, nat - seg2)));
+        clips.add(ClipItem(
+          name: m.name,
+          uri: m.uri,
+          mimeType: m.mimeType,
+          isImage: false,
+          t0: 0.0,
+          t1: seg1,
+          dur: seg1,
+        ));
+        clips.add(ClipItem(
+          name: m.name,
+          uri: m.uri,
+          mimeType: m.mimeType,
+          isImage: false,
+          t0: midStart,
+          t1: _round2(midStart + seg2),
+          dur: seg2,
+        ));
+        acc += seg1 + seg2;
+      } else {
+        clips.add(ClipItem(
+          name: m.name,
+          uri: m.uri,
+          mimeType: m.mimeType,
+          isImage: m.isImage,
+          t0: 0.0,
+          t1: share,
+          dur: share,
+        ));
+        acc += share;
+      }
+      if (acc >= target - 0.05) break;
+    }
+    _afterAutoFill();
+  }
+
+  void _afterAutoFill() {
+    if (selectedClipIdx >= clips.length) selectedClipIdx = clips.length - 1;
+    playheadSec = playheadSec.clamp(0.0, totalTimelineDur);
+    _syncNativeVideo(play: false);
     notifyListeners();
     saveDraft();
   }
@@ -791,6 +964,7 @@ class StudioController extends ChangeNotifier {
   // Clip operations
   void trimClip(int idx, String edge, double deltaSec) {
     if (v1Locked || idx < 0 || idx >= clips.length) return;
+    clipsAuto = false;
     final c = clips[idx];
     final m = mediaForClip(c);
     final maxDur = c.isImage ? 600.0 : math.max(c.t1, m?.dur ?? c.t1);
@@ -816,6 +990,7 @@ class StudioController extends ChangeNotifier {
     final c = clips[selectedClipIdx];
     if (c.dur < 1.0) return;
     pushUndo();
+    clipsAuto = false;
     double startOnTl = 0.0;
     for (int i = 0; i < selectedClipIdx; i++) startOnTl += clips[i].dur;
     final rel = playheadSec - startOnTl;
@@ -855,6 +1030,7 @@ class StudioController extends ChangeNotifier {
     final ni = selectedClipIdx + dir;
     if (selectedClipIdx < 0 || ni < 0 || ni >= clips.length) return;
     pushUndo();
+    clipsAuto = false;
     final item = clips.removeAt(selectedClipIdx);
     clips.insert(ni, item);
     selectedClipIdx = ni;
@@ -865,6 +1041,7 @@ class StudioController extends ChangeNotifier {
   void duplicateSelectedClip() {
     if (selectedClipIdx < 0 || selectedClipIdx >= clips.length) return;
     pushUndo();
+    clipsAuto = false;
     clips.insert(selectedClipIdx + 1, clips[selectedClipIdx].copy());
     selectedClipIdx += 1;
     notifyListeners();
@@ -874,6 +1051,7 @@ class StudioController extends ChangeNotifier {
   void removeClip(int idx) {
     if (idx < 0 || idx >= clips.length) return;
     pushUndo();
+    clipsAuto = false;
     clips.removeAt(idx);
     if (selectedClipIdx >= clips.length) selectedClipIdx = clips.length - 1;
     if (clips.isEmpty) selType = SelectionType.none;
@@ -996,6 +1174,7 @@ class StudioController extends ChangeNotifier {
     cards.insert(selectedCardIdx + 1, cards[selectedCardIdx].copy());
     selectedCardIdx += 1;
     textRev++;
+    if (targetDurMode == 'cards') syncClipsIfAuto();
     notifyListeners();
     saveDraft();
   }
@@ -1006,6 +1185,7 @@ class StudioController extends ChangeNotifier {
     cards.removeAt(selectedCardIdx);
     selectedCardIdx = selectedCardIdx.clamp(0, cards.length - 1);
     textRev++;
+    if (targetDurMode == 'cards') syncClipsIfAuto();
     notifyListeners();
     saveDraft();
   }
@@ -1027,6 +1207,7 @@ class StudioController extends ChangeNotifier {
     if ((res['source'] as String? ?? '').isNotEmpty) sourceLabel = res['source'].toString();
     selectedCardIdx = 0;
     textRev++;
+    if (targetDurMode == 'cards') syncClipsIfAuto();
     await checkMetaLive();
     notifyListeners();
     saveDraft();
@@ -1096,6 +1277,7 @@ class StudioController extends ChangeNotifier {
 
   // GPU Render
   Future<void> startGpuRender() async {
+    syncClipsIfAuto();
     if (clips.isEmpty || cards.isEmpty) return;
     isRendering = true;
     renderProgress = 0;

@@ -188,7 +188,7 @@ class StudioToolPanel extends StatelessWidget {
               if (ctrl.bahan.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Text(
-                  '${ctrl.bahan.length} file media dimuat • Total ${ctrl.totalClipsDur.toStringAsFixed(1)}s',
+                  '${ctrl.bahan.length} file media • Timeline Klip: ${ctrl.totalClipsDur.toStringAsFixed(1)}s • Target: ${ctrl.targetDurSec.toStringAsFixed(1)}s',
                   style: TextStyle(color: sub, fontSize: 11.5),
                 ),
               ],
@@ -218,9 +218,7 @@ class StudioToolPanel extends StatelessWidget {
                 ],
                 onChanged: (v) {
                   if (v == null) return;
-                  ctrl.targetDurMode = v;
-                  ctrl.refresh();
-                  ctrl.saveDraft();
+                  ctrl.setTargetDurMode(v);
                 },
               ),
               if (ctrl.targetDurMode == 'custom') ...[
@@ -233,15 +231,51 @@ class StudioToolPanel extends StatelessWidget {
                         value: ctrl.customDurSec.clamp(5, 300),
                         min: 5,
                         max: 300,
-                        onChanged: (v) {
-                          ctrl.customDurSec = v;
-                          ctrl.refresh();
-                        },
-                        onChangeEnd: (_) => ctrl.saveDraft(),
+                        onChanged: (v) => ctrl.setCustomDurSec(v),
+                        onChangeEnd: (v) => ctrl.setCustomDurSec(v, commit: true),
                       ),
                     ),
                   ],
                 ),
+              ],
+              if (ctrl.bahan.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Builder(builder: (_) {
+                  final diff = (ctrl.totalClipsDur - ctrl.targetDurSec).abs();
+                  final matched = ctrl.targetDurMode == 'orig' || diff <= 0.3;
+                  return Row(
+                    children: [
+                      Icon(
+                        matched ? Icons.check_circle_outline : Icons.info_outline,
+                        size: 15,
+                        color: matched ? const Color(0xFF2ECC71) : const Color(0xFFFED815),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          matched
+                              ? 'Sinkron: Video ${ctrl.totalClipsDur.toStringAsFixed(1)}s sesuai target ${ctrl.targetDurSec.toStringAsFixed(1)}s'
+                              : 'Video ${ctrl.totalClipsDur.toStringAsFixed(1)}s ≠ Target ${ctrl.targetDurSec.toStringAsFixed(1)}s (klik Samakan)',
+                          style: TextStyle(
+                            color: matched ? const Color(0xFF2ECC71) : fg,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      if (!matched)
+                        TextButton(
+                          onPressed: () => ctrl.autoFillClips(ctrl.lastAutoMode),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: const Text('Samakan', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                        ),
+                    ],
+                  );
+                }),
               ],
               const SizedBox(height: 8),
               Row(
