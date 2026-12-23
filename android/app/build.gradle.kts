@@ -36,8 +36,12 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             val relKs = System.getenv("REPOSTIUM_KEYSTORE_FILE")
             signingConfig = if (!relKs.isNullOrBlank() && file(relKs).exists()) {
                 signingConfigs.getByName("release")
