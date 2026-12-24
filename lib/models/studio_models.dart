@@ -359,7 +359,7 @@ class StudioController extends ChangeNotifier {
   String renderedSocialPost = '';
 
   // In-app updater (Android direct APK install / iOS release link)
-  String currentAppVersion = '3.1.3';
+  String currentAppVersion = '3.1.4';
   AppUpdateInfo? availableUpdate;
   bool isCheckingUpdate = false;
   bool isUpdatingApp = false;
@@ -790,9 +790,7 @@ class StudioController extends ChangeNotifier {
     if (v1Locked || idx < 0 || idx >= clips.length) return;
     selType = SelectionType.clip;
     selectedClipIdx = idx;
-    double acc = 0.0;
-    for (int i = 0; i < idx; i++) acc += clips[i].dur;
-    setPlayhead(acc);
+    notifyListeners();
   }
 
   void selectOverlay(int idx) {
@@ -1062,26 +1060,44 @@ class StudioController extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool get canSplitAtPlayhead {
+    if (v1Locked || clips.isEmpty) return false;
+    final hit = clipAt(playheadSec);
+    if (hit == null) return false;
+    const double minSeg = 0.2;
+    if (hit.clip.dur < minSeg * 2) return false;
+    final rel = playheadSec - hit.startOnTl;
+    return rel >= minSeg && rel <= hit.clip.dur - minSeg;
+  }
+
   void splitSelectedClip() {
-    if (v1Locked || selectedClipIdx < 0 || selectedClipIdx >= clips.length) return;
-    final c = clips[selectedClipIdx];
-    if (c.dur < 1.0) return;
+    if (v1Locked || clips.isEmpty) return;
+    final hit = clipAt(playheadSec);
+    if (hit == null) return;
+    final idx = hit.idx;
+    final c = hit.clip;
+    const double minSeg = 0.2;
+    if (c.dur < minSeg * 2) return;
+    final rel = playheadSec - hit.startOnTl;
+    if (rel < minSeg || rel > c.dur - minSeg) return;
+
     pushUndo();
     clipsAuto = false;
-    double startOnTl = 0.0;
-    for (int i = 0; i < selectedClipIdx; i++) startOnTl += clips[i].dur;
-    final rel = playheadSec - startOnTl;
-    final cut = (rel >= 0.45 && rel <= c.dur - 0.45) ? rel : c.dur / 2.0;
-    final midSrc = double.parse((c.t0 + cut).toStringAsFixed(2));
+    final cut = double.parse(rel.toStringAsFixed(2)).clamp(minSeg, c.dur - minSeg).toDouble();
+    final rem = double.parse((c.dur - cut).toStringAsFixed(2));
+    final midSrc = c.isImage ? 0.0 : double.parse((c.t0 + cut).toStringAsFixed(2));
     final first = c.copy()
-      ..t1 = midSrc
-      ..dur = double.parse(cut.toStringAsFixed(2));
+      ..t1 = c.isImage ? cut : midSrc
+      ..dur = cut;
     final second = c.copy()
       ..t0 = c.isImage ? 0.0 : midSrc
-      ..t1 = c.isImage ? double.parse((c.dur - cut).toStringAsFixed(2)) : c.t1
-      ..dur = double.parse((c.dur - cut).toStringAsFixed(2));
-    clips.replaceRange(selectedClipIdx, selectedClipIdx + 1, [first, second]);
-    selectedClipIdx += 1;
+      ..t1 = c.isImage ? rem : c.t1
+      ..dur = rem;
+    clips.replaceRange(idx, idx + 1, [first, second]);
+    selectedClipIdx = idx + 1;
+    selType = SelectionType.clip;
+    playheadSec = double.parse((hit.startOnTl + cut).toStringAsFixed(2));
+    _syncNativeVideo(play: isPlaying);
     notifyListeners();
     saveDraft();
   }

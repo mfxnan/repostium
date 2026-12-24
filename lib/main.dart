@@ -662,7 +662,7 @@ class StudioHomePage extends StatelessWidget {
     if (ctrl.selType == SelectionType.clip && ctrl.selectedClipIdx >= 0 && ctrl.selectedClipIdx < ctrl.clips.length) {
       final cl = ctrl.clips[ctrl.selectedClipIdx];
       actions.addAll([
-        _ctxBtn(Icons.content_cut, 'Bagi', ctrl.splitSelectedClip, accent: true),
+        _ctxBtn(Icons.content_cut, 'Bagi', ctrl.splitSelectedClip, accent: ctrl.canSplitAtPlayhead),
         _ctxBtn(cl.muteAudio ? Icons.volume_up : Icons.volume_off, cl.muteAudio ? 'Aktifkan' : 'Bisukan', ctrl.toggleSelectedClipMute),
         _ctxBtn(Icons.crop_free, 'Frame', () => ctrl.openTab('frame')),
         _ctxBtn(Icons.chevron_left, 'Kiri', () => ctrl.moveSelectedClip(-1)),

@@ -2,6 +2,17 @@
 
 Semua catatan perubahan resmi untuk rilis **Repostium Studio** (Android GPU APK, iOS Metal GPU IPA, Web/Termux, Desktop, dan CLI).
 
+## [v3.1.4] - 2026-12-24
+### Fix Presisi Pemotong Klip (Split) & Playhead Tetap di Posisi Saat Memilih Klip
+- **Seleksi Klip Tidak Lagi Melompatkan Playhead:**
+  - Menghapus `setPlayhead(acc)` di `selectClip()` sehingga saat garis tengah (*playhead*) berada di tengah timeline lalu kamu mengetuk klip video, garis tetap diam di posisinya (seperti CapCut Mobile).
+- **Pemotong Video (`Bagi`) Tepat di Garis Tengah (*Playhead*):**
+  - `splitSelectedClip()` kini otomatis memotong **klip yang benar-benar berada di bawah garis tengah** tepat pada detik `playheadSec` (bukan fallback diam-diam ke tengah klip).
+  - Menjaga konsistensi durasi & titik sumber (`first.dur + second.dur == durasi awal`, `first.t1 == second.t0`) dan mengunci playhead tepat di garis potongan.
+  - Tombol **Bagi** otomatis menampilkan status aktif hanya saat playhead berada di dalam rentang potong valid (minimal `0,2 detik` dari tepi klip).
+- **Sinkronisasi Garis Tengah Saat Zoom Timeline:**
+  - `CapCutTimeline` kini menghitung ulang offset scroll setelah zoom in/out/Fit berubah sehingga posisi detik pada klip selalu sejajar tepat dengan garis tengah putih.
+
 ## [v3.1.3] - 2026-12-21
 ### Tombol About (`ⓘ`) di Pojok Kanan Atas dengan Notifikasi Update & Info Versi
 - **Tombol About (`ⓘ`) di Pojok Kanan Atas Topbar:**

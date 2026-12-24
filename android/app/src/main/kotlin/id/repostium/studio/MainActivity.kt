@@ -345,8 +345,8 @@ class MainActivity : FlutterActivity() {
             "getAppVersion" -> {
                 val ver = runCatching {
                     @Suppress("DEPRECATION")
-                    packageManager.getPackageInfo(packageName, 0).versionName ?: "3.1.3"
-                }.getOrDefault("3.1.3")
+                    packageManager.getPackageInfo(packageName, 0).versionName ?: "3.1.4"
+                }.getOrDefault("3.1.4")
                 result.success(ver)
             }
 

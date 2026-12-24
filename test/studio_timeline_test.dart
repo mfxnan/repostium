@@ -374,5 +374,68 @@ void main() {
     expect(ctrl.overlays[0].cropLeft, closeTo(0.0, 0.001));
     expect(ctrl.overlays[0].id, equals(origId));
   });
+
+  testWidgets('Selecting clip preserves playhead and Split cuts the exact clip under center playhead line', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final ctrl = StudioController();
+    addTearDown(ctrl.dispose);
+    ctrl.isCheckingUpdate = true;
+    ctrl.clips.addAll([
+      ClipItem(name: 'a.mp4', uri: 'a.mp4', isImage: false, t0: 1.0, t1: 11.0, dur: 10.0),
+      ClipItem(name: 'b.mp4', uri: 'b.mp4', isImage: false, t0: 0.0, t1: 8.0, dur: 8.0),
+    ]);
+
+    await tester.pumpWidget(RepostiumStudioApp(controller: ctrl));
+    await tester.pumpAndSettle();
+
+    // 1. Place playhead at 13.5s (inside Clip #2: 10.0..18.0), then tap Clip #2
+    ctrl.setPlayhead(13.5, syncVideo: false);
+    await tester.pumpAndSettle();
+    ctrl.selectClip(1);
+    await tester.pumpAndSettle();
+    expect(ctrl.playheadSec, closeTo(13.5, 0.001));
+    expect(ctrl.selectedClipIdx, 1);
+    expect(ctrl.canSplitAtPlayhead, isTrue);
+
+    // 2. Tap 'Bagi' button in contextual dock -> cuts Clip #2 at exact 13.5s (3.5s + 4.5s)
+    await tester.tap(find.text('Bagi'));
+    await tester.pumpAndSettle();
+    expect(ctrl.clips.length, 3);
+    expect(ctrl.clips[1].t0, closeTo(0.0, 0.001));
+    expect(ctrl.clips[1].t1, closeTo(3.5, 0.001));
+    expect(ctrl.clips[1].dur, closeTo(3.5, 0.001));
+    expect(ctrl.clips[2].t0, closeTo(3.5, 0.001));
+    expect(ctrl.clips[2].t1, closeTo(8.0, 0.001));
+    expect(ctrl.clips[2].dur, closeTo(4.5, 0.001));
+    expect(ctrl.playheadSec, closeTo(13.5, 0.001));
+
+    // 3. With Clip #2 selected, move playhead to 2.3s (inside Clip #0) and Split -> splits Clip #0 at 2.3s!
+    ctrl.setPlayhead(2.3, syncVideo: false);
+    await tester.pumpAndSettle();
+    ctrl.splitSelectedClip();
+    expect(ctrl.clips.length, 4);
+    expect(ctrl.clips[0].t0, closeTo(1.0, 0.001));
+    expect(ctrl.clips[0].t1, closeTo(3.3, 0.001));
+    expect(ctrl.clips[0].dur, closeTo(2.3, 0.001));
+    expect(ctrl.clips[1].t0, closeTo(3.3, 0.001));
+    expect(ctrl.clips[1].t1, closeTo(11.0, 0.001));
+    expect(ctrl.clips[1].dur, closeTo(7.7, 0.001));
+
+    // 4. Playhead right on seam (2.3s) -> must NOT split silently into the middle
+    expect(ctrl.canSplitAtPlayhead, isFalse);
+    ctrl.splitSelectedClip();
+    expect(ctrl.clips.length, 4);
+
+    // 5. Tapping a clip directly does not move playhead back to clip start
+    ctrl.setPlayhead(5.0, syncVideo: false);
+    await tester.pumpAndSettle();
+    ctrl.selectClip(0);
+    await tester.pumpAndSettle();
+    expect(ctrl.playheadSec, closeTo(5.0, 0.001));
+  });
 }
 

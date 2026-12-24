@@ -26,12 +26,14 @@ class _CapCutTimelineState extends State<CapCutTimeline> {
   bool _isDraggingHandle = false;
   String _dragTip = '';
   double _lastSyncedSec = -1;
+  double _lastSyncedZoom = -1;
 
   StudioController get ctrl => widget.ctrl;
 
   @override
   void initState() {
     super.initState();
+    _lastSyncedZoom = ctrl.zoomPx;
     _scrollCtrl.addListener(_onTimelineScroll);
     ctrl.addListener(_onCtrlChanged);
   }
@@ -46,17 +48,30 @@ class _CapCutTimelineState extends State<CapCutTimeline> {
 
   void _onCtrlChanged() {
     if (!mounted || !_scrollCtrl.hasClients || _isDraggingHandle) return;
-    if ((ctrl.playheadSec - _lastSyncedSec).abs() > 0.015) {
+    final zoomChanged = (ctrl.zoomPx - _lastSyncedZoom).abs() > 0.01;
+    final secChanged = (ctrl.playheadSec - _lastSyncedSec).abs() > 0.015;
+    if (!zoomChanged && !secChanged) return;
+
+    void applyScroll() {
+      if (!mounted || !_scrollCtrl.hasClients || _isDraggingHandle) return;
       final targetOffset = (ctrl.playheadSec * ctrl.zoomPx)
           .clamp(0.0, _scrollCtrl.position.maxScrollExtent);
-      if ((_scrollCtrl.offset - targetOffset).abs() > 1.5) {
+      _lastSyncedSec = ctrl.playheadSec;
+      _lastSyncedZoom = ctrl.zoomPx;
+      if ((_scrollCtrl.offset - targetOffset).abs() > 1.0) {
         _programmaticScroll = true;
-        _lastSyncedSec = ctrl.playheadSec;
         _scrollCtrl.jumpTo(targetOffset);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           _programmaticScroll = false;
         });
       }
+    }
+
+    if (zoomChanged) {
+      _lastSyncedZoom = ctrl.zoomPx;
+      WidgetsBinding.instance.addPostFrameCallback((_) => applyScroll());
+    } else {
+      applyScroll();
     }
   }
 
@@ -65,6 +80,7 @@ class _CapCutTimelineState extends State<CapCutTimeline> {
     if (ctrl.isPlaying) ctrl.stopPlay();
     final sec = (_scrollCtrl.offset / ctrl.zoomPx).clamp(0.0, ctrl.totalTimelineDur);
     _lastSyncedSec = sec;
+    _lastSyncedZoom = ctrl.zoomPx;
     if ((sec - ctrl.playheadSec).abs() > 0.008) {
       ctrl.setPlayhead(sec, syncVideo: true);
     }
@@ -352,9 +368,10 @@ class _CapCutTimelineState extends State<CapCutTimeline> {
     final children = <Widget>[];
     for (int i = 0; i < ctrl.clips.length; i++) {
       final c = ctrl.clips[i];
+      final d = math.max(0.2, c.dur);
       final left = acc * ctrl.zoomPx;
-      final width = math.max(36.0, c.dur * ctrl.zoomPx - 2.0);
-      acc += c.dur;
+      final width = math.max(36.0, d * ctrl.zoomPx - 2.0);
+      acc += d;
       final isSel = !ctrl.v1Locked &&
           ctrl.selType == SelectionType.clip &&
           ctrl.selectedClipIdx == i;

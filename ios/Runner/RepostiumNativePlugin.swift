@@ -237,7 +237,7 @@ final class RepostiumNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler
             result(UserDefaults.standard.string(forKey: "repostium_flutter_draft_v3") ?? "")
 
         case "getAppVersion":
-            let ver = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "3.1.3"
+            let ver = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "3.1.4"
             result(ver)
 
         case "openUrl":
