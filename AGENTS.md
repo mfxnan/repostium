@@ -52,3 +52,12 @@ Saat pengguna menaruh **video/foto/audio mentah di folder `bahan/`** beserta **k
    python3 scripts/cleanup.py
    ```
    - Serahkan hasil akhir di `hasil/` beserta paket metadata upload (**Caption IG / FB Reels / Threads maksimal `500 karakter` total** termasuk hashtag) & tawarkan revisi bila diperlukan.
+
+## Aplikasi Mobile Repostium Studio (Flutter `v3.1.4` — Android & iOS)
+Selain alur CLI (`scripts/`), repositori ini memuat aplikasi mobile **Repostium Studio** berbasis **Flutter** (`lib/`) + renderer GPU native (**Android Media3 OpenGL ES** di `android/` & **iOS Metal CoreImage** di `ios/`):
+- **Banner Resmi Permanen:** Jangan tambahkan kembali kustomisasi banner; `assets/repostium_textbox.png` selalu dirender pada kanvas virtual `1080×1920` (tab `SC/<akun>` di `x=142..256, y=1469..1502`, area teks `x=104..976, y=1518..1738`).
+- **PiP / Overlay Interaktif (`O1`):** Manipulasi langsung di `PreviewStage` (drag, resize 4 sudut, rotate berpusat + badge sudut, crop mode 4 tepi dengan Batal/Selesai, multi-overlay independen).
+- **Timeline & Pemotong (`Bagi`):** Mengetuk klip **tidak** menggeser `playheadSec`; `splitSelectedClip()` memotong tepat klip di bawah garis tengah (`clipAt(playheadSec)`) dengan batas tepi `0,2s` dan sinkronisasi offset scroll saat zoom.
+- **Moderasi Meta Hibrida (5 Status):** `lib/services/meta_moderation_service.dart` menggabungkan engine kontekstual offline (tanpa peringatan merah palsu saat API Key kosong) dan **Gemini AI** (`gemini-3.5-flash-lite` / `gemini-3.8-flash`) via GitHub Secret `--dart-define=GEMINI_API_KEY`.
+- **In-App Self-Update via Tombol About (`ⓘ`):** Tombol **About (`ⓘ`)** di pojok kanan atas Topbar menampilkan titik merah notif saat ada rilis baru di GitHub Releases, info versi saat ini, **Cek Update Sekarang**, dan **`Unduh & Pasang`** APK (Android) / **`Unduh IPA`** (iOS).
+- **Verifikasi Wajib & CI:** Jalankan `flutter analyze --no-fatal-infos && flutter test` sebelum commit/push tag `vX.Y.Z`, lalu pantau `.github/workflows/release-mobile.yml` hingga `build-android`, `build-ios`, dan `publish-release` hijau. Tanpa file Web/Desktop/Rust.

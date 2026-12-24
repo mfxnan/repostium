@@ -62,8 +62,16 @@ Mengacu pada **Pedoman Konten Asli Meta** (Facebook & Instagram), video berita t
 
 ---
 
-## 4. Safe-Zone Layout (1080 × 1920 — Template Gabungan Resmi)
+## 4. Moderasi Hibrida di Aplikasi (`Repostium Studio v3.x`)
+`lib/services/meta_moderation_service.dart` menggabungkan dua lapis pemeriksaan:
+1. **Mesin Kontekstual Offline (Default, Tanpa API Key):** Mengabaikan frasa aman (*donor darah*, *cek darah*, *pelaku UMKM/usaha/seni*, *rekaman CCTV kabur*, *mati lampu*, *membunuh hama*) dan menyesuaikan saran pengganti dengan topik kalimat (`korban` → `pengendara`, `warga terdampak`, atau `warga yang dirugikan`).
+2. **Gemini AI (`Cek AI Meta`):** Memakai **`gemini-3.5-flash-lite`** (fallback `gemini-3.8-flash`) untuk membaca konteks seluruh kalimat dan memberi tombol **`Terapkan Hasil AI`** 1-ketukan. `GEMINI_API_KEY` ditanam via GitHub Actions Secret (`--dart-define=GEMINI_API_KEY`).
+3. **Indikator 5 Status Akurat:** Hijau (*Gemini Aktif*), Biru (*Moderasi Bawaan Aktif — API Key Opsional*), Merah (*API Key Tidak Valid*), Oranye (*Koneksi Terganggu*), Abu-abu (*Tidak Tersedia*).
+
+---
+
+## 5. Safe-Zone Layout (1080 × 1920 — Template Gabungan Resmi)
 - **Atas (`0–140 px`):** Area UI status bar Reels/Shorts (jangan taruh teks penting di sini).
 - **Pemberitahuan sensor halus:** `y = 148 px` (tipis, tanpa kotak — hanya muncul jika ada area blur).
-- **Template Gabungan (`assets/repostium_textbox.png`):** `y = 1435–1873 px` (menyatu dengan kotak kuning, tab gelap `SC/<akun>` di `x=118..237, y=1459..1495`, area teks ALL-CAPS rata tengah di `x=88..992, y=1516..1744`, dan footer `@repostium.id` di `y=1782..1858`).
+- **Template Gabungan (`assets/repostium_textbox.png`):** `y = 1421–1880 px` (menyatu dengan kotak kuning, area teks tab gelap `SC/<akun>` di `x=142..256, y=1469..1502`, area teks ALL-CAPS rata tengah di `x=104..976, y=1518..1738`, dan footer `@repostium.id` di bawah garis `y=1756`).
 

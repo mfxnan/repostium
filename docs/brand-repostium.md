@@ -23,7 +23,8 @@
    - **Area isi kuning (`x=104..976, y=1518..1738`):** Teks **ALL-CAPS rata tengah** (`PlusJakartaSans-ExtraBold.ttf`, maks 5 baris, warna `#0B0D11`) berganti halus (`0,10s` fade-out → `0,10s` fade-in tanpa ghosting):
      - **Kartu #1 (`00–05 detik`):** Judul utama / hook (terkunci 5 detik pertama).
      - **Kartu #2..N:** Teks keterangan lokasi, kronologi, hingga penutup/CTA (otomatis menyesuaikan durasi sisa video).
-4. **Minimalis & Bersih:**
+3. **Banner Resmi Permanen & Minimalis (v3.1.0+):**
+   - Tidak ada lagi kustomisasi bentuk/warna/posisi banner di aplikasi — `assets/repostium_textbox.png` selalu tampil permanen pada kanvas virtual `1080×1920` (pengguna hanya memilih font di tab **Teks**).
    - Tidak perlu subtitle ASS melayang tambahan atau progress bar.
    - Jika ada visual yang disensor, cukup 1 baris teks halus transparan di safe-zone atas (`y = 148`): `Sebagian visual & identitas disensor demi privasi dan kenyamanan`.
 
@@ -46,12 +47,12 @@
 | **Teks Tagline & `@repostium.id`** | `#090A11` | Tagline, ikon sosmed, dan handle footer |
 | **Bayangan Kartu (Drop Shadow)** | `#2D2400` | Bayangan lembut kartu di atas bingkai kuning (`rgba(0,0,0,0.35)`) |
 
-### 2. Warna UI Aplikasi Studio (`Repostium Studio v2.1.0+` — OLED Pro Timeline)
-- **Dark Mode (Default):** Main Background `#0D0D0F`, Top Header `#171719`, Timeline Area `#111113`, Time Ruler `#151517`, Track Lane `#202023`, Divider/Border `#303034`, Bottom Dock `#19191B`, Aksen Biru `#42A5FF`, Aksen Gold `#F5C518`, Video Clip `V1` `#315B83`, Text Clip `T1` `#87642F` (Aktif `#A87B36`), Audio Clip `A1` `#194A3D` + Waveform `#55D6A5`, Playhead `#FFFFFF`.
-- **Light Mode:** Background `#F2F4F8`, Panel `#FFFFFF`, Surface `#EEF1F6`, Border `#D8DEE9`, Teks `#0F172A`, Muted `#5B6577`, Aksen `#EAB308`.
+### 2. Warna UI Aplikasi Flutter (`Repostium Studio v3.x` — OLED Pro Timeline)
+- **Dark Mode (Default):** Scaffold `#09090B`, Topbar/Rail `#111113`, Timeline `#0D0D0F`, Time Ruler `#151517`, Tool Panel `#141418`, Section Card `#1B1B21`, Aksen Utama `#FED815`, Aksen Biru `#42A5FF`, Video Clip `V1` `#315B83`, Overlay/PiP `O1` `#594A82`, Text Clip `T1` `#87642F` (Aktif `#A87B36`), Audio Clip `A1` `#194A3D` + Waveform `#55D6A5`, Playhead `#FFFFFF`.
+- **Light Mode:** Scaffold `#F9FAFB`, Panel `#FFFFFF`, Timeline `#F3F4F6`, Rail/Ruler `#E5E7EB`, Teks `#0B0D11`, Aksen `#2563EB` / `#B45309`.
 
 ## Tipografi Resmi & Koleksi 15 Font Bawaan Offline (`assets/fonts/`)
-Selain font default **`PlusJakartaSans-ExtraBold.ttf`** (judul/kartu) dan **`NotoSans-Bold.ttf`** (label `SC/` & footer), mulai **v2.2.0** Repostium Studio menyertakan 14 font tambahan yang terbundel offline di APK, IPA, Web, dan CLI:
+Selain font default **`PlusJakartaSans-ExtraBold.ttf`** (judul/kartu) dan **`Inter`** (label `SC/` & UI studio), Repostium Studio menyertakan 14 varian font tambahan yang terbundel offline di **Android APK, iOS IPA, dan CLI**:
 
 | Kategori | Pilihan Font | File Bundel (`assets/fonts/`) | Cocok Untuk |
 |---|---|---|---|

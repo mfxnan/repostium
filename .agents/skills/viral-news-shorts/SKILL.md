@@ -12,8 +12,8 @@ Skill ini memandu AI asisten untuk bertindak sebagai **produser & editor berita 
    - Ambil langsung dari folder Google Drive `repostium/` (Folder ID: `116gOjuJ2EkucxUTNogWgN29Oap3i7-QE`) atau folder `assets/` lokal:
      - **Template Gabungan (Textbox + Footer jadi 1 file):** **`repostium text box.png`** (disimpan di repo sebagai `assets/repostium_textbox.png`, skala bersih ke `1080×1920`). Contoh hasil ada di `Contoh.PNG` (`assets/contoh_penggunaan.png`).
      - **JANGAN** membuat ulang kotak kuning, tab gelap, maupun footer dari HTML/CSS/code — cukup buka template PNG gabungan tersebut lalu isi teks langsung di atasnya:
-       - **Tab gelap kosong di kiri atas (`x=118..237, y=1459..1495`):** Isi sumber singkat format **`SC/<akun>`** (contoh: `SC/srirahmaw`, `SC/kosmetikfanny88`, `SC/warga`).
-       - **Area isi kuning (`x=88..992, y=1516..1744`, di atas garis footer):** Isi teks **ALL-CAPS rata tengah (*center-aligned*)** memakai `PlusJakartaSans-ExtraBold.ttf` (maksimal 4–5 baris, auto-fit agar tegas & nyaman dibaca di HP).
+       - **Tab gelap kosong di kiri atas (ruang teks `x=142..256, y=1469..1502`):** Isi sumber singkat format **`SC/<akun>`** (contoh: `SC/srirahmaw`, `SC/kosmetikfanny88`, `SC/warga`).
+       - **Area isi kuning (`x=104..976, y=1518..1738`, di atas garis footer `y=1756`):** Isi teks **ALL-CAPS rata tengah (*center-aligned*)** memakai `PlusJakartaSans-ExtraBold.ttf` (maksimal 4–5 baris, auto-fit agar tegas & nyaman dibaca di HP).
 
 2. **TANPA Voiceover — Audio Asli Video Bawaan Utuh (+ Opsional Backsound Identitas Repostium):**
    - **JANGAN gunakan TTS / voiceover**.

@@ -4,6 +4,8 @@
 **Repositori:** `https://github.com/mfxnan/repostium.git` (`branch: main`)  
 **Google Drive Folder Target (`repostium/`):** Folder ID `116gOjuJ2EkucxUTNogWgN29Oap3i7-QE`
 
+> **Catatan Arsip:** Dokumen ini adalah *snapshot* historis versi `v1.2.1` (saat varian Web/Desktop masih ada). Untuk kondisi project terbaru (**Flutter Android/iOS `v3.1.4`**, banner permanen, PiP interaktif, moderasi Gemini AI 5-status, tombol About/In-App Update, dan fix split/playhead), lihat [`README.md`](../../README.md) dan [`CHANGELOG.md`](../../CHANGELOG.md).
+
 ---
 
 ## 1. Tujuan & Konteks Awal

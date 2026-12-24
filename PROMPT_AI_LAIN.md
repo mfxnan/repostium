@@ -1,6 +1,6 @@
 # Prompt Siap Tempel untuk AI Gratis Lainnya (ChatGPT / Gemini Web / Claude / DeepSeek)
 
-Jika kamu memakai AI chat gratis (tanpa akses folder lokal) untuk membuatkan naskah atau `project.json` bagi **Repostium Studio** di Windows/Termux, cukup salin dan tempel prompt di bawah ini:
+Jika kamu memakai AI chat gratis (tanpa akses folder lokal) untuk membuatkan naskah atau `project.json` bagi **Repostium Studio** (Android APK / iOS IPA / CLI), cukup salin dan tempel prompt di bawah ini:
 
 ---
 
@@ -54,7 +54,11 @@ Berikut keterangan/kronologi mentahnya:
 ---
 
 ## Setelah AI Membalas
-1. Buka **Repostium Studio** di **Android APK**, **iOS IPA**, **Windows** (`start_studio.bat` / `start_desktop.bat`), atau **Termux** (`python studio_web.py`).
-2. Masuk ke tab **Teks** → tempel blok `00–05 DETIK ...` ke kotak **"Tempel Teks Timestamp"** → ketuk **Parse Naskah** (sumber `SC/<akun>` otomatis terdeteksi & kata sensitif Meta langsung dipindai).
-3. Pilih gaya huruf di **Pilihan Font Teks (Bawaan Offline)** (15 pilihan termasuk `Steady CapCut Style`, `Anton`, `Oswald`, `Bebas Neue`, `Montserrat`, dll.).
-4. Atur potongan klip di **Pro Timeline (`V1`, `T1`, `A1`)**, atur crop/zoom di tab **Frame**, pilih BGM di tab **Audio**, lalu ketuk **Ekspor**!
+1. Buka **Repostium Studio** di **Android APK** atau **iOS IPA** (`v3.1.4+`).
+2. Masuk ke tab **Teks** → ketuk **Tempel** atau paste blok `00–05 DETIK ...` → ketuk **Parse Naskah** (sumber `SC/<akun>` otomatis terdeteksi & kata sensitif Meta langsung dipindai mesin kontekstual offline).
+3. Ketuk **Cek AI Meta** bila ingin verifikasi konteks mendalam dengan **Gemini AI** (opsional klik **Terapkan Hasil AI** / **Ganti** / **Abaikan**).
+4. Pilih gaya huruf di **Pilihan Font Teks (15 Font Bawaan Offline)** (banner resmi Repostium sudah permanen tanpa perlu pengaturan kotak).
+5. Atur potongan klip di timeline (`V1`, `O1`, `T1`, `A1`):
+   - Geser timeline ke detik yang diinginkan lalu ketuk klip → garis tengah tetap di posisi tersebut → ketuk **Bagi** untuk memotong tepat di garis putih tengah.
+   - Tambah **Overlay / PiP** (`O1`) lalu geser, perbesar/perkecil dari 4 sudut, putar, atau **Crop** langsung di layar preview.
+6. Atur crop/zoom di tab **Frame**, pilih BGM di tab **Audio**, lalu ketuk **Ekspor** (render GPU `1080×1920`).
